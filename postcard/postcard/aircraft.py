@@ -79,13 +79,13 @@ class A320Family:
            + [(36.72, 7.72), (35.2, 1.60)])
     TAILPLANE = [(31.85, .92), (31.90, .26), (32.85, .06), (33.4, .18), (35.35, 1.40),
                  (35.0, 1.46)]
-    WING = ([(13.7, -.92), (14.8, -.50), (17.5, -.12), (20.55, .28)]
-            + curve([(20.95, .56), (21.6, 1.20), (22.85, 2.50), (23.15, 2.57)])
-            + curve([(23.1, 2.40), (22.75, 1.75), (21.75, .66), (21.5, .42)])
-            + [(22.2, .36), (22.0, .20), (20.2, -.18), (19.6, -.78), (17.6, -1.08),
-               (14.6, -1.12)])
-    WING_UNDER = [(14.1, -.98), (17.2, -.42), (20.6, .10), (22.0, .20), (20.2, -.18),
-                  (19.6, -.78), (17.6, -1.08), (14.6, -1.12)]
+    # One clean sweep: root, straight leading edge, blended upturned tip, back.
+    WING = ([(13.7, -.92), (14.8, -.50), (17.5, -.13), (20.0, .20)]
+            + curve([(20.0, .20), (20.8, .42), (21.4, .92), (22.15, 1.80), (22.85, 2.62)])
+            + curve([(23.25, 2.66), (22.85, 1.80), (22.25, .86), (21.6, .22), (20.7, -.10)])
+            + [(19.6, -.74), (17.6, -1.08), (14.6, -1.12)])
+    WING_UNDER = [(14.1, -1.0), (17.2, -.46), (20.3, .0), (20.7, -.10), (19.6, -.74),
+                  (17.6, -1.08), (14.6, -1.12)]
     # LEAP-1A: big round nacelle well ahead of the wing
     NACELLE = (curve([(11.42, -1.35), (11.72, -1.14), (12.8, -1.02), (14.0, -1.06), (14.95, -1.22)])
                + curve([(14.98, -2.2), (14.90, -3.30), (13.6, -3.50), (12.4, -3.48), (11.62, -3.28),
@@ -118,6 +118,7 @@ class Easel:
                      int(reach * math.sin(self.tilt) + 12.0 * self.k) + 8)
         self.img = Image.new("L", (self.size[0] * BIG, self.size[1] * BIG), 255)
         self.d = ImageDraw.Draw(self.img)
+        self.stamps, self.edges = [], []
         self.nose = (self.size[0] - 4, (8.3 * self.k * math.cos(self.tilt)) + 2)
         self.nose = (self.nose[0], max(self.nose[1] - reach * math.sin(self.tilt), 5.5 * self.k))
 
@@ -133,6 +134,9 @@ class Easel:
     def line(self, points, paint, pixels, fixed=False):
         self.d.line([self.at(*p, fixed=fixed) for p in points], fill=NAMES.index(paint),
                     width=max(1, round(pixels * BIG)), joint="curve")
+
+    def hairline(self, points):
+        self.edges.append([self.at(*p) for p in points])
 
     def only_on(self, area, draw):
         """Run draw(), keeping only what lands inside `area`."""
@@ -167,7 +171,23 @@ class Easel:
                 elif ((x and inside[x - 1, y]) or (x < w - 1 and inside[x + 1, y])
                       or (y and inside[x, y - 1]) or (y < h - 1 and inside[x, y + 1])):
                     show[x, y] = 255     # one-pixel black keyline
+        # Hairlines go on last, one pixel wide, so they can never break up.
+        lines = ImageDraw.Draw(out)
+        for points in self.edges:
+            lines.line([(x / BIG - .5, y / BIG - .5) for x, y in points], fill=BLACK)
+        for x, y, ink in self.stamps:
+            if 0 <= x < w and 0 <= y < h and show[x, y]:
+                put[x, y] = ink
         return out, mask
+
+    def stamp(self, art, s, y, inks):
+        """Place hand-set pixels with their lower left corner at (s, y).
+        They stay upright, so tiny letters keep perfectly clean edges."""
+        left, base = (round(v / BIG) for v in self.at(s, y, fixed=True))
+        for row, line in enumerate(art):
+            for col, dot in enumerate(line):
+                if dot in inks:
+                    self.stamps.append((left + col, base - len(art) + 1 + row, inks[dot]))
 
 
 # -- lettering and logos -----------------------------------------------------
@@ -180,15 +200,44 @@ LETTERS = {                              # strokes on a 1 x 1 square
 }
 
 
+# Titles for postcard size, set by hand: 7 pixels tall, heavy uprights.
+PIXELS = {
+    "D": ("####.", "##.##", "##.##", "##.##", "##.##", "##.##", "####."),
+    "E": ("#####", "##...", "##...", "####.", "##...", "##...", "#####"),
+    "L": ("##...", "##...", "##...", "##...", "##...", "##...", "#####"),
+    "T": ("######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."),
+    "A": ("..##..", "..##..", ".####.", ".#..#.", "##..##", "######", "##..##"),
+}
+WIDGET = ("....#....", "....#....", "...###...", "...###...", "..#####..", "..##.##..",
+          ".#.....#.", "...###...", "#########")
+KERN = {"LT": -1, "TA": -1}              # tuck these pairs together
+
+
+def pixel_lettering(easel, text, front, base, ink):
+    """Hand-set titles ending `front` meters from the nose. Each letter
+    steps up the slope as a whole. Returns the aft end, in meters."""
+    k = easel.k * math.cos(easel.tilt)
+    gaps = [1 + KERN.get(a + b, 0) for a, b in zip(text, text[1:])] + [0]
+    s = begin = front + (sum(len(PIXELS[c][0]) for c in text) + sum(gaps)) / k
+    for letter, gap in zip(text, gaps):
+        # level each letter at its own middle
+        middle = s - len(PIXELS[letter][0]) / 2 / k
+        level = (easel.at(s, base, fixed=True)[1] - easel.at(middle, base, fixed=True)[1])
+        easel.stamp(PIXELS[letter], s, base + level / BIG / easel.k, {"#": ink})
+        s -= (len(PIXELS[letter][0]) + gap) / k
+    return begin
+
+
 def lettering(easel, text, front, base, tall, gap, paint, weight):
     """Titles ending `front` meters from the nose. Returns where they begin."""
     wide = [max(x for stroke in LETTERS[c] for x, _ in stroke) * tall for c in text]
-    start = begin = front + sum(wide) + gap * (len(text) - 1)
-    for letter, w in zip(text, wide):
+    kern = [gap + KERN.get(a + b, 0) * tall * .28 for a, b in zip(text, text[1:])] + [0]
+    start = begin = front + sum(wide) + sum(kern)
+    for i, (letter, w) in enumerate(zip(text, wide)):
         for stroke in LETTERS[letter]:
             easel.line([(start - x * tall, base + y * tall) for x, y in stroke],
                        paint, weight, fixed=True)
-        start -= w + gap
+        start -= w + kern[i]
     return begin
 
 
@@ -219,12 +268,12 @@ def delta(e, craft):
         e.shape([(36.3, 4.10), (34.72, 3.32), (36.0, 2.62)], "deep red")
         e.shape([(34.72, 3.32), (34.36, 1.4), (35.6, 1.4), (36.0, 2.62)], "red")
     e.only_on(craft.FIN, tail)
-    # On a small screen the titles are drawn up to a third over scale: at
-    # true size they would be six pixels tall and unreadable.
-    grow = min(1.33, max(1.0, 8.0 / (.65 * e.k)))
-    paint = "navy" if e.k > 20 else "blue"
-    aft = lettering(e, "DELTA", 5.8, .76, .65 * grow, .22 * grow, paint, max(1.5, .14 * e.k))
-    widget(e, aft + (.38 + .84) * grow, .72, .84 * grow)
+    if e.k < 14:
+        aft = pixel_lettering(e, "DELTA", 5.7, .84, BLUE)
+        e.stamp(WIDGET, aft + 11 / e.k, .84, {"#": RED})
+    else:
+        aft = lettering(e, "DELTA", 5.8, .78, .66, .20, "blue", .13 * e.k)
+        widget(e, aft + 1.12, .72, .84)
     return "navy"                        # engine color
 
 
@@ -249,8 +298,16 @@ def draw(kind, airline, wide, tilt, tail_paint="blue"):
     engine = LIVERIES.get(airline, plain(tail_paint))(e, craft)
 
     # openings
+    wing = Image.new("L", e.img.size, 0)
+    near = ImageDraw.Draw(wing)
+    outline = [e.at(*p) for p in craft.WING + craft.WING[:1]]
+    near.polygon(outline, fill=255)
+    near.line(outline, fill=255, width=round(3.4 * BIG), joint="curve")
     for s in craft.windows():
-        e.shape([(s - .13, .22), (s + .13, .22), (s + .13, .60), (s - .13, .60)], "dark", fixed=True)
+        pane = [(s - .13, .22), (s + .13, .22), (s + .13, .60), (s - .13, .60)]
+        # whole windows only: none half hidden by the wing
+        if not any(wing.getpixel(tuple(map(int, e.at(*p, fixed=True)))) for p in pane):
+            e.shape(pane, "dark", fixed=True)
     if e.k > 14:                         # smaller than this, doors turn to dust
         for s, across in craft.doors():
             e.line([(s, -.58), (s, 1.55), (s + across, 1.55), (s + across, -.58), (s, -.58)],
@@ -268,6 +325,7 @@ def draw(kind, airline, wide, tilt, tail_paint="blue"):
     e.shape(craft.LIP, "white")
     e.line(craft.NACELLE + craft.NACELLE[:1], "dark", LINE)
     e.shape(craft.WING, "white")
-    e.shape(craft.WING_UNDER, "shade")
-    e.line(craft.WING + craft.WING[:1], "dark", LINE)
+    if e.k > 14:
+        e.shape(craft.WING_UNDER, "shade")
+    e.hairline(craft.WING + craft.WING[:1])
     return e.finish()
