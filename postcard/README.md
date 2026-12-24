@@ -72,6 +72,15 @@ Then open <http://localhost:8080> and enter your location.
 
 If something is wrong: `journalctl -u postcard -n 50`.
 
+## Reuse the drawings
+
+`designs/` has every true-to-scale aircraft as SVG (sharp at any size, in the
+airline's own colors) and as transparent PNG in the six inks. To remake them:
+
+```sh
+python3 -m postcard export
+```
+
 ## How it behaves
 
 - It checks for planes once a minute and keeps 30 days of sightings.
@@ -90,17 +99,19 @@ If something is wrong: `journalctl -u postcard -n 50`.
   buttons, and treats all flight data as untrusted text.
 - The service runs as its own limited user and makes no remote updates to
   itself. Keep the Pi's own software up to date.
-- The data provider sees your home's internet address and a location rounded
-  to 0.1 degree (up to about 8 km off). Your exact location stays on the Pi.
+- adsb.fi sees your home's internet address and a location rounded to 0.1
+  degree (up to about 8 km off). Your exact location stays on the Pi.
+  FlightPortrait is only asked about flight numbers, airports and airlines.
 
 ## Flight data
 
-> Data (c) FlightPortrait network feeders and credited sources. Live data
-> CC BY-NC 4.0 (non-commercial); routes and history ODbL 1.0
+- **Live positions:** [adsb.fi](https://adsb.fi/), for personal
+  non-commercial use, with credit. Its limit is one request a second; this
+  makes one a minute.
+- **Routes and names:** (c) [FlightPortrait network](https://flightportrait.com/network)
+  feeders and credited sources, ODbL 1.0.
 
-From the [FlightPortrait network](https://flightportrait.com/network). Personal,
-non-commercial use only. To use another provider, replace the one class in
-`postcard/source.py`.
+To use other providers, replace the one class in `postcard/source.py`.
 
 ## Tests
 

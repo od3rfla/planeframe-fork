@@ -404,6 +404,23 @@ def _words(d, plane, details, count, accent):
     d.text((mid, 582), CREDIT_SHORT, font=font(TEXT, 12), fill=BLACK, anchor="mm")
 
 
+def export_designs(folder):
+    """Every true-to-scale aircraft, for use in other projects."""
+    for kind in aircraft.SHAPES:
+        for airline in ("", *aircraft.LIVERIES):
+            stem = os.path.join(folder, "%s-%s" % (
+                aircraft.NAMES_FOR_FILES[airline], aircraft.NAMES_FOR_FILES[kind]))
+            with open(stem + ".svg", "w", encoding="utf-8") as fh:
+                fh.write(aircraft.svg(kind, airline))
+            art, mask = aircraft.draw(kind, airline, 1200, 0, "white")
+            sheet = new_canvas().resize(art.size)
+            sheet.paste(art)
+            picture = sheet.convert("RGBA")
+            picture.putalpha(mask)
+            picture.save(stem + ".png", optimize=True)
+            yield stem
+
+
 def test_pattern():
     """Six bars, a border and corner marks: proves wiring, colors and
     which way is up before any art is involved."""

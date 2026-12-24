@@ -27,6 +27,8 @@ def main():
     test.add_argument("--out", help="save the picture here instead")
     demo = sub.add_parser("demo", help="save sample postcards as image files")
     demo.add_argument("--out", default="demo")
+    export = sub.add_parser("export", help="save the aircraft drawings as SVG and PNG")
+    export.add_argument("--out", default="designs")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
 
@@ -36,6 +38,10 @@ def main():
             path = os.path.join(args.out, "postcard-%d.png" % i)
             poster.draw_poster(plane, details, count=23).convert("RGB").save(path)
             print(path)
+    elif args.command == "export":
+        os.makedirs(args.out, exist_ok=True)
+        for name in poster.export_designs(args.out):
+            print(name)
     elif args.command == "test-screen":
         img = poster.test_pattern()
         if args.out:

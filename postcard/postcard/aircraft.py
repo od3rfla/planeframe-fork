@@ -190,6 +190,48 @@ class Easel:
                     self.stamps.append((left + col, base - len(art) + 1 + row, inks[dot]))
 
 
+class VectorEasel(Easel):
+    """Also writes down every stroke, so it can be saved as an SVG."""
+
+    COLORS = {"white": "#ffffff", "shade": "#d5d8dc", "metal": "#a9adb3", "dark": "#1c1b1e",
+              "red": "#c01933", "deep red": "#8a1428", "blue": "#003a70", "navy": "#003366",
+              "green": "#2e7d4f", "yellow": "#f2c230"}
+
+    def __init__(self, craft, wide, tilt):
+        super().__init__(craft, wide, tilt)
+        self.parts, self.clips, self.name = [], 0, "craft"
+
+    def _path(self, points, fixed=False, close=True):
+        return "M" + "L".join("%.1f %.1f" % tuple(v / BIG for v in self.at(*p, fixed=fixed))
+                              for p in points) + ("Z" if close else "")
+
+    def shape(self, points, paint, fixed=False):
+        super().shape(points, paint, fixed)
+        self.parts.append('<path fill="%s" d="%s"/>' % (
+            self.COLORS[paint], self._path(points, fixed)))
+
+    def line(self, points, paint, pixels, fixed=False):
+        super().line(points, paint, pixels, fixed)
+        self.parts.append('<path fill="none" stroke="%s" stroke-width="%.1f" d="%s"/>' % (
+            self.COLORS[paint], max(pixels, 1.6), self._path(points, fixed, close=False)))
+
+    def hairline(self, points):
+        self.line(points, "dark", 1.6)
+
+    def only_on(self, area, draw):
+        self.clips += 1
+        # named after the drawing, so several can share one web page
+        label = "%s-%d" % (self.name, self.clips)
+        self.parts.append('<clipPath id="%s"><path d="%s"/></clipPath><g clip-path="url(#%s)">'
+                          % (label, self._path(area), label))
+        super().only_on(area, draw)
+        self.parts.append("</g>")
+
+    def document(self):
+        return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" '
+                'stroke-linejoin="round">%s</svg>\n' % (*self.size, "".join(self.parts)))
+
+
 # -- lettering and logos -----------------------------------------------------
 LETTERS = {                              # strokes on a 1 x 1 square
     "D": [[(0, 0), (0, 1), (.45, 1), (.82, .8), (.92, .5), (.82, .2), (.45, 0), (0, 0)]],
@@ -277,12 +319,15 @@ def delta(e, craft):
     return "navy"                        # engine color
 
 
+NAMES_FOR_FILES = {"A20N": "a320neo", "A21N": "a321neo", "DAL": "delta", "": "blank"}
+
+
 def plain(tail_paint):
     """Right shape, made-up paint: white with a tail in the airline's color."""
-    def paint(e, craft):
+    def dress(e, craft):
         e.shape(craft.FIN, tail_paint)
         return tail_paint
-    return paint
+    return dress
 
 
 SHAPES = {"A20N": A320Family(), "A21N": A320Family(4.27, 2.67)}
@@ -290,11 +335,24 @@ LIVERIES = {"DAL": delta}
 
 
 def draw(kind, airline, wide, tilt, tail_paint="blue"):
-    craft = SHAPES[kind]
-    e = Easel(craft, wide, tilt)
+    return paint(Easel(SHAPES[kind], wide, tilt), airline, tail_paint).finish()
+
+
+def svg(kind, airline, tail_paint="white"):
+    """The same drawing as a scalable file, in full color."""
+    e = VectorEasel(SHAPES[kind], 1500, 0)
+    e.name = "%s-%s" % (NAMES_FOR_FILES[airline], NAMES_FOR_FILES[kind])
+    return paint(e, airline, tail_paint).document()
+
+
+def paint(e, airline, tail_paint):
+    craft = e.craft
     body = craft.body()
     e.shape(craft.FIN, "white")
-    e.shape([(s, y) for s, y in body], "white")
+    e.shape(body, "white")
+    if isinstance(e, VectorEasel):       # outline goes under wing and engine
+        for edge in (craft.FIN, body):
+            e.line(edge + edge[:1], "dark", 3)
     engine = LIVERIES.get(airline, plain(tail_paint))(e, craft)
 
     # openings
@@ -328,4 +386,4 @@ def draw(kind, airline, wide, tilt, tail_paint="blue"):
     if e.k > 14:
         e.shape(craft.WING_UNDER, "shade")
     e.hairline(craft.WING + craft.WING[:1])
-    return e.finish()
+    return e

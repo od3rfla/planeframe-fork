@@ -8,6 +8,7 @@ import time
 import unittest
 from unittest import mock
 from urllib.parse import urlencode
+from xml.etree import ElementTree
 
 from postcard import aircraft, poster, source, web
 from postcard.app import App, in_quiet_hours
@@ -98,15 +99,24 @@ class AircraftTests(unittest.TestCase):
                 poster.pack(poster.draw_poster(plane(callsign=airline + "1", type=kind), {}))
 
 
+    def test_exports_are_valid_and_can_share_a_page(self):
+        ids = []
+        for kind in aircraft.SHAPES:
+            for airline in ("", *aircraft.LIVERIES):
+                root = ElementTree.fromstring(aircraft.svg(kind, airline))
+                ids += [e.get("id") for e in root.iter() if e.get("id")]
+        self.assertEqual(len(ids), len(set(ids)))
+
+
 class SourceTests(unittest.TestCase):
     def ask(self, reply, lat=1.352, lon=103.821, radius=10):
-        src = source.FlightPortraitSource()
+        src = source.FlightSource()
         with mock.patch.object(src, "_get", return_value=reply) as get:
             return src.nearby(lat, lon, radius), get.call_args[0][0]
 
     def test_exact_location_is_never_sent(self):
         _, path = self.ask({"ac": []}, 1.35217, 103.81984)
-        self.assertRegex(path, r"^/v2/point/1\.4/103\.8/\d+$")
+        self.assertRegex(path, r"/lat/1\.4/lon/103\.8/dist/\d+$")
 
     def test_bad_rows_are_dropped_and_text_is_scrubbed(self):
         ok = {"hex": "76cd06", "flight": "SIA1<b>", "t": "A359", "r": "9V'\"", "lat": 1.35,
@@ -118,7 +128,7 @@ class SourceTests(unittest.TestCase):
         self.assertEqual((found[0]["callsign"], found[0]["reg"]), ("SIA1B", "9V"))
 
     def test_hostile_details_are_scrubbed(self):
-        src = source.FlightPortraitSource()
+        src = source.FlightSource()
         for bad in ({}, {"route": ["../", "x"]}, {"route": 5}, {"legs": [None]},
                     {"name": 7, "palette": ["red;", 3], "municipality": "\x1b[31mHi\n"}):
             with mock.patch.object(src, "_get", return_value=bad):
@@ -127,7 +137,7 @@ class SourceTests(unittest.TestCase):
             self.assertNotIn("\x1b", "".join(v for v in out.values() if isinstance(v, str)))
 
     def test_headline_is_the_far_end(self):
-        src = source.FlightPortraitSource()
+        src = source.FlightSource()
         ports = {"SIN": ("Singapore", 1.35, 103.99), "LHR": ("London", 51.47, -0.45)}
 
         def reply(path):

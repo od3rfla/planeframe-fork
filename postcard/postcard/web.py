@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from .settings import HOURS, Invalid
-from .source import CREDIT_FULL, CREDIT_URL
+from .source import CREDITS
 
 log = logging.getLogger("postcard.web")
 
@@ -150,7 +150,7 @@ def home_page(app, note="", bad=False):
 <section><h2>Last 24 hours: %(count)s</h2><div class=scroll><table>
 <tr><th>Closest<th>Flight<th>Type<th>Registration<th>Height<th>Distance</tr>%(rows)s</table></div>
 </section><form method=post action=/logout><button class=quiet>Sign out</button></form>
-<footer><a href='%(url)s' rel=noreferrer>%(credit)s</a></footer>""" % {
+<footer>%(credits)s</footer>""" % {
         "note": "<p class='note%s' role=status>%s</p>" % (" bad" if bad else "", esc(note))
                 if note else "",
         "status": esc(app.status), "picture": picture,
@@ -163,7 +163,8 @@ def home_page(app, note="", bad=False):
         "theme": _options([("auto", "By time of day"), ("dawn", "Dawn"), ("day", "Day"),
                            ("sunset", "Sunset"), ("night", "Night")], s["theme"]),
         "count": app.store.count(), "rows": rows,
-        "url": esc(CREDIT_URL), "credit": esc(CREDIT_FULL)})
+        "credits": "<br>".join("<a href='%s' rel=noreferrer>%s</a>" % (esc(url), esc(text))
+                               for text, url in CREDITS)})
 
 
 class Handler(BaseHTTPRequestHandler):

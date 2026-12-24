@@ -1,7 +1,9 @@
 """Where flight data comes from.
 
-This is the only file that knows about the data provider. To switch, write
-another class with the same three methods: nearby(), route() and details().
+This is the only file that knows about the data providers. Live positions
+come from adsb.fi, whose volunteers cover far more places; route, airport and
+airline names come from FlightPortrait. To switch, write another class with
+the same methods: nearby(), route() and details().
 """
 import json
 import math
@@ -12,11 +14,13 @@ import urllib.request
 
 from .settings import clean
 
-CREDIT_SHORT = "Data: FlightPortrait network, CC BY-NC"
-CREDIT_FULL = ("Data (c) FlightPortrait network feeders and credited sources. "
-               "Live data CC BY-NC 4.0 (non-commercial); routes and history "
-               "ODbL 1.0")
-CREDIT_URL = "https://flightportrait.com/network"
+CREDIT_SHORT = "Live data: adsb.fi. Routes: FlightPortrait, ODbL"
+CREDITS = (                             # both ask for a credit and a link
+    ("Live flight data: adsb.fi, for personal non-commercial use",
+     "https://adsb.fi/"),
+    ("Routes: (c) FlightPortrait network feeders and credited sources, ODbL 1.0",
+     "https://flightportrait.com/network"),
+)
 
 MAX_BODY = 3 * 1024 * 1024
 
@@ -46,20 +50,21 @@ def _num(value):
     return value if math.isfinite(value) else None
 
 
-class FlightPortraitSource:
-    base = "https://data.flightportrait.com"
+class FlightSource:
+    live = "https://opendata.adsb.fi/api/v3/lat/%.1f/lon/%.1f/dist/%d"
+    names = "https://data.flightportrait.com"
     # Names the program, not its owner.
     agent = "flight-postcard/0.1"
 
-    def _get(self, path):
+    def _get(self, url):
         request = urllib.request.Request(
-            self.base + path, headers={"User-Agent": self.agent})
+            url, headers={"User-Agent": self.agent})
         try:
             with urllib.request.urlopen(request, timeout=20) as reply:
                 body = reply.read(MAX_BODY + 1)
         except urllib.error.HTTPError as err:
             if err.code == 404:
-                raise NotFound(path) from None
+                raise NotFound(url) from None
             try:
                 retry = int(err.headers.get("Retry-After", 60))
             except ValueError:
@@ -87,7 +92,7 @@ class FlightPortraitSource:
         """
         ask_lat, ask_lon = round(lat, 1), round(lon, 1)
         slack = distance_nm(lat, lon, ask_lat, ask_lon)
-        data = self._get("/v2/point/%.1f/%.1f/%d" % (
+        data = self._get(self.live % (
             ask_lat, ask_lon, math.ceil(radius_nm + slack)))
         rows = data.get("ac")
         if not isinstance(rows, list):
@@ -118,7 +123,7 @@ class FlightPortraitSource:
 
     def _optional(self, path):
         try:
-            return self._get(path)
+            return self._get(self.names + path)
         except NotFound:
             return {}
 

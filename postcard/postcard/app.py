@@ -7,7 +7,7 @@ import time
 
 from . import poster
 from .settings import Settings, write_private
-from .source import FlightPortraitSource, Unavailable
+from .source import FlightSource, Unavailable
 from .store import Store
 
 log = logging.getLogger("postcard")
@@ -30,7 +30,7 @@ class App:
         self.store = Store(os.path.join(folder, "flights.db"))
         self.picture_path = os.path.join(folder, "current.png")
         self.panel, self.clock = panel, clock
-        self.source = source or FlightPortraitSource()
+        self.source = source or FlightSource()
         self.status = "Starting up."
         self.wanted = threading.Event()
         self.stop = threading.Event()
