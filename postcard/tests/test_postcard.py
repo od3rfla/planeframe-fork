@@ -1,6 +1,7 @@
 """Run from the postcard folder: python3 -m unittest"""
 import http.client
 import os
+import sqlite3
 import stat
 import tempfile
 import threading
@@ -206,6 +207,34 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(self.details(41.9, -87.8, flight, 35000)["far"], "London")
         self.assertEqual(self.details(41.9, -87.8, flight, 900)["far"], "")
 
+    def test_motion_settles_the_direction(self):
+        spot = (1.35, 103.99)                          # 10 nm east of the plane
+        def row(climb, track, org="", dst="", alt=3000):
+            return plane(alt=alt, climb=climb, track=track, lat=1.35, lon=103.82,
+                         org=org, dst=dst)
+        uses = lambda r, way: source.uses_airport(r, "SIN", spot, way)
+        self.assertTrue(uses(row(-800, 90), "in"))                 # no route: judged by eye
+        self.assertFalse(uses(row(-800, 270), "in"))               # landing somewhere else
+        self.assertTrue(uses(row(900, 270), "out"))
+        self.assertFalse(uses(row(0, 90), "either"))
+        self.assertTrue(uses(row(-800, 270, "SIN", "LHR"), "in"))  # number reused coming back
+        self.assertTrue(uses(row(0, 90, "LHR", "SIN", 30000), "in"))
+        self.assertFalse(uses(row(-800, 90, "LHR", "SYD"), "in"))
+        self.assertFalse(uses(dict(row(-800, 90), org=None), "in"))
+
+    def test_route_agrees_with_climb(self):
+        flight = {"legs": [{"org": "SIN", "dst": "LHR"}, {"org": "DFW", "dst": "SIN"}]}
+        src = source.FlightSource()
+
+        def reply(url):
+            name, a, o = self.PORTS.get(url[-3:], ("", None, None))
+            return dict(flight, municipality=name, lat=a, lon=o)
+        with mock.patch.object(src, "_get", side_effect=reply):
+            down = src.trip(plane(climb=-900, lat=1.35, lon=103.82), 1.35, 103.82)
+            up = src.trip(plane(climb=900, lat=1.35, lon=103.82), 1.35, 103.82)
+        self.assertEqual(up, ("SIN", "LHR"))
+        self.assertEqual(down, ("DFW", "SIN"))
+
     def test_clean(self):
         self.assertEqual(clean("a\x00b\u202e  c\n" + "z" * 99, 6), "ab czz")
 
@@ -221,6 +250,23 @@ class StoreTests(unittest.TestCase):
         rows = self.s.recent()
         self.assertEqual([(r["dist"], r["closest_at"]) for r in rows], [(2, now - 240)])
 
+    def test_older_files_are_upgraded(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "flights.db")
+            old = sqlite3.connect(path)
+            old.execute("CREATE TABLE seen (id INTEGER PRIMARY KEY, hex TEXT, callsign TEXT, "
+                        "type TEXT, reg TEXT, alt INTEGER, speed INTEGER, dist REAL, "
+                        "closest_at INTEGER, last_at INTEGER, drawn INTEGER DEFAULT 0)")
+            old.execute("INSERT INTO seen(hex,callsign,type,alt,dist,closest_at,last_at) "
+                        "VALUES('76cd06','SIA1','A359',5000,2,?,?)", (time.time(),) * 2)
+            old.commit()
+            old.close()
+            for _ in range(2):
+                store = Store(path)
+                store.record([plane("aaaaaa", "SIA2")])
+                self.assertEqual(store.count(), 2)
+                store.db.close()
+
     def test_filter_pick_and_expiry(self):
         now = int(time.time())
         self.s.record([plane(), plane("abc123", "N123AB", 0.1)], now)
@@ -234,7 +280,9 @@ class StoreTests(unittest.TestCase):
 class SettingsTests(unittest.TestCase):
     def test_rejects_nonsense(self):
         for bad in ({"lat": "nan", "lon": "0"}, {"lat": "91", "lon": "0"}, {"lat": "1"},
-                    {"radius_nm": "999"}, {"theme": "x"}, {"hours_between": "5"}):
+                    {"radius_nm": "999"}, {"theme": "x"}, {"hours_between": "5"},
+                    {"airport": "<b>"}, {"airport": "TOOLONG"}, {"way": "up"},
+                    {"min_ft": "5000", "max_ft": "4000"}, {"max_ft": "-1"}):
             with self.assertRaises(Invalid):
                 validate(bad)
 
@@ -304,6 +352,83 @@ class AppTests(unittest.TestCase):
         self.now += 2
         app.panel.broken = False
         self.assertTrue(app.draw_if_due())
+
+    def live(self, **settings):
+        app = self.make()
+        app.settings.save(dict(GOOD, hours_between=0, **settings))
+        return app
+
+    def test_live_waits_for_the_closest_point_then_two_minutes(self):
+        app = self.live()
+        app.source.planes = [plane(dist=8)]
+        self.assertEqual(app.listen_once(), 20)
+        self.assertFalse(app.draw_if_due())             # still on its way
+        self.now += 20
+        app.source.planes = [plane(dist=5)]
+        app.listen_once()
+        self.assertFalse(app.draw_if_due())
+        self.now += 20
+        app.source.planes = [plane(dist=6)]
+        app.listen_once()
+        self.assertTrue(app.draw_if_due())              # it has passed
+        app.source.planes = [plane("aaaaaa", "SIA9", 1), plane(dist=7)]
+        self.now += 119
+        app.rest = 3                                    # as on a laptop
+        app.listen_once()
+        self.assertFalse(app.draw_if_due())
+        self.now += 2
+        self.assertTrue(app.draw_if_due())
+        self.now += 130
+        app.listen_once()
+        self.assertFalse(app.draw_if_due())             # never the same visit twice
+
+    def test_live_never_beats_screen_rest(self):
+        app = self.live()
+        app.store.record([plane(dist=1)], self.now)
+        self.assertTrue(app.draw_if_due())
+        self.now += 179
+        app.store.record([plane("aaaaaa", "SIA9", 1)], self.now)
+        self.assertFalse(app.draw_if_due())
+        self.now += 1
+        self.assertTrue(app.draw_if_due())
+
+    def test_live_ignores_old_flights_and_quiet_hours(self):
+        app = self.live()
+        app.store.record([plane(dist=1)], self.now)
+        self.now += 600
+        self.assertFalse(app.draw_if_due())
+        self.now += 11 * 3600
+        app.store.record([plane("aaaaaa", "SIA9", 1)], self.now)
+        self.assertFalse(app.draw_if_due())
+
+    def test_height_filter(self):
+        app = self.live(min_ft=1000, max_ft=5000)
+        app.store.record([plane(dist=1), plane("aaaaaa", "SIA8", 1, alt=900)], self.now)
+        self.assertFalse(app.draw_if_due())
+        app.store.record([plane("bbbbbb", "SIA9", 1, alt=3000)], self.now)
+        self.assertTrue(app.draw_if_due())
+
+    def test_airport_filter(self):
+        app = self.live(airport="WSSS", way="in")
+        trips = {"SIA1": ("LHR", "SIN"), "SIA2": ("SIN", "LHR"), "SIA3": ("LHR", "SYD")}
+        app.source.airport = lambda code: ("Singapore", (1.35, 103.99), "SIN")
+        app.source.trip = lambda row, lat, lon: trips[row["callsign"]]
+        app.source.planes = [plane("%06d" % i, "SIA%d" % i, 1) for i in (1, 2, 3)]
+        app.listen_once()
+        names = lambda way: [r["callsign"] for r in app.store.recent(
+            since=0, keep=app.wanted_flight(dict(app.settings.load(), way=way)))]
+        self.assertEqual(names("in"), ["SIA1"])
+        self.assertEqual(names("out"), ["SIA2"])
+        self.assertEqual(sorted(names("either")), ["SIA1", "SIA2"])
+        self.assertIn("1 in the last 24 hours match", app.status)
+
+    def test_unknown_airport_says_so(self):
+        app = self.live(airport="XQZ")
+        app.source.airport = lambda code: (code, None, code)
+        app.source.trip = lambda row, lat, lon: ("", "")
+        app.listen_once()
+        self.assertIn("No airport called XQZ", app.status)
+        self.assertFalse(app.draw_if_due())
 
     def test_outage(self):
         app = self.make()
@@ -378,6 +503,7 @@ class WebTests(unittest.TestCase):
         self.app.settings.save(dict(GOOD, place="SecretSpot"))
         self.assertNotIn("SecretSpot", self.ask("GET", "/")[1])
         self.assertEqual(self.ask("GET", "/current.png")[0], 401)
+        self.assertEqual(self.ask("GET", "/watch")[0], 401)
         for path in ("/draw", "/settings"):
             self.assertEqual(self.ask("POST", path, {})[0], 401)
         self.assertFalse(self.app.wanted.is_set())
@@ -393,6 +519,12 @@ class WebTests(unittest.TestCase):
         self.assertNotIn("<script>", body)
         self.assertNotIn("<b>", body)
         self.assertEqual(self.ask("POST", "/settings", dict(form, lat="x"), cookie)[0], 400)
+        live = dict(form, hours_between="0", airport="sin", way="either", min_ft="", max_ft="9000")
+        self.assertEqual(self.ask("POST", "/settings", live, cookie)[0], 200)
+        saved = self.app.settings.load()
+        self.assertEqual([saved[k] for k in ("hours_between", "airport", "way", "min_ft", "max_ft")],
+                         [0, "SIN", "either", None, 9000])
+        self.assertIn("refresh content='10'", self.ask("GET", "/watch", cookie=cookie)[1])
 
     def test_other_websites_cannot_press_buttons(self):
         cookie = self.login()

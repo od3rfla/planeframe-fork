@@ -45,7 +45,8 @@ On Windows use `py -m venv .venv`, then `.venv\Scripts\pip` and
 `.venv\Scripts\python` in place of the `.venv/bin/` ones.
 
 Your browser opens the control page. Enter your latitude and longitude, save,
-wait a few seconds for flights to appear, then press **Draw a new one**. Only
+wait a few seconds for flights to appear, then press **Draw a new one**. Or
+set **New postcard every** to **Live** and press **Watch live**. Only
 your own computer can open this page. Settings are kept in `.postcard` in your
 home folder; delete that folder to start over.
 
@@ -100,9 +101,25 @@ airline's own colors) and as transparent PNG in the six inks. To remake them:
 python3 -m postcard export
 ```
 
+## Choose what it draws
+
+- **Live** draws planes as they pass: at most every 2 minutes on a laptop, and
+  every 3 on the real screen, which is the shortest gap Waveshare recommends.
+  It waits until a plane is overhead or as close as it will get. If several
+  pass in between, it draws the latest.
+- **Airport and direction** keep only flights arriving at, departing from, or
+  using one airport. It checks the flight number's known routes and whether
+  the plane is climbing or descending. It is a good guess, not a certainty,
+  and flights with no known route only count when they are low, near the
+  airport and lined up with it.
+- **Lowest and highest height** use the plane's height at its closest point.
+- **Watch live** shows just the postcard and reloads itself, so a tablet or
+  spare monitor can stand in for the screen.
+
 ## How it behaves
 
-- It checks for planes once a minute and keeps 30 days of sightings.
+- It checks for planes once a minute, or every 20 seconds in Live, and keeps
+  30 days of sightings.
 - It draws on the schedule you pick, and rests during quiet hours. Each new
   postcard favors close passes and aircraft types it rarely sees.
 - Routes are a best guess from each flight number's history. Ones that could
@@ -128,8 +145,9 @@ python3 -m postcard export
 
 - **Live positions:** [adsb.fi](https://adsb.fi/), for personal
   non-commercial use, with credit. Its limit is one request a second; this
-  makes one a minute.
-- **Routes and names:** (c) [FlightPortrait network](https://flightportrait.com/network)
+  makes at most three a minute.
+- **Routes and names:** looked up only for the plane being drawn or, with an
+  airport filter on, once for each new flight. (c) [FlightPortrait network](https://flightportrait.com/network)
   feeders and credited sources, ODbL 1.0.
 
 To use other providers, replace the one class in `postcard/source.py`.
