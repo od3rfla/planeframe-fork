@@ -112,6 +112,18 @@ class AircraftTests(unittest.TestCase):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
 
+    def test_wordmarks_stay_on_the_plane_and_level(self):
+        from postcard.drawing import MARKS, hinted
+        for name in MARKS:
+            if name == "alaska-tail":
+                continue
+            dots = hinted(name, 12)
+            self.assertGreater(len(dots), 20, name)
+        rows = [y for _, y in hinted("fedex", 14)]
+        self.assertEqual(min(rows), 0)                    # no stray pixels below the line
+        bottom = [x for x, y in hinted("fedex", 14) if y == 0]
+        self.assertGreater(len(bottom), 20)               # and it stands squarely on it
+
     def test_private_jets_share_a_shape(self):
         for code in ("C68A", "C700", "C56X", "CL60", "GLF5", "LJ35", "C750"):
             self.assertEqual(aircraft.shape_for(code), "C750", code)

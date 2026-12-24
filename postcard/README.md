@@ -145,3 +145,12 @@ python3 -m unittest
 Code: Apache-2.0, like the rest of this repository. The screen setup sequence
 in `postcard/panel.py` comes from Waveshare (notice in that file). Fonts:
 Bebas Neue and Barlow Condensed, SIL Open Font License (in `postcard/fonts`).
+
+Airline names, logos and liveries are trademarks of their owners. They are here
+only to identify real aircraft, are not covered by the Apache license, and imply
+no endorsement. `postcard/marks.json` holds simplified outlines taken from
+[Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols) and, for
+FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). A few plain
+words are set in Open Sans (SIL Open Font License). Alaska's tail was traced
+from the paint of a flight simulator model, so check its terms before reusing
+that one elsewhere.

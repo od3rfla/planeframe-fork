@@ -353,7 +353,7 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
         art, mask = aircraft.draw(
             shape, aircraft.livery_for(
                 plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", "")),
-            354, 10, paint, WHITE if theme == "night" else BLACK)
+            360, 0, paint, WHITE if theme == "night" else BLACK)
         img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
     size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
             "light": 232, "helicopter": 232}.get(kind, 0)
