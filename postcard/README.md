@@ -7,7 +7,12 @@ travel-poster postcards. It runs on a Raspberry Pi Zero W with a Waveshare
 ![Six sample postcards](sample.png)
 
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
-art. Every plane is drawn by the code in `postcard/poster.py`.
+art. Every plane is drawn by the code in `postcard/`.
+
+The A320neo and A321neo are true to scale, and Delta's are in the airline's
+real livery (`postcard/aircraft.py`). Other aircraft are simpler stand-ins for
+now. Airline names and logos belong to their owners; they are here to depict
+real aircraft for personal use.
 
 **Status:** tested on a computer with a simulated screen. Not yet run on a
 real Pi or a real panel.

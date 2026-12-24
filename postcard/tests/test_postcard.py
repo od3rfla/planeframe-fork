@@ -9,7 +9,7 @@ import unittest
 from unittest import mock
 from urllib.parse import urlencode
 
-from postcard import poster, source, web
+from postcard import aircraft, poster, source, web
 from postcard.app import App, in_quiet_hours
 from postcard.panel import FRAME_BYTES, NoPanel, Panel, PanelError
 from postcard.settings import DEFAULTS, Invalid, Settings, clean, validate
@@ -72,6 +72,30 @@ class PosterTests(unittest.TestCase):
                            "CRJ9": "rear", "AT76": "prop", "C172": "light",
                            "EC35": "helicopter", "": "narrow", "BCS3": "narrow"}.items():
             self.assertEqual(poster.kind_of(code), kind, code)
+
+
+class AircraftTests(unittest.TestCase):
+    def test_true_dimensions(self):
+        """Published: A320neo 37.57 m, A321neo 44.51 m, both 11.76 m tall
+        on their wheels (about 9.9 m from tail tip to belly)."""
+        for kind, length in (("A20N", 37.57), ("A21N", 44.51)):
+            craft = aircraft.SHAPES[kind]
+            points = [(craft.place(s), y) for s, y in craft.body() + craft.FIN]
+            self.assertAlmostEqual(max(s for s, _ in points), length, places=2)
+            self.assertAlmostEqual(min(s for s, _ in points), 0, places=2)
+            height = max(y for _, y in points) - min(y for _, y in points)
+            self.assertAlmostEqual(height, 10.1, delta=.3)
+
+    def test_liveries_fit_the_postcard_in_panel_inks(self):
+        for kind in aircraft.SHAPES:
+            for airline in ("DAL", "XXX", ""):
+                art, mask = aircraft.draw(kind, airline, 354, 10)
+                self.assertLess(art.width, 372)
+                self.assertFalse(set(art.tobytes()) - set(poster.CODES))
+                box = mask.getbbox()
+                self.assertTrue(box[0] > 0 and box[1] > 0
+                                and box[2] < art.width and box[3] < art.height, box)
+                poster.pack(poster.draw_poster(plane(callsign=airline + "1", type=kind), {}))
 
 
 class SourceTests(unittest.TestCase):

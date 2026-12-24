@@ -1,6 +1,8 @@
 """Draws a travel-poster postcard in the six inks the panel has.
 
-Everything is original geometry: no aircraft art, photo or logo is copied.
+Everything is original geometry; no one's artwork or photos are copied. The
+types in aircraft.py are true to scale, with real liveries; the rest are
+simpler stand-ins until they get the same treatment.
 Shapes are painted straight in palette colors, so nothing is blurred by a
 later conversion; blends are made from dot patterns, like old print.
 """
@@ -12,6 +14,7 @@ import time
 
 from PIL import Image, ImageDraw, ImageFont
 
+from . import aircraft
 from .source import CREDIT_SHORT
 
 WIDTH, HEIGHT = 400, 600
@@ -342,11 +345,19 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
 
     kind = kind_of(plane["type"], details.get("category", ""))
     accent = _accent(details, theme, rng)
+    if plane["type"] in aircraft.SHAPES:
+        kind = "true to scale"
+        paint = {RED: "red", BLUE: "blue", GREEN: "green", YELLOW: "yellow",
+                 BLACK: "dark"}[accent]
+        art, mask = aircraft.draw(plane["type"], plane["callsign"][:3], 354, 10, paint)
+        img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
     size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
-            "light": 232, "helicopter": 232}[kind]
+            "light": 232, "helicopter": 232}.get(kind, 0)
     tilt = math.radians({"helicopter": -4, "light": 8}.get(kind, 14))
     pen = Pen(d, (WIDTH // 2 + 4, 226), size, tilt)
-    if kind == "light":
+    if kind == "true to scale":
+        pass
+    elif kind == "light":
         _light(pen, accent)
     elif kind == "helicopter":
         _helicopter(pen, accent)
