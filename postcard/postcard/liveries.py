@@ -5,10 +5,7 @@ depict the real aircraft, for personal use.
 """
 import math
 
-from .drawing import (BILLBOARD, BLACK, BLUE, CAPITALS, GREEN, RED, SMALL, TINY, WHITE, WIDGET,
-                      YELLOW, curve, lettering, pixel_lettering, widget)
-
-CLOSE = 14          # pixels per meter: below this, hand-set pixels replace strokes
+from .drawing import BLACK, BLUE, CLOSE, MARKS, curve, small_print
 
 
 def _fit(frame, points, home):
@@ -45,21 +42,12 @@ def delta(e, craft):
         for color, points in DELTA_TAIL:
             e.shape(_fit(craft.FIN_FRAME, points, DELTA_FIN), color)
     e.only_on(craft.fin, tail)
-    if hasattr(craft, "TINY"):
-        front, base = craft.TINY
-        if e.k < CLOSE:
-            pixel_lettering(e, "DELTA", front, base, BLUE, TINY)
-        else:
-            aft = lettering(e, "DELTA", front, base, .42, .14, "blue", .085 * e.k)
-            widget(e, aft + .72, base - .04, .54)
-        return "white" if hasattr(craft, "BARE_ENGINES") else "navy"
-    front, base = craft.DELTA
-    if e.k < CLOSE:
-        aft = pixel_lettering(e, "DELTA", front, base, BLUE)
-        e.stamp(WIDGET, aft + 11 / e.k, base, {"#": RED})
-    else:
-        aft = lettering(e, "DELTA", front + .1, base - .06, .66, .20, "blue", .13 * e.k)
-        widget(e, aft + 1.12, base - .12, .84)
+    ink, small = {"ink": "blue"}, hasattr(craft, "TINY")
+    front, base = craft.TINY if small else craft.DELTA
+    cap = .50 if small else min(.76, .70 * (craft.crown - craft.DELTA[1]))
+    aft = e.mark("delta", front, base, cap, ink)
+    e.mark("widget", aft + .45 * cap, base - .06, cap * 1.18,
+           {"left": "red", "right": "red" if e.k < CLOSE else "deep red"})
     return "white" if hasattr(craft, "BARE_ENGINES") else "navy"
 
 
@@ -103,38 +91,28 @@ def _flag_tail(e, craft):
     e.only_on(craft.fin, fin_rows)
 
 
-def _flight_symbol(e, s, y, size):
-    """The eagle: blue wing, silver beak, red wing. (s, y) is its top aft corner."""
-    def spot(x, v):
-        return s - x * size, y - v * size
-    for points, paint in (
-            (((0, 0), (.33, 0), (.44, .08), (.56, .36), (.24, .36), (.10, .24)), "blue"),
-            (((.44, .56), (.58, .46), (.82, .54), (1.0, 1.0), (.68, 1.0), (.55, .90)), "red"),
-            (((.32, .40), (.62, .40), (.74, .47), (.55, .45), (.42, .52)), "metal")):
-        if e.k >= CLOSE or paint != "metal":
-            e.shape([spot(*p) for p in points], paint, fixed=True)
-
-
 def american(e, craft, eagle=False):
     e.shape(craft.body, "silver")
     _flag_tail(e, craft)
+    symbol = {"blue": "blue", "beak": "metal" if e.k >= CLOSE else "white", "red": "red",
+              "shadow": "deep red" if e.k >= CLOSE else "red"}
     if hasattr(craft, "BILLBOARD") and not eagle:
         front, base, tall, (s, y) = craft.BILLBOARD
-        if e.k < CLOSE:
-            # hand-set letters go on last, so keep them clear of a big engine
-            base = max(base + (tall - 13 / e.k) / 2, max(y for _, y in craft.nacelle) + .8)
-            aft = pixel_lettering(e, "American", front, base, BLUE, BILLBOARD, 2)
-            e.hidden.append((front - 2.6, aft + .5))    # windows would muddle the letters
-        else:
-            lettering(e, "American", front, base, tall, .27, "slate", .245 * e.k)
-        _flight_symbol(e, s, y, 1.17 * tall)
-    elif hasattr(craft, "SMALL"):
+        if e.k < CLOSE:                  # keep the letters clear of a big engine
+            base = max(base, max(y for _, y in craft.nacelle) + .6)
+        aft = e.mark("american", front, base, tall * (.86 if e.k < CLOSE else .95),
+                     {"ink": "blue" if e.k < CLOSE else "slate"})
+        e.hidden.append((0 if e.k < CLOSE else front - 2.6, aft + .4))
+        size = 1.17 * tall
+        e.mark("flight-symbol", s - size, y - size, size, symbol)
+    else:
         front, base, tall, (s, y) = craft.SMALL
         if e.k < CLOSE:
-            pixel_lettering(e, "American Eagle", front, base, BLACK, SMALL)
+            small_print(e, "American Eagle", front, base, BLACK)
         else:
-            lettering(e, "American Eagle", front, base, tall, .10, "slate", .075 * e.k)
-        _flight_symbol(e, s, y, .78)
+            aft = e.mark("eagle", front, base, tall, {"ink": "slate"})
+            e.mark("american", aft + .35 * tall, base, tall, {"ink": "slate"})
+        e.mark("flight-symbol", s - .8, y - .8, .8, symbol)
     return "silver"
 
 
@@ -182,32 +160,22 @@ def united(e, craft, express=False):
         if hasattr(craft, "DORSAL"):
             e.shape(craft.DORSAL, "white")
     e.only_on(craft.fin, tail)
+    ink = {"ink": "blue"}
     if express and hasattr(craft, "TINY"):
         front, base = craft.TINY
-        if e.k < CLOSE:
-            pixel_lettering(e, "UNITED", front, base, BLUE, TINY)
-        else:
-            lettering(e, "UNITED", front, base, .36, .15, "blue", .075 * e.k)
-        return "blue"
-    if express:
+        e.mark("united", front, base, .46, ink)
+    elif express:
         front, base = craft.EXPRESS
         if e.k < CLOSE:
-            aft = pixel_lettering(e, "EXPRESS", front, base, BLUE, SMALL)
-            pixel_lettering(e, "UNITED", aft + 4 / e.k, base, BLUE)
+            aft = small_print(e, "EXPRESS", front, base, BLUE)
         else:
-            aft = lettering(e, "EXPRESS", front, base, .46, .20, "haze", .07 * e.k)
-            lettering(e, "UNITED", aft + .30, base, .46, .20, "blue", .09 * e.k)
-        return "blue"
-    front, base, tall, _ = craft.BILLBOARD
-    # sit just above the line along the cabin
-    line = craft.keel + .54 * (craft.crown - craft.keel)
-    if e.k < CLOSE:
-        base = line + 2.5 / e.k
-        aft = pixel_lettering(e, "UNITED", front - .6, base, BLUE, CAPITALS, 2)
+            aft = e.mark("express", front, base, .50, {"ink": "haze"})
+        e.mark("united", aft + .5, base, .54, ink)
+    else:                                # sit just above the line along the cabin
+        front = craft.BILLBOARD[0] - .8
+        tall = .30 * (craft.crown - craft.keel)
+        aft = e.mark("united", front, craft.keel + .56 * (craft.crown - craft.keel) + .16, tall, ink)
         e.hidden.append((front - 2.6, aft + .4))
-    else:
-        size = .80 * tall
-        lettering(e, "UNITED", front - .6, line + .24, size, .30 * size, "blue", .17 * size * e.k)
     return "blue"
 
 
@@ -235,12 +203,8 @@ def southwest(e, craft):
     e.only_on(craft.body, bands)
     e.only_on(craft.fin, bands)
     front, base, tall, _ = craft.BILLBOARD
-    front -= .8
-    if e.k < CLOSE:
-        aft = pixel_lettering(e, "Southwest", front, base, WHITE, BILLBOARD, 1)
-        e.hidden.append((front - .4, aft + .4))
-    else:
-        lettering(e, "Southwest", front, base, tall - .1, .27, "white", .23 * e.k)
+    aft = e.mark("southwest", front - .8, base, tall, {"ink": "white"})
+    e.hidden.append((front - 1.2, aft + .4))
     return "royal"
 
 
@@ -288,12 +252,9 @@ def frontier(e, craft):
                 "green" if e.k < CLOSE else "forest")
     e.only_on(craft.fin, tail)
     e.only_on(craft.body, body)
-    if e.k < CLOSE:
-        front = 7.2
-        aft = pixel_lettering(e, "fRONTIER", front, .02, GREEN, CAPITALS, 1, lean=4)
-        e.hidden.append((front - 1.2, aft + .4))
-    else:
-        lettering(e, "fRONTIER", 7.2, -.14, 1.55, .36, "forest", .30 * e.k, lean=.22)
+    aft = e.mark("frontier", 6.9, .02, 1.42, {"ink": "green" if e.k < CLOSE else "forest"},
+                 script=True)
+    e.hidden.append((5.8, aft + .4))
     return "forest" if e.k >= CLOSE else "green"
 
 
@@ -327,11 +288,8 @@ def jetblue(e, craft):
     e.only_on(craft.body, ribbons)
     e.only_on(craft.fin, tail)
     front, base, tall, _ = craft.BILLBOARD
-    if e.k < CLOSE:
-        aft = pixel_lettering(e, "jetBlue", front, base + .15, WHITE, BILLBOARD, 1)
-        e.hidden.append((front - 2.6, aft + .4))
-    else:
-        lettering(e, "jetBlue", front, base + .1, tall, .25, "white", .24 * e.k)
+    aft = e.mark("jetblue", front, base + .1, tall * 1.06, {"ink": "white"})
+    e.hidden.append((front - 2.6, aft + .4))
     return "cobalt"
 
 
@@ -354,58 +312,43 @@ def allegiant(e, craft):
     e.only_on(craft.body, back)
     e.only_on(craft.fin, sun)
     front, base, tall, _ = craft.BILLBOARD
-    front -= 1.4
-    if e.k < CLOSE:
-        aft = pixel_lettering(e, "allegiant", front, base + .1, BLUE, BILLBOARD, 1)
-        e.hidden.append((front - .4, aft + .4))
-    else:
-        lettering(e, "allegiant", front, base + .1, tall * .95, .24, "royal", .24 * e.k)
+    aft = e.mark("allegiant", front - 1.4, base - .1, tall * .92,
+                 {"ink": "blue" if e.k < CLOSE else "royal",
+                  "sun": "red" if e.k < CLOSE else "orange", "core": "gold"})
+    e.hidden.append((front - 1.8, aft + .4))
     return "royal"
 
 
 # -- Alaska ------------------------------------------------------------------
-# A much simplified take on the portrait, around a point on the 737's fin.
-ALASKAN = (
-    ("white", ((-1.45, .95), (-1.55, -.15), (-1.15, -1.25), (-.45, -2.1), (.35, -2.2), (1.05, -1.35),
-               (1.5, -.2), (1.45, .95))),
-    ("white", ((-1.35, 1.35), (-.85, 1.95), (.1, 2.2), (.95, 1.85), (1.35, 1.35), (.5, 1.62),
-               (-.5, 1.62))),
-    ("navy", ((-1.5, 1.05), (-.75, 1.0), (-.18, .72), (-.18, .42), (-.7, .62), (-1.45, .58))),
-    ("navy", ((1.5, 1.05), (.75, 1.0), (.22, .72), (.22, .42), (.7, .62), (1.45, .58))),
-    ("navy", ((-1.0, .36), (-.42, .30), (-.42, .10), (-1.0, .16))),
-    ("navy", ((1.0, .36), (.45, .30), (.45, .10), (1.0, .16))),
-    ("navy", ((-.38, -.42), (0, -.62), (.40, -.42), (.12, -.38), (-.12, -.38))),
-    ("navy", ((-.95, -.72), (0, -1.05), (.92, -.72), (.55, -1.42), (0, -1.62), (-.58, -1.42))),
-    ("white", ((-.66, -.92), (0, -1.14), (.64, -.92), (.42, -1.18), (0, -1.32), (-.44, -1.18))),
-)
-
-
+# The portrait and the bands around it are traced outlines, already placed in
+# 737-800 meters.
 def alaska(e, craft):
-    front_edge = ((30.2, 3.0), (28.8, 1.15), (26.4, -.33), (22.8, -1.7))
+    navy = "blue" if e.k < CLOSE else "navy"
+    front_edge = ((29.9, 2.7), (28.6, 1.1), (26.3, -.33), (22.8, -1.6))
 
     def bands():
-        for back, color in ((0, "lime"), (.62, "sky"), (1.35, "azure"), (2.15, "navy")):
+        for back, color in ((0, "lime"), (.62, "sky"), (1.30, "azure"), (2.0, navy)):
             edge = curve([(s + back, y) for s, y in front_edge], 6)
-            e.shape([(99, 3.0)] + edge + [(99, -1.7)], color)
+            e.shape([(99, 2.7)] + edge + [(99, -1.6)], color)
 
     def tail():
-        e.shape(craft.fin, "navy")
-        for r, color in ((4.35, "lime"), (4.0, "sky"), (3.72, "navy")):
-            e.shape([(35.6 + r * math.cos(math.radians(a)), 5.0 + r * math.sin(math.radians(a)))
-                     for a in range(0, 360, 12)], color)
-        for color, points in ALASKAN:
-            e.shape([(36.0 + x, 4.95 + y) for x, y in points], color)
+        e.shape(craft.fin, navy)
         e.shape(craft.DORSAL, "white")
-        e.only_on(((25, 2.0), (25, 4.5), (31.6, 4.5), (31.6, 2.0)), bands)
+        # the bands carry on up the root of the fin
+        for a, b, color in ((29.3, 28.9, "sky"), (30.6, 30.1, "azure"), (31.6, 31.0, navy)):
+            e.shape([(a, 2.2), (b + 1.2, 4.1), (99, 4.1), (99, 2.2)], color)
+        for role, loops in MARKS["alaska-tail"]["parts"]:
+            if role != "face":
+                for loop in loops:
+                    e.shape(loop, role)
+        for role, loops in MARKS["alaska-tail"]["parts"]:
+            if role == "face":
+                e.loops(loops, "white", fixed=False)
     e.only_on(craft.body, bands)
     e.only_on(craft.fin, tail)
-    front, base, tall, _ = craft.BILLBOARD
-    front -= 2.2
-    if e.k < CLOSE:
-        aft = pixel_lettering(e, "Alaska", front, base - .2, BLUE, BILLBOARD, 1, lean=4)
-        e.hidden.append((front - 1.4, aft + .4))
-    else:
-        lettering(e, "Alaska", front + .5, base - .3, tall * 1.12, .22, "navy", .30 * e.k, lean=.28)
+    e.tip = navy
+    aft = e.mark("alaska", 5.2, -.10, 1.75, {"ink": navy}, script=True)
+    e.hidden.append((3.0, aft + .3))
     return "white"
 
 
@@ -430,27 +373,19 @@ def ups(e, craft):
             line = curve(_along(craft, edge), 6)
             e.shape(line + [(99, -9), (99, 20), (line[0][0], 20)], color, fixed=True)
 
-    core = "dark" if e.k < CLOSE else "umber"
-
-    def shield():
-        e.shape(craft.fin, "umber")
-        for color, points in (
-                ("gold", ((51.15, 8.1), (50.4, 8.5), (49.5, 8.62), (48.6, 8.5), (47.85, 8.1),
-                          (47.85, 6.0), (48.4, 5.3), (49.5, 4.65), (50.6, 5.3), (51.15, 6.0))),
-                (core, ((50.75, 7.35), (49.5, 7.75), (48.2, 7.9), (48.2, 6.1), (48.7, 5.55),
-                           (49.5, 5.1), (50.3, 5.55), (50.75, 6.1)))):
-            e.shape(_fit(craft.FIN_FRAME, points, A300_FIN), color)
     e.only_on(craft.body, swoosh)
-    e.only_on(craft.fin, shield)
-    (s, y), = _fit(craft.FIN_FRAME, [(49.45, 6.5)], A300_FIN)
-    s = craft.place(s)
+    e.shape(craft.fin, "umber")
+    # the shield keeps its shape on every tail; only its place and size move
+    (s, y), (_, top), (_, low) = _fit(craft.FIN_FRAME, [(49.5, 6.6), (49.5, 8.62), (49.5, 4.65)],
+                                      A300_FIN)
+    s, size = craft.place(s), top - low
+    e.mark("ups", s - .42 * size, y - size / 2, size,
+           {"brown": "dark" if e.k < CLOSE else "umber", "gold": "gold"}, script=True)
     middle = craft.keel + .60 * (craft.crown - craft.keel)
     if e.k < CLOSE:
-        pixel_lettering(e, "ups", s - 5.5 / e.k, y - 2 / e.k, YELLOW, TINY)
-        pixel_lettering(e, "Worldwide Services", 7.4, middle, BLACK, SMALL)
+        small_print(e, "Worldwide Services", 7.4, middle, BLACK)
     else:
-        lettering(e, "ups", s - .95, y - .45, 1.35, .16, "gold", .26 * e.k)
-        lettering(e, "Worldwide Services", 7.2, middle, .85, .16, "umber", .12 * e.k)
+        e.mark("worldwide", 7.2, middle, .72, {"ink": "umber"})
     return "white"
 
 
@@ -462,19 +397,11 @@ def fedex(e, craft):
         e.shape([a, (99, 20), (99, -9), b], "purple", fixed=True)
     e.only_on(craft.body, purple)
     e.shape(craft.fin, "purple")
-    (s, y), = _fit(craft.FIN_FRAME, [(49.3, 6.6)], A300_FIN)
-    s = craft.place(s)
-    base = craft.keel + .44 * (craft.crown - craft.keel)
-    if e.k < CLOSE:
-        aft = pixel_lettering(e, "Ex", 7.4, base, RED, BILLBOARD)
-        pixel_lettering(e, "Fed", aft + 1 / e.k, base, BLUE, BILLBOARD)
-        aft = pixel_lettering(e, "Ex", s - 10 / e.k, y, YELLOW, TINY)
-        pixel_lettering(e, "Fed", aft + 1 / e.k, y, WHITE, TINY)
-    else:
-        aft = lettering(e, "Ex", 7.4, base, 2.0, .28, "orange", .42 * e.k)
-        lettering(e, "Fed", aft + .34, base, 2.0, .28, "purple", .42 * e.k)
-        aft = lettering(e, "Ex", s - 1.7, y - .4, 1.05, .16, "orange", .22 * e.k)
-        lettering(e, "Fed", aft + .2, y - .4, 1.05, .16, "white", .22 * e.k)
+    colors = {"fed": "blue", "ex": "red"} if e.k < CLOSE else {"fed": "purple", "ex": "orange"}
+    e.mark("fedex", 7.4, craft.keel + .43 * (craft.crown - craft.keel), 2.0, colors)
+    (s, y), = _fit(craft.FIN_FRAME, [(49.4, 6.4)], A300_FIN)
+    colors = {"fed": "white", "ex": "gold" if e.k < CLOSE else "orange"}
+    e.mark("fedex", craft.place(s) - 1.95, y - .5, 1.13, colors)
     return "white"
 
 

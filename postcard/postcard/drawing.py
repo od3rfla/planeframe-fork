@@ -4,7 +4,10 @@ Shapes are laid out in meters: `s` runs aft from the nose tip, `y` up from the
 middle of the cabin. Everything is painted large, then each screen pixel takes
 whichever paint covers most of it, which keeps small details crisp.
 """
+import functools
+import json
 import math
+import os
 
 from PIL import Image, ImageChops, ImageDraw
 
@@ -46,6 +49,7 @@ PAINTS = {
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 LINE = 1.15                              # outline, in screen pixels
+CLOSE = 14                               # pixels per meter: below this, logos are hinted
 BIG = 6                                  # painting scale before reduction
 
 
@@ -123,6 +127,7 @@ class Easel:
             [0] * 128 + [255] * 128)
         w, h = self.size
         src, inside = paint.load(), solid.load()
+        _trim_bumps(inside, w, h)
         out, mask = Image.new("L", self.size, edge), Image.new("L", self.size, 0)
         put, show = out.load(), mask.load()
         for y in range(h):
@@ -148,16 +153,63 @@ class Easel:
         box = (left - 1, top - 1, right + 1, low + 1)
         return out.crop(box), mask.crop(box)
 
-    def stamp(self, art, s, y, inks, lean=0):
-        """Place hand-set pixels with their lower left corner at (s, y).
-        They stay upright, so tiny letters keep perfectly clean edges.
-        `lean` makes italics: one pixel over for every `lean` rows up."""
-        left, base = (round(v / BIG) for v in self.at(s, y, fixed=True))
-        for row, line in enumerate(art):
-            for col, dot in enumerate(line):
-                if dot in inks:
-                    over = (len(art) - 1 - row) // lean if lean else 0
-                    self.stamps.append((left + col + over, base - len(art) + 1 + row, inks[dot]))
+    def loops(self, loops, paint, fixed=True):
+        """Fill outlines, leaving their holes open."""
+        spots = [[self.at(*p, fixed=fixed) for p in loop] for loop in loops]
+        left, top, right, low = (int(v) for v in _box(spots))
+        whole = Image.new("1", (right - left + 3, low - top + 3), 0)
+        for loop in spots:
+            one = Image.new("1", whole.size, 0)
+            ImageDraw.Draw(one).polygon([(x - left, y - top) for x, y in loop], fill=1)
+            whole = ImageChops.logical_xor(whole, one)
+        self.img.paste(NAMES.index(paint), (left, top), whole)
+
+    def clear_of_windows(self, line, front, base):
+        """Lift a title that sits on the window row until a clean pixel shows
+        between the two."""
+        high = self.craft.WINDOWS[4]
+        if base < high - .2 or (0, 99) in self.hidden:      # not above any windows
+            return line
+        return min(line, self.at(front, high, fixed=True)[1] / BIG - 2.6)
+
+    def mark(self, name, front, base, cap, paints, script=False):
+        """A real wordmark or logo whose right-hand end is `front` meters from
+        the nose, with capitals `cap` meters tall. Returns its other end."""
+        aft = front + MARKS[name]["wide"] * cap
+        if self.k >= CLOSE:
+            for role, loops in MARKS[name]["parts"]:
+                self.loops([[(aft - x * cap, base + y * cap) for x, y in loop] for loop in loops],
+                           paints[role])
+            return aft
+        dots = hinted(name, cap * self.k, script)
+        wide = max(x for x, _ in dots) + 1   # snapping can change this: hold the front end
+        right, line = (v / BIG for v in self.at(front, base, fixed=True))
+        left, aft = round(right) - wide, front + wide / self.k
+        if cap < 1:                      # big titles replace the windows instead
+            line = self.clear_of_windows(line, front, base)
+        # Climb one whole letter at a time: a step inside a letter looks broken.
+        lean = math.tan(self.tilt)
+        for (x, y), (role, middle) in dots.items():
+            self.stamps.append((left + x, round(line + (wide - middle) * lean) - y,
+                                PAINTS[paints[role]][0]))
+        return aft
+
+
+def _trim_bumps(inside, w, h):
+    """A nearly flat belly can flicker between two rows of pixels. Remove the
+    little bumps that leaves hanging below it."""
+    for y in range(h - 2, 0, -1):
+        x = 0
+        while x < w:
+            start = x
+            while x < w and inside[x, y]:
+                x += 1
+            if 0 < x - start <= 8 and 4 <= start and x + 4 <= w \
+                    and all(inside[i, y - 1] for i in range(start - 4, x + 4)) \
+                    and not any(inside[i, y + 1] for i in range(start, x)):
+                for i in range(start, x):
+                    inside[i, y] = 0
+            x += 1
 
 
 class VectorEasel(Easel):
@@ -191,6 +243,10 @@ class VectorEasel(Easel):
     def hairline(self, points):
         self.line(points, "dark", 1.6)
 
+    def loops(self, loops, paint, fixed=True):
+        self.parts.append('<path fill="%s" fill-rule="evenodd" d="%s"/>' % (
+            self.COLORS[paint], "".join(self._path(loop, fixed) for loop in loops)))
+
     def only_on(self, area, draw):
         self.clips += 1
         # named after the drawing, so several can share one web page
@@ -205,139 +261,98 @@ class VectorEasel(Easel):
                 'stroke-linejoin="round">%s</svg>\n' % (*self.size, "".join(self.parts)))
 
 
-# -- lettering and logos -----------------------------------------------------
+# -- wordmarks and logos -----------------------------------------------------
+# marks.json holds the real outlines, scaled so capitals are 1 tall, with x
+# from the left edge and y up from the baseline. Each mark is a list of
+# [role, loops]; loops inside loops are holes.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "marks.json"),
+          encoding="utf-8") as _fh:
+    MARKS = json.load(_fh)
+FINE = 8                                 # samples across each pixel
 
 
-def arc(cx, cy, rx, ry, start, end, steps=10):
-    return [(cx + rx * math.cos(math.radians(start + (end - start) * i / steps)),
-             cy + ry * math.sin(math.radians(start + (end - start) * i / steps)))
-            for i in range(steps + 1)]
+def _box(loops):
+    xs, ys = [p[0] for loop in loops for p in loop], [p[1] for loop in loops for p in loop]
+    return min(xs), min(ys), max(xs), max(ys)
 
 
-# Pen strokes on a square one capital high.
-LETTERS = {
-    "D": [[(0, 0), (0, 1), (.45, 1), (.82, .8), (.92, .5), (.82, .2), (.45, 0), (0, 0)]],
-    "B": [[(0, 0), (0, 1), (.36, 1)] + arc(.36, .76, .24, .24, 90, -90) + [(0, .52)],
-          [(.36, .52)] + arc(.38, .26, .27, .26, 90, -90) + [(0, 0)]],
-    "d": [arc(.24, .36, .23, .35, 0, 360, 20), [(.48, 1), (.48, 0)]],
-    "f": [[(.05, 1), (.80, 1)], [(.02, .62), (.62, .62)], [(0, .36), (0, 0)]],   # Frontier's F
-    "j": [[(.16, .71), (.16, -.12)] + arc(.0, -.12, .16, .14, 0, -100), [(.16, .93), (.16, 1.0)]],
-    "k": [[(0, 0), (0, 1)], [(.42, .71), (.02, .28)], [(.16, .42), (.46, 0)]],
-    "p": [[(0, .71), (0, -.27)], arc(.24, .36, .23, .35, 0, 360, 20)],
-    "v": [[(0, .71), (.24, 0), (.48, .71)]],
-    "W": [[(0, 1), (.24, 0), (.48, .9), (.72, 0), (.96, 1)]],
-    "x": [[(0, 0), (.46, .71)], [(0, .71), (.46, 0)]],
-    "E": [[(.62, 1), (0, 1), (0, 0), (.62, 0)], [(0, .52), (.55, .52)]],
-    "L": [[(0, 1), (0, 0), (.72, 0)]],
-    "T": [[(0, 1), (.9, 1)], [(.45, 1), (.45, 0)]],
-    "A": [[(0, 0), (.45, 1), (.90, 0)], [(.17, .3), (.73, .3)]],
-    "a": [arc(.24, .48, .22, .23, 140, 0) + [(.46, 0)],
-          [(.46, .43), (.24, .42)] + arc(.21, .215, .19, .205, 90, 270) + [(.32, .02), (.46, .16)]],
-    "c": [arc(.30, .36, .28, .35, 48, 312)],
-    "e": [[(.03, .39), (.54, .39)] + arc(.29, .36, .26, .35, 5, 312)],
-    "g": [arc(.24, .37, .23, .34, 0, 360, 20),
-          [(.48, .71), (.48, -.05)] + arc(.25, -.05, .23, .21, 0, -145)],
-    "i": [[(0, 0), (0, .71)], [(0, .93), (0, 1.0)]],
-    "l": [[(0, 0), (0, 1)]],
-    "m": [[(0, 0), (0, .71)], arc(.19, .46, .19, .25, 180, 0) + [(.38, 0)],
-          arc(.57, .46, .19, .25, 180, 0) + [(.76, 0)]],
-    "n": [[(0, 0), (0, .71)], arc(.215, .46, .215, .25, 180, 0) + [(.43, 0)]],
-    "r": [[(0, 0), (0, .71)], arc(.26, .42, .26, .28, 180, 75)],
-    "F": [[(.60, 1), (0, 1), (0, 0)], [(0, .50), (.52, .50)]],
-    "I": [[(0, 0), (0, 1)]],
-    "N": [[(0, 0), (0, 1), (.70, 0), (.70, 1)]],
-    "O": [arc(.45, .5, .44, .5, 0, 360, 24)],
-    "P": [[(0, 0), (0, 1), (.36, 1)] + arc(.36, .74, .26, .26, 90, -90) + [(0, .48)]],
-    "R": [[(0, 0), (0, 1), (.36, 1)] + arc(.36, .75, .25, .25, 90, -90) + [(0, .50)],
-          [(.34, .50), (.66, 0)]],
-    "S": [arc(.32, .74, .28, .25, 35, 255) + arc(.32, .25, .30, .25, 80, -145)],
-    "U": [[(0, 1), (0, .34)] + arc(.35, .34, .35, .34, 180, 360) + [(.70, 1)]],
-    "X": [[(0, 0), (.66, 1)], [(0, 1), (.66, 0)]],
-    "h": [[(0, 0), (0, 1)], arc(.215, .46, .215, .25, 180, 0) + [(.43, 0)]],
-    "o": [arc(.27, .36, .26, .35, 0, 360, 20)],
-    "s": [arc(.21, .53, .18, .18, 35, 255) + arc(.21, .18, .20, .18, 80, -145)],
-    "t": [[(.14, .95), (.14, .18)] + arc(.30, .18, .16, .17, 180, 290), [(0, .70), (.38, .70)]],
-    "u": [[(0, .71), (0, .26)] + arc(.215, .26, .215, .25, 180, 360), [(.43, .71), (.43, 0)]],
-    "w": [[(0, .71), (.19, 0), (.38, .66), (.57, 0), (.76, .71)]],
-    " ": [[(0, 0), (.12, 0)]],           # width only; never inked
-}
-# Titles for postcard size, set by hand: 7 pixels tall, heavy uprights.
-HEAVY = {
-    "D": ("####.", "##.##", "##.##", "##.##", "##.##", "##.##", "####."),
-    "E": ("#####", "##...", "##...", "####.", "##...", "##...", "#####"),
-    "L": ("##...", "##...", "##...", "##...", "##...", "##...", "#####"),
-    "T": ("######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."),
-    "A": ("..##..", "..##..", ".####.", ".#..#.", "##..##", "######", "##..##"),
-}
+def _coverage(loops, wide, high, spot):
+    """How much of each pixel the outlines cover, 0 to 255."""
+    whole = Image.new("1", (wide * FINE, high * FINE), 0)
+    for loop in loops:
+        one = Image.new("1", whole.size, 0)
+        ImageDraw.Draw(one).polygon([tuple(v * FINE - .5 for v in spot(*p)) for p in loop], fill=1)
+        whole = ImageChops.logical_xor(whole, one)
+    return whole.convert("L").reduce(FINE).tobytes()
+
+
+def _letters(loops):
+    """Outlines grouped with their holes and dots, left to right."""
+    groups = []
+    for loop in sorted(loops, key=lambda one: _box([one])[0] - _box([one])[2]):
+        left, _, right, _ = _box([loop])
+        for (a, b), members in groups:
+            if left >= a - .02 and right <= b + .02:
+                members.append(loop)
+                break
+        else:
+            groups.append(((left, right), [loop]))
+    return [members for _, members in sorted(groups, key=lambda g: g[0][0])]
+
+
+def _level(y):
+    """Round letters poke past the line to look right in print; at this size
+    that is only a stray pixel, so trim it."""
+    return 0.0 if -.06 < y < 0 else 1.0 if 1 < y < 1.05 else y
+
+
+@functools.lru_cache(maxsize=64)
+def hinted(name, cap, script=False):
+    """A mark as pixels, {(x, y up): (role, middle)}, where middle is the
+    center of the letter each pixel belongs to. Letters shift by fractions of a
+    pixel, and the size by a few percent, to where their edges come out
+    cleanest: what a font calls hinting."""
+    best, emblem = None, MARKS[name]["wide"] < 1.5
+    for size in (cap * f for f in (.94, .97, 1.0, 1.03, 1.06)):
+        dots, crisp, area = {}, 0, 1
+        for role, loops in MARKS[name]["parts"]:
+            loops = [[(x, _level(y)) for x, y in loop] for loop in loops]
+            for group in ([loops] if script else _letters(loops)):
+                left, low, right, high = _box(group)
+                wide, tall = int((right - left) * size) + 4, int((high - low) * size) + 5
+                top, pick = int(high * size) + 2, None
+                for step in range(-4, 5) if not script else (0,):
+                    shift = step / 8
+                    x0 = math.floor(left * size + shift) - 1
+                    cover = _coverage(group, wide, tall, lambda x, y: (
+                        x * size + shift - x0, top - y * size))
+                    sharp = sum(abs(v - 127.5) for v in cover if 8 < v < 247) \
+                        + 127.5 * sum(1 for v in cover if v >= 247)
+                    edge = sum(1 for v in cover if 8 < v < 247)
+                    score = sharp - 70 * edge - 12 * abs(step)
+                    if pick is None or score > pick[0]:
+                        pick = score, x0, cover
+                score, x0, cover = pick
+                crisp += score
+                area += sum(cover) / 255
+                for n, v in enumerate(cover):
+                    if v >= 122:
+                        x = x0 + n % wide
+                        middle = MARKS[name]["wide"] * size / 2 if emblem else \
+                            x if script else (left + right) * size / 2
+                        dots[x, top - 1 - n // wide] = role, middle
+        crisp = crisp / area - 40 * abs(size / cap - 1)
+        if best is None or crisp > best[0]:
+            best = crisp, dots
+    return best[1]
+
+
 def _stem(top, stem, tall):
     return tuple(top) + (stem,) * (tall - len(top))
 
 
-# 13 pixels tall: American's big billboard titles.
-BILLBOARD = {
-    "A": ("....####....", "....####....", "...##..##...", "...##..##...", "...##..##...",
-          "..##....##..", "..##....##..", "..##....##..", ".##########.", ".##########.",
-          ".##......##.", "##........##", "##........##"),
-    "m": _stem(("##.###..###.", "###..###..##"), "##...##...##", 9),
-    "e": ("..####..", ".##..##.", "##....##", "##....##", "########", "##......", "##......",
-          ".##...##", "..#####."),
-    "r": _stem(("##.###", "######", "###..."), "##....", 9),
-    "i": _stem(("##", "##", "..", ".."), "##", 13),
-    "c": ("..#####.", ".##...##", "##......", "##......", "##......", "##......", "##......",
-          ".##...##", "..#####."),
-    "a": (".#####.", "##...##", ".....##", ".######", "##...##", "##...##", "##...##",
-          "##..###", ".###.##"),
-    "n": _stem(("##.####.", "###..###"), "##....##", 9),
-    "S": ("..#####.", ".##...##", "##......", "##......", ".##.....", "..####..", "....###.",
-          ".....###", "......##", "......##", "......##", "##...##.", ".#####.."),
-    "o": ("..####..", ".##..##.", "##....##", "##....##", "##....##", "##....##", "##....##",
-          ".##..##.", "..####.."),
-    "u": _stem((), "##....##", 7) + ("###..###", ".####.##"),
-    "t": ("..##..", "..##..", "######", "######", "..##..", "..##..", "..##..", "..##..",
-          "..##..", "..####", "...###"),
-    "h": ("##......",) * 4 + ("##.####.", "###..###") + ("##....##",) * 7,
-    "w": ("##..##..##",) * 5 + ("##.####.##", ".########.", "..##..##..", "..##..##.."),
-    "s": (".#####.", "##...##", "##.....", "###....", ".#####.", "....###", ".....##", "##...##",
-          ".#####."),
-}
-BILLBOARD.update({
-    "B": ("######..", "##...##.", "##....##", "##....##", "##...##.", "######..", "##...##.",
-          "##....##", "##....##", "##....##", "##....##", "##...##.", "######.."),
-    "E": ("########", "########", "##......", "##......", "##......", "#######.", "#######.",
-          "##......", "##......", "##......", "##......", "########", "########"),
-    "F": ("########", "########", "##......", "##......", "##......", "#######.", "#######.",
-          "##......", "##......", "##......", "##......", "##......", "##......"),
-    "d": ("......##",) * 4 + (".####.##", "##..####") + ("##....##",) * 5 + ("##..####", ".####.##"),
-    "g": (".####.##", "##..####") + ("##....##",) * 5 + ("##..####", ".####.##", "......##",
-          "......##", "##...##.", ".#####.."),
-    "j": ("..##", "..##", "....", "..##", "..##", "..##", "..##", "..##", "..##", "..##", "..##",
-          "..##", "..##", "..##", "####", "###."),
-    "k": ("##.....",) * 4 + ("##...##", "##..##.", "##.##..", "####...", "####...", "##.##..",
-          "##..##.", "##..##.", "##...##"),
-    "l": ("##",) * 13,
-    "x": ("##...##", "##...##", ".##.##.", ".##.##.", "..###..", ".##.##.", ".##.##.", "##...##",
-          "##...##"),
-})
-BILLBOARD_DROPS = {"g": 4, "j": 4}
-# 11 pixels tall: all-capital billboards.
-CAPITALS = {
-    "f": ("#########", "#########", ".........", "########.", "########.", ".........", "##.......",
-          "##.......", "##.......", "##.......", "##......."),
-    "U": _stem((), "##.....##", 9) + (".##...##.", "..#####.."),
-    "N": ("##.....##", "###....##", "####...##", "##.#...##", "##.##..##", "##..#..##",
-          "##..##.##", "##...#.##", "##...####", "##....###", "##.....##"),
-    "I": _stem((), "##", 11),
-    "T": _stem(("########", "########"), "...##...", 11),
-    "E": ("#######", "#######", "##.....", "##.....", "##.....", "######.", "##.....", "##.....",
-          "##.....", "#######", "#######"),
-    "D": ("######..", "##...##.") + ("##....##",) * 7 + ("##...##.", "######.."),
-    "F": ("#######", "#######", "##.....", "##.....", "##.....", "######.", "######.", "##.....",
-          "##.....", "##.....", "##....."),
-    "R": ("######..", "##...##.", "##....##", "##....##", "##...##.", "######..", "##.##...",
-          "##..##..", "##..##..", "##...##.", "##....##"),
-    "O": ("..#####..", ".##...##.") + ("##.....##",) * 7 + (".##...##.", "..#####.."),
-}
-# 7 pixels tall and light: the regional jets.
+# Hand-set, 7 pixels tall: the regional jets' small print, where even good
+# hinting cannot save an outline.
 SMALL = {
     "A": ("..#..", ".#.#.", ".#.#.", "#...#", "#####", "#...#", "#...#"),
     "m": _stem(("####.",), "#.#.#", 5), "n": _stem(("###.",), "#..#", 5),
@@ -359,62 +374,23 @@ SMALL = {
     "o": (".##.", "#..#", "#..#", "#..#", ".##."), "s": (".##", "#..", ".#.", "..#", "##."),
     "v": ("#.#", "#.#", "#.#", "#.#", ".#."), "w": ("#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."),
 }
-TINY = {                                 # 5 pixels tall and heavy
-    "D": ("###.", "##.#", "##.#", "##.#", "###."), "E": ("####", "##..", "###.", "##..", "####"),
-    "L": ("##..", "##..", "##..", "##..", "####"), "T": ("####", ".##.", ".##.", ".##.", ".##."),
-    "A": (".##.", "#..#", "#..#", "####", "#..#"), "I": ("##",) * 5,
-    "U": ("#..#", "#..#", "#..#", "#..#", ".##."), "N": ("#..#", "##.#", "####", "#.##", "#..#"),
-    "F": ("####", "##..", "###.", "##..", "##.."), "e": (".##.", "####", "#...", ".###"),
-    "d": ("..##", ".###", "#.##", "#.##", ".###"), "x": ("#.#", ".#.", ".#.", "#.#"),
-    "u": ("#.#", "#.#", "#.#", "###"), "p": ("###", "#.#", "###", "#.."), "s": ("###", "#..", "..#", "###"),
-}
 DROPS = {"g": 1}                         # tails that hang below the line
-WIDGET = ("....#....", "....#....", "...###...", "...###...", "..#####..", "..##.##..",
-          ".#.....#.", "...###...", "#########")
-HEAVY.update({
-    "U": ("##.##",) * 6 + (".###.",),
-    "N": ("##..##", "###.##", "###.##", "######", "##.###", "##.###", "##..##"),
-    "I": ("##",) * 7,
-})
-KERN = {"LT": -1, "TA": -1}              # tuck these pairs together
 
 
-def pixel_lettering(easel, text, front, base, ink, face=HEAVY, space=1, lean=0):
-    """Hand-set titles ending `front` meters from the nose. Each letter
-    steps up the slope as a whole. Returns the aft end, in meters."""
-    k = easel.k * math.cos(easel.tilt)
-    tuck = {} if face is TINY else KERN
-    gaps = [space + tuck.get(a + b, 0) for a, b in zip(text, text[1:])] + [0]
-    s = begin = front + (sum(len(face[c][0]) for c in text) + sum(gaps)) / k
-    for letter, gap in zip(text, gaps):
-        # level each letter at its own middle
-        middle = s - len(face[letter][0]) / 2 / k
-        level = (easel.at(s, base, fixed=True)[1] - easel.at(middle, base, fixed=True)[1])
-        drop = (BILLBOARD_DROPS if face is BILLBOARD else DROPS).get(letter, 0)
-        easel.stamp(face[letter], s, base + level / BIG / easel.k - drop / easel.k, {"#": ink},
-                    lean)
-        s -= (len(face[letter][0]) + gap) / k
-    return begin
-
-
-def lettering(easel, text, front, base, tall, gap, paint, weight, lean=0.0):
-    """Titles ending `front` meters from the nose. Returns where they begin."""
-    wide = [max(x for stroke in LETTERS[c] for x, _ in stroke) * tall for c in text]
-    kern = [gap + KERN.get(a + b, 0) * tall * .28 for a, b in zip(text, text[1:])] + [0]
-    start = begin = front + sum(wide) + sum(kern)
-    for i, (letter, w) in enumerate(zip(text, wide)):
-        for stroke in LETTERS[letter] if letter != " " else ():
-            easel.line([(start - (x + y * lean) * tall, base + y * tall) for x, y in stroke],
-                       paint, weight, fixed=True)
-        start -= w + kern[i]
-    return begin
-
-
-def widget(easel, s, base, wide, left="red", right="deep red"):
-    """Delta's four-sided "widget" on the cabin; s is its aft corner."""
-    def spot(x, y):
-        return s - x * wide, base + y * wide
-    for points, paint in (
-            ([(.04, .10), (.5, .32), (.5, 1.0)], left), ([(.96, .10), (.5, .32), (.5, 1.0)], right),
-            ([(0, 0), (.5, .21), (.5, 0)], left), ([(1, 0), (.5, .21), (.5, 0)], right)):
-        easel.shape([spot(*p) for p in points], paint, fixed=True)
+def small_print(easel, text, front, base, ink):
+    """Hand-set words ending `front` meters from the nose. Returns the aft end."""
+    wide = sum(len(SMALL[c][0]) + 1 for c in text) - 1
+    aft = front + wide / easel.k
+    right, line = (v / BIG for v in easel.at(front, base, fixed=True))
+    line, start = easel.clear_of_windows(line, front, base), round(right) - wide
+    left, lean = start, math.tan(easel.tilt)
+    for letter in text:
+        art = SMALL[letter]
+        low = round(line + (start + wide - left - len(art[0]) / 2) * lean)
+        for row, dots in enumerate(art):
+            for col, dot in enumerate(dots):
+                if dot == "#":
+                    easel.stamps.append((left + col, low - len(art) + 1 + row
+                                         + DROPS.get(letter, 0), ink))
+        left += len(art[0]) + 1
+    return aft

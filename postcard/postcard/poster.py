@@ -307,6 +307,10 @@ def _accent(details, theme, rng):
     return rng.choice([RED, BLUE, GREEN] if theme != "sunset" else [BLUE, GREEN, RED])
 
 
+# One pixel up for every eight along gives the fuselage clean, even steps.
+CLIMB = math.degrees(math.atan(1 / 8))
+
+
 def draw_poster(plane, details, count=0, place="Home", theme="auto"):
     """Return a 400x600 image using only the six panel colors."""
     hour = plane.get("hour")
@@ -353,7 +357,7 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
         art, mask = aircraft.draw(
             shape, aircraft.livery_for(
                 plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", "")),
-            354, 10, paint, WHITE if theme == "night" else BLACK)
+            352, CLIMB, paint, WHITE if theme == "night" else BLACK)
         img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
     size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
             "light": 232, "helicopter": 232}.get(kind, 0)

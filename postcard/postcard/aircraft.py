@@ -3,8 +3,8 @@ import re
 
 from PIL import Image, ImageDraw
 
-from .drawing import BIG, LINE, Easel, VectorEasel
-from .liveries import BRANDS, CLOSE, LIVERIES, brand_for, livery_for, plain
+from .drawing import BIG, CLOSE, LINE, Easel, VectorEasel
+from .liveries import BRANDS, LIVERIES, brand_for, livery_for, plain
 from .shapes import FILE_NAMES, SHAPES
 
 __all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",

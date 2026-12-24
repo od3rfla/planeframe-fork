@@ -203,7 +203,7 @@ class CRJ(Craft):
     STRIPES = dict(top=2.35, first=.40, band=.43, bottom=-1.02,
                    split=((32.8, 2.35), (31.5, .66)), front=((30.0, .55), (28.9, -1.02)))
     FIN_FRAME = ((34.55, 2.30), (33.2, -.30), (31.1, 1.25))
-    TINY = (6.3, -.34)                   # titles above the windows: little room
+    TINY = (6.3, -.36)                   # titles above the windows: little room
     SMALL = (6.6, -1.72, .54, (6.4, -1.02))
     doors = ((4.5, .70, -1.80, -.25),)
     panes = (((1.72, -.62), (2.40, -.17), (2.70, -.06), (2.62, -.62)),
