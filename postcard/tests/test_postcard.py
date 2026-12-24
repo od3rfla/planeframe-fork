@@ -1,0 +1,421 @@
+"""Run from the postcard folder: python3 -m unittest"""
+import http.client
+import os
+import stat
+import tempfile
+import threading
+import time
+import unittest
+from unittest import mock
+from urllib.parse import urlencode
+from xml.etree import ElementTree
+
+from postcard import aircraft, poster, source, web
+from postcard.app import App, in_quiet_hours
+from postcard.panel import FRAME_BYTES, NoPanel, Panel, PanelError
+from postcard.settings import DEFAULTS, Invalid, Settings, clean, validate
+from postcard.store import Store
+
+GOOD = dict(DEFAULTS, lat=1.35, lon=103.82)
+
+
+def plane(hex_id="76cd06", callsign="SIA123", dist=2.0, **more):
+    return dict({"hex": hex_id, "callsign": callsign, "type": "A359", "reg": "9V-ABC",
+                 "alt": 6000, "speed": 280, "dist": dist}, **more)
+
+
+class FakeSource:
+    def __init__(self, planes=(), error=None):
+        self.planes, self.error = list(planes), error
+
+    def nearby(self, *_):
+        if self.error:
+            raise self.error
+        return self.planes
+
+    def details(self, *_):
+        if self.error:
+            raise self.error
+        return dict(source.DEMO[0][1])
+
+
+class FakePanel:
+    def __init__(self, broken=False):
+        self.frames, self.broken = [], broken
+
+    def show(self, frame):
+        self.frames.append(frame)
+        if self.broken:
+            raise PanelError("cable")
+
+
+class PosterTests(unittest.TestCase):
+    def test_every_theme_and_demo_uses_only_panel_colors(self):
+        for p, d in source.DEMO:
+            for theme in poster.THEMES:
+                img = poster.draw_poster(p, d, 9, "Home", theme)
+                self.assertEqual(len(poster.pack(img)), FRAME_BYTES)
+
+    def test_left_pixel_goes_first(self):
+        img = poster.new_canvas()
+        img.putpixel((0, 0), poster.RED)
+        img.putpixel((1, 0), poster.BLUE)
+        self.assertEqual(poster.pack(img)[0], 0x35)
+
+    def test_long_and_empty_words_still_draw(self):
+        d = dict(source.DEMO[0][1], destination="W" * 24, origin="W" * 24, airline="W" * 32)
+        poster.draw_poster(plane(), d, 99999, "W" * 18)
+        poster.draw_poster(plane(callsign="", type="", reg=""), {}, 0)
+
+    def test_plane_shapes(self):
+        for code, kind in {"A359": "wide", "B738": "narrow", "A20N": "narrow",
+                           "A388": "quad", "B744": "quad", "B77W": "wide", "B789": "wide",
+                           "CRJ9": "rear", "AT76": "prop", "C172": "light",
+                           "EC35": "helicopter", "": "narrow", "BCS3": "narrow"}.items():
+            self.assertEqual(poster.kind_of(code), kind, code)
+
+
+class AircraftTests(unittest.TestCase):
+    LENGTHS = {"A319": 33.84, "A320": 37.57, "A321": 44.51, "A20N": 37.57, "A21N": 44.51,
+               "B737": 33.63, "B738": 39.47, "B739": 42.11, "B38M": 39.47, "B39M": 42.11,
+               "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68,
+               "B712": 37.81, "B788": 56.72, "B789": 62.81,
+               "BCS1": 35.00, "BCS3": 38.71, "B752": 47.32, "B763": 54.94, "A306": 54.08,
+               "C750": 22.05}
+
+    def test_published_lengths(self):
+        for kind, length in self.LENGTHS.items():
+            craft = aircraft.SHAPES[kind]
+            reach = [craft.place(s) for s, _ in craft.body + craft.fin + craft.tailplane]
+            self.assertAlmostEqual(max(reach), length, delta=.35, msg=kind)
+            self.assertAlmostEqual(min(reach), 0, places=1)
+
+    def test_every_design_fits_the_postcard_in_panel_inks(self):
+        for kind, livery in aircraft.designs():
+            art, mask = aircraft.draw(kind, livery, 354, 10)
+            self.assertLess(art.width, 372, kind)
+            self.assertFalse(set(art.tobytes()) - set(poster.CODES))
+            left, top, right, low = mask.getbbox()
+            self.assertTrue(left > 0 and top > 0 and right < art.width and low < art.height)
+
+    def test_airlines_get_their_own_paint(self):
+        for callsign, kind, livery in (
+                ("DAL1", "A21N", "delta"), ("DAL1", "B739", "delta"), ("AAL1", "A321", "american"),
+                ("PDT1", "E145", "american-eagle"), ("JIA1", "CRJ9", "american-eagle"),
+                ("UAL1", "B789", "united"), ("SWA1", "B738", "southwest"),
+                ("FFT1", "A21N", "frontier"), ("AAL1", "B788", "american"),
+                ("DAL1", "B712", "delta"), ("EDV1", "CRJ9", "delta-connection"),
+                ("AAL1", "E145", ""), ("SWA1", "A320", ""), ("RPA1", "E75L", ""),
+                ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"),
+                ("ASA1", "B739", "alaska"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
+                ("EJA1", "C750", "private"), ("VOI1", "A320", ""), ("", "A320", "")):
+            self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
+            poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
+
+    def test_private_jets_share_a_shape(self):
+        for code in ("C68A", "C700", "C56X", "CL60", "GLF5", "LJ35", "C750"):
+            self.assertEqual(aircraft.shape_for(code), "C750", code)
+        for code in ("C172", "C130", "C17", "B738", "E170", "EC35", "CRJ2", ""):
+            self.assertNotEqual(aircraft.shape_for(code), "C750", code)
+
+    def test_regionals_wear_the_colors_of_whoever_sold_the_ticket(self):
+        jet = aircraft.SHAPES["E75L"]
+        for sold_by, livery in (("AA", "american-eagle"), ("DL", "delta-connection"),
+                                ("UA", "united-express"), ("AS", ""), ("", "")):
+            self.assertEqual(aircraft.livery_for("RPA4449", jet, sold_by), livery)
+        legs = [{"flight": "UA5625"}, {"flight": "UA3574"}, {"flight": 5}, None]
+        self.assertEqual(source.FlightSource.sold_by("RPA3574", {"legs": legs}), "UA")
+        mixed = {"legs": [{"flight": "UA1"}, {"flight": "AA2"}]}
+        self.assertEqual(source.FlightSource.sold_by("RPA9", mixed), "")
+
+    def test_exports_are_valid_and_can_share_a_page(self):
+        ids = []
+        for kind, livery in aircraft.designs():
+            root = ElementTree.fromstring(aircraft.svg(kind, livery))
+            ids += [e.get("id") for e in root.iter() if e.get("id")]
+        self.assertEqual(len(ids), len(set(ids)))
+
+
+class SourceTests(unittest.TestCase):
+    def ask(self, reply, lat=1.352, lon=103.821, radius=10):
+        src = source.FlightSource()
+        with mock.patch.object(src, "_get", return_value=reply) as get:
+            return src.nearby(lat, lon, radius), get.call_args[0][0]
+
+    def test_exact_location_is_never_sent(self):
+        _, path = self.ask({"ac": []}, 1.35217, 103.81984)
+        self.assertRegex(path, r"/lat/1\.4/lon/103\.8/dist/\d+$")
+
+    def test_bad_rows_are_dropped_and_text_is_scrubbed(self):
+        ok = {"hex": "76cd06", "flight": "SIA1<b>", "t": "A359", "r": "9V'\"", "lat": 1.35,
+              "lon": 103.82, "alt_baro": 5000, "gs": 200, "dst": 1}
+        rows = [ok, "x", {}, dict(ok, alt_baro="ground"), dict(ok, hex="../../x"),
+                dict(ok, lat=None), dict(ok, lat=9.0), dict(ok, alt_baro=True)]
+        found, _ = self.ask({"ac": rows})
+        self.assertEqual(len(found), 1)
+        self.assertEqual((found[0]["callsign"], found[0]["reg"]), ("SIA1B", "9V"))
+
+    def test_hostile_details_are_scrubbed(self):
+        src = source.FlightSource()
+        for bad in ({}, {"route": ["../", "x"]}, {"route": 5}, {"legs": [None]},
+                    {"name": 7, "palette": ["red;", 3], "municipality": "\x1b[31mHi\n"}):
+            with mock.patch.object(src, "_get", return_value=bad):
+                out = src.details(plane(), 1.35, 103.82)
+            self.assertEqual(out["colors"], [])
+            self.assertNotIn("\x1b", "".join(v for v in out.values() if isinstance(v, str)))
+
+    PORTS = {"SIN": ("Singapore", 1.35, 103.99), "LHR": ("London", 51.47, -0.45),
+             "ORD": ("Chicago", 41.98, -87.90), 
+             "DFW": ("Dallas", 32.9, -97.04)}
+
+    def details(self, lat, lon, flight, alt=6000):
+        src = source.FlightSource()
+
+        def reply(url):
+            name, a, o = self.PORTS.get(url[-3:], ("", None, None))
+            return dict(flight, municipality=name, lat=a, lon=o)
+        with mock.patch.object(src, "_get", side_effect=reply):
+            return src.details(plane(alt=alt), lat, lon)
+
+    def test_headline_is_the_far_end(self):
+        flight = {"route": ["LHR", "SIN"]}
+        self.assertEqual(self.details(1.35, 103.82, flight)["far"], "London")
+        self.assertEqual(self.details(51.5, -0.1, flight)["far"], "Singapore")
+
+    def test_impossible_routes_are_replaced_or_dropped(self):
+        flight = {"route": ["SIN", "LHR"], "legs": [{"org": "DFW", "dst": "ORD"}]}
+        self.assertEqual(self.details(41.9, -87.8, flight)["far"], "Dallas")
+        self.assertEqual(self.details(41.9, -87.8, {"route": ["SIN", "LHR"]})["origin"], "")
+
+    def test_low_planes_use_a_nearby_airport(self):
+        flight = {"route": ["LHR", "DFW"]}             # passes over Chicago
+        self.assertEqual(self.details(41.9, -87.8, flight, 35000)["far"], "London")
+        self.assertEqual(self.details(41.9, -87.8, flight, 900)["far"], "")
+
+    def test_clean(self):
+        self.assertEqual(clean("a\x00b\u202e  c\n" + "z" * 99, 6), "ab czz")
+
+
+class StoreTests(unittest.TestCase):
+    def setUp(self):
+        self.s = Store(":memory:")
+
+    def test_one_visit_is_one_row_at_its_closest(self):
+        now = int(time.time())
+        for i, dist in enumerate((8, 2, 6)):
+            self.s.record([plane(dist=dist)], now - 300 + i * 60)
+        rows = self.s.recent()
+        self.assertEqual([(r["dist"], r["closest_at"]) for r in rows], [(2, now - 240)])
+
+    def test_filter_pick_and_expiry(self):
+        now = int(time.time())
+        self.s.record([plane(), plane("abc123", "N123AB", 0.1)], now)
+        self.assertEqual(self.s.pick("airliners")["callsign"], "SIA123")
+        self.s.mark_drawn(self.s.pick("airliners")["id"])
+        self.assertIsNone(self.s.pick("airliners"))
+        self.s.record([], now + 31 * 86400)
+        self.assertEqual(self.s.count("all", 0), 0)
+
+
+class SettingsTests(unittest.TestCase):
+    def test_rejects_nonsense(self):
+        for bad in ({"lat": "nan", "lon": "0"}, {"lat": "91", "lon": "0"}, {"lat": "1"},
+                    {"radius_nm": "999"}, {"theme": "x"}, {"hours_between": "5"}):
+            with self.assertRaises(Invalid):
+                validate(bad)
+
+    def test_password(self):
+        with tempfile.TemporaryDirectory() as folder:
+            s = Settings(folder)
+            self.assertFalse(s.check_password(""))
+            with self.assertRaises(Invalid):
+                s.set_password("short")
+            s.set_password("correct horse")
+            self.assertTrue(s.check_password("correct horse"))
+            self.assertFalse(s.check_password("correct horsf"))
+            self.assertEqual(stat.S_IMODE(os.stat(s.password_path).st_mode), 0o600)
+            with open(s.password_path) as fh:
+                self.assertNotIn("correct", fh.read())
+
+
+class AppTests(unittest.TestCase):
+    def make(self, panel=None, src=None):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.now = time.mktime((2026, 6, 1, 12, 0, 0, 0, 0, -1))
+        app = App(folder.name, panel or FakePanel(), src or FakeSource([plane()]),
+                  clock=lambda: self.now)
+        app.settings.save(GOOD)
+        return app
+
+    def test_draws_on_time_then_waits(self):
+        app = self.make()
+        self.assertFalse(app.draw_if_due())             # nothing seen yet
+        app.listen_once()
+        self.assertTrue(app.draw_if_due())
+        self.assertTrue(app.has_picture())
+        app.store.record([plane("aaaaaa", "SIA9")], self.now)
+        self.assertFalse(app.draw_if_due())
+        self.now += 6 * 3600
+        self.assertTrue(app.draw_if_due())
+
+    def test_button_never_beats_screen_rest(self):
+        app = self.make()
+        app.store.record([plane(), plane("aaaaaa", "SIA9")], self.now)
+        self.assertTrue(app.draw_if_due())
+        app.request_draw()
+        self.now += 100
+        self.assertFalse(app.draw_if_due())
+        self.now += 81
+        self.assertTrue(app.draw_if_due())
+
+    def test_quiet_hours(self):
+        self.assertTrue(in_quiet_hours(23, 22, 7) and in_quiet_hours(3, 22, 7))
+        self.assertFalse(in_quiet_hours(7, 22, 7) or in_quiet_hours(5, 5, 5))
+        app = self.make()
+        self.now += 11 * 3600
+        app.listen_once()
+        self.assertFalse(app.draw_if_due())
+        app.request_draw()
+        self.assertTrue(app.draw_if_due())
+
+    def test_broken_screen_is_retried_slowly(self):
+        app = self.make(FakePanel(broken=True))
+        app.listen_once()
+        with self.assertRaises(PanelError):
+            app.draw_if_due()
+        self.assertFalse(app.draw_if_due())
+        self.now += 599
+        self.assertFalse(app.draw_if_due())
+        self.now += 2
+        app.panel.broken = False
+        self.assertTrue(app.draw_if_due())
+
+    def test_outage(self):
+        app = self.make()
+        app.listen_once()
+        app.source.error = source.Unavailable("HTTP 503", 900)
+        self.assertEqual(app.listen_once(), 900)
+        self.assertFalse(app.draw_if_due())
+        app.request_draw()                              # asked: draw with less detail
+        self.assertTrue(app.draw_if_due())
+
+
+class PanelTests(unittest.TestCase):
+    class Hardware:
+        def __init__(self, stuck_after=None):
+            self.sent, self.is_open, self.stuck = [], False, stuck_after
+
+        def open(self): self.is_open = True
+        def close(self): self.is_open = False
+        def reset(self, level): pass
+        def send(self, is_data, data): self.sent.append((is_data, data))
+        def sleep(self, seconds): pass
+        def ready(self): return self.stuck is None or (0, self.stuck) not in self.sent
+
+    def test_full_sequence(self):
+        hw = self.Hardware()
+        Panel(hw).show(b"\x11" * FRAME_BYTES)
+        codes = [d[0] for is_data, d in hw.sent if not is_data]
+        self.assertEqual(codes[-6:], [0x10, 0x04, 0x06, 0x12, 0x02, 0x07])
+        self.assertFalse(hw.is_open)
+
+    def test_stuck_screen_gives_up_and_powers_down(self):
+        hw = self.Hardware(stuck_after=b"\x12")
+        with self.assertRaises(PanelError):
+            Panel(hw).show(b"\x11" * FRAME_BYTES)
+        self.assertIn((0, b"\x02"), hw.sent)
+        self.assertFalse(hw.is_open)
+
+
+class WebTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.app = App(folder.name, NoPanel(), FakeSource())
+        self.app.settings.set_password("correct horse")
+        self.server = web.Server(("127.0.0.1", 0), self.app)
+        self.port = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+
+    def ask(self, method, path, form=None, cookie="", origin="same", length=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(c.close)
+        headers = {"Cookie": cookie}
+        if origin:
+            headers["Origin"] = "http://127.0.0.1:%d" % self.port if origin == "same" else origin
+        if length:
+            headers["Content-Length"] = str(length)
+        c.request(method, path, urlencode(form) if form is not None else None, headers)
+        r = c.getresponse()
+        return r.status, r.read().decode("utf-8", "replace"), r
+
+    def login(self):
+        code, _, r = self.ask("POST", "/login", {"password": "correct horse"})
+        self.assertEqual(code, 303)
+        raw = r.getheader("Set-Cookie")
+        self.assertIn("HttpOnly", raw)
+        self.assertIn("SameSite=Strict", raw)
+        return raw.split(";")[0]
+
+    def test_nothing_without_a_password(self):
+        self.app.settings.save(dict(GOOD, place="SecretSpot"))
+        self.assertNotIn("SecretSpot", self.ask("GET", "/")[1])
+        self.assertEqual(self.ask("GET", "/current.png")[0], 401)
+        for path in ("/draw", "/settings"):
+            self.assertEqual(self.ask("POST", path, {})[0], 401)
+        self.assertFalse(self.app.wanted.is_set())
+
+    def test_settings_and_escaping(self):
+        cookie = self.login()
+        self.app.store.record([plane(callsign="<script>x")], time.time())
+        form = dict(lat="1.3", lon="103.8", place="<b>'Hi", radius_nm="5", hours_between="4",
+                    quiet_from="1", quiet_to="2", show="all", theme="day")
+        code, body, _ = self.ask("POST", "/settings", form, cookie)
+        self.assertEqual(code, 200)
+        self.assertEqual(self.app.settings.load()["radius_nm"], 5)
+        self.assertNotIn("<script>", body)
+        self.assertNotIn("<b>", body)
+        self.assertEqual(self.ask("POST", "/settings", dict(form, lat="x"), cookie)[0], 400)
+
+    def test_other_websites_cannot_press_buttons(self):
+        cookie = self.login()
+        for origin in ("http://evil.example", None, "null"):
+            self.assertEqual(self.ask("POST", "/draw", {}, cookie, origin)[0], 403)
+        self.assertFalse(self.app.wanted.is_set())
+        self.assertEqual(self.ask("POST", "/draw", {}, cookie)[0], 200)
+        self.assertTrue(self.app.wanted.is_set())
+
+    def test_guessing_is_limited(self):
+        for _ in range(5):
+            self.assertEqual(self.ask("POST", "/login", {"password": "nope"})[0], 401)
+        self.assertEqual(self.ask("POST", "/login", {"password": "correct horse"})[0], 429)
+
+    def test_logout_and_size_limit(self):
+        cookie = self.login()
+        self.ask("POST", "/logout", {}, cookie)
+        self.assertEqual(self.ask("POST", "/draw", {}, cookie)[0], 401)
+        self.assertEqual(self.ask("POST", "/login", {}, length=10 ** 9)[0], 413)
+
+    def test_laptop_mode_is_private_to_this_computer(self):
+        server = web.Server(("", 0), self.app, laptop=True)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_address[0], "127.0.0.1")
+        handler = server.RequestHandlerClass
+        fake = mock.Mock(spec=handler, only_here=("localhost:8080",))
+        for host, ok in (("localhost:8080", True), ("evil.example:8080", False)):
+            fake.headers = {"Host": host}
+            self.assertIs(handler.signed_in(fake), ok)
+
+    def test_home_network_only(self):
+        for ok in ("192.168.1.9", "10.0.0.2", "::1", "fe80::1%wlan0", "::ffff:192.168.0.3",
+                   "100.100.1.1"):
+            self.assertTrue(web.allowed_address(ok), ok)
+        for bad in ("8.8.8.8", "::ffff:8.8.8.8", "2606:4700::1111", "junk"):
+            self.assertFalse(web.allowed_address(bad), bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

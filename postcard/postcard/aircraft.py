@@ -1,0 +1,114 @@
+"""Puts a livery on a shape: the one entry point the rest of the code uses."""
+import re
+
+from PIL import Image, ImageDraw
+
+from .drawing import BIG, LINE, Easel, VectorEasel
+from .liveries import BRANDS, CLOSE, LIVERIES, brand_for, livery_for, plain
+from .shapes import FILE_NAMES, SHAPES
+
+__all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",
+           "livery_for", "shape_for", "svg"]
+
+
+def draw(kind, livery, wide, tilt, tail_paint="blue", edge=0):
+    """Panel inks and a mask, `wide` pixels from nose to tail."""
+    return _paint(Easel(SHAPES[kind], wide, tilt), livery, tail_paint).finish(edge)
+
+
+def svg(kind, livery, tail_paint="white"):
+    """The same drawing as a scalable file, in full color."""
+    e = VectorEasel(SHAPES[kind], 1500, 0)
+    e.name = "%s-%s" % (livery or "blank", FILE_NAMES[kind])
+    return _paint(e, livery, tail_paint).document()
+
+
+# Private jets close enough to share the Citation X drawing: slim, swept
+# wing, engines on the tail, high tailplane.
+LOOKALIKE = re.compile(r"C(25|5[0-9]|56|68|70|75)|CL(30|35|60)|GLF|G280|GLEX|GL[57]T|GA[5-8]C|"
+                       r"LJ|E(50|55|545|35L)|H25|BE4|BE40|HDJT|PC24|E5")
+
+
+def shape_for(code):
+    """The true-to-scale shape to use for an aircraft type code, or ""."""
+    if code in SHAPES:
+        return code
+    return "C750" if LOOKALIKE.match(code) else ""
+
+
+def designs():
+    """Every (shape, livery) pair worth exporting."""
+    for kind in FILE_NAMES:
+        yield kind, ""
+        for name, (_, _, fleet) in LIVERIES.items():
+            if kind in fleet.split():
+                yield kind, name
+
+
+def _paint(e, livery, tail_paint):
+    craft = e.craft
+    e.shape(craft.fin, "white")
+    e.shape(craft.body, "white")
+    dress = LIVERIES[livery][0] if livery else plain(tail_paint)
+    if isinstance(e, VectorEasel):       # its outline goes under wing and engine
+        engine = dress(e, craft)
+        for edge in (craft.fin, craft.body):
+            e.line(edge + edge[:1], "dark", 3)
+    else:
+        engine = dress(e, craft)
+
+    _openings(e, craft)
+    e.shape(craft.tailplane, "shade" if craft.engine_first else "white")
+    e.line(craft.tailplane + craft.tailplane[:1], "dark", LINE)
+    if craft.engine_first:
+        _engine(e, craft, engine)
+    if craft.split:
+        e.shape(craft.split, "white")
+        e.hairline(craft.split + craft.split[:1])
+    e.shape(craft.wing, "white")
+    if e.k > CLOSE:
+        e.shape(craft.under, "shade")
+    if e.tip and craft.TIP is not None:
+        e.only_on(craft.wing, lambda: e.shape([(0, craft.TIP), (0, 9), (99, 9), (99, craft.TIP)],
+                                              e.tip))
+        if craft.split:
+            e.shape(craft.split, e.tip)
+    e.hairline(craft.wing + craft.wing[:1])
+    if not craft.engine_first:
+        _engine(e, craft, engine)
+    return e
+
+
+def _engine(e, craft, paint):
+    if craft.core:
+        e.shape(craft.core, "metal")
+        e.line(craft.core, "dark", LINE)
+    if craft.pylon:
+        e.shape(craft.pylon, "white")
+    e.shape(craft.nacelle, paint)
+    e.shape(craft.lip, "metal" if paint in ("silver", "white", "royal") else "white")
+    e.line(craft.nacelle + craft.nacelle[:1], "dark", LINE)
+
+
+def _openings(e, craft):
+    # Whole windows only: none half hidden by the wing or a tail engine.
+    cover = Image.new("L", e.img.size, 0)
+    pen = ImageDraw.Draw(cover)
+    for part in (craft.wing, craft.nacelle):
+        outline = [e.at(*p) for p in part + part[:1]]
+        pen.polygon(outline, fill=255)
+        pen.line(outline, fill=255, width=round(3.4 * BIG), joint="curve")
+    for s, low, high, wide in craft.window_spots():
+        if any(a < s < b for a, b in e.hidden):
+            continue
+        half = wide / 2
+        pane = [(s - half, low), (s + half, low), (s + half, high), (s - half, high)]
+        if not any(cover.getpixel(tuple(map(int, e.at(*p, fixed=True)))) for p in pane):
+            e.shape(pane, "dark", fixed=True)
+    if e.k > CLOSE:                      # smaller than this, doors turn to dust
+        for s, across, low, high in craft.doors:
+            s = craft.place(s)
+            e.line([(s, low), (s, high), (s + across, high), (s + across, low), (s, low)],
+                   "metal", 1.2, fixed=True)
+    for pane in craft.panes:
+        e.shape(pane, "dark")

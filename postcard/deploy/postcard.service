@@ -1,0 +1,32 @@
+[Unit]
+Description=Flight postcard
+# The Pi Zero has no clock battery: wait for the right time before starting.
+Wants=network-online.target time-sync.target
+After=network-online.target time-sync.target
+
+[Service]
+User=postcard
+Environment=PYTHONPATH=/opt/postcard POSTCARD_DATA=/var/lib/postcard
+# The pin library keeps a small scratch file in the working folder.
+WorkingDirectory=/var/lib/postcard
+ExecStart=/usr/bin/python3 -m postcard run
+Restart=on-failure
+RestartSec=60
+
+StateDirectory=postcard
+StateDirectoryMode=0700
+UMask=0077
+SupplementaryGroups=spi gpio
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

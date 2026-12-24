@@ -1,0 +1,147 @@
+# Flight postcard
+
+A small e-paper picture that turns planes passing over your home into
+travel-poster postcards. It runs on a Raspberry Pi Zero W with a Waveshare
+4" six-color screen plugged into it.
+
+![Twelve sample postcards](sample.png)
+
+It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
+art. Every plane is drawn by the code in `postcard/`.
+
+**True to scale:** Airbus A220-100 and -300, A300-600, A319, A320, A321 and
+neos; Boeing 717, 737-700, -800, -900ER, MAX 8 and MAX 9, 757-200, 767-300,
+787-8 and 787-9; Embraer E145, E170 and E175; CRJ700 and CRJ900; and a
+Cessna Citation X, which also stands in for similar private jets.
+
+**Real liveries:** American, Delta, United, Southwest, Frontier, JetBlue,
+Allegiant, Alaska, UPS and FedEx, plus American Eagle, Delta Connection and
+United Express. Republic, SkyWest and Mesa fly for several airlines, so they
+wear the colors of whoever sold the ticket. Every Frontier tail has a different
+animal; ours all carry Grizwald the Bear. All JetBlues wear the newest paint,
+though some real ones do not yet. Other airlines get the right shape with a
+plain colored tail, and other aircraft get a simpler drawing.
+
+Shapes live in `postcard/shapes.py` and paint in `postcard/liveries.py`. They
+combine on their own, so a new livery fits every shape that airline flies.
+Airline names and logos belong to their owners; they are here to depict real
+aircraft for personal use.
+
+**Status:** tested on Linux with a simulated screen. Not yet run on a
+real Pi or a real panel.
+
+## Try it on a laptop
+
+No screen, Pi or password needed. You need Python 3.9 or newer.
+
+```sh
+cd postcard
+python3 -m venv .venv
+.venv/bin/pip install pillow
+.venv/bin/python -m postcard laptop
+```
+
+On Windows use `py -m venv .venv`, then `.venv\Scripts\pip` and
+`.venv\Scripts\python` in place of the `.venv/bin/` ones.
+
+Your browser opens the control page. Enter your latitude and longitude, save,
+wait a few seconds for flights to appear, then press **Draw a new one**. Only
+your own computer can open this page. Settings are kept in `.postcard` in your
+home folder; delete that folder to start over.
+
+To save twelve sample postcards as image files instead:
+
+```sh
+.venv/bin/python -m postcard demo
+```
+
+## Parts
+
+- Raspberry Pi Zero W, with a 2x20 pin header fitted
+- Waveshare 4inch e-Paper HAT+ (E): 400x600, Spectra 6, *with* its driver board
+- microSD card and a 5 V micro USB supply
+
+## Set up the Pi
+
+1. In Raspberry Pi Imager choose **Raspberry Pi OS Lite (32-bit)**. In its
+   settings add your Wi-Fi (2.4 GHz), your time zone, and an SSH key.
+2. **Unplug the Pi** before fitting the screen board onto the pins.
+3. Copy this `postcard` folder to the Pi and run, from inside it:
+
+   ```sh
+   sudo sh deploy/install.sh
+   ```
+
+4. Check the screen. You should see six labeled color bars, with "TOP LEFT"
+   in the top left corner:
+
+   ```sh
+   sudo postcard test-screen
+   ```
+
+5. Choose a password for the control page, then start:
+
+   ```sh
+   sudo postcard password
+   sudo systemctl start postcard
+   ```
+
+6. On your phone, on the same Wi-Fi, open `http://<the Pi's name>.local:8080`.
+   In Safari, Share > Add to Home Screen makes it feel like an app.
+
+If something is wrong: `journalctl -u postcard -n 50`.
+
+## Reuse the drawings
+
+`designs/` has every true-to-scale aircraft as SVG (sharp at any size, in the
+airline's own colors) and as transparent PNG in the six inks. To remake them:
+
+```sh
+python3 -m postcard export
+```
+
+## How it behaves
+
+- It checks for planes once a minute and keeps 30 days of sightings.
+- It draws on the schedule you pick, and rests during quiet hours. Each new
+  postcard favors close passes and aircraft types it rarely sees.
+- Routes are a best guess from each flight number's history. Ones that could
+  not pass over you are thrown out; if none fit, the poster names the airline.
+- The screen always gets at least 3 minutes between refreshes.
+
+## Security and privacy
+
+- **Use a password you use nowhere else.** The page is plain `http`, so
+  someone already on your Wi-Fi could capture it.
+- **Do not open a router port to it.** It refuses visitors from public
+  addresses as a backstop, but that is not a substitute. For access away
+  from home use a private VPN such as Tailscale.
+- The page has a login limit, blocks other websites from pressing its
+  buttons, and treats all flight data as untrusted text.
+- The service runs as its own limited user and makes no remote updates to
+  itself. Keep the Pi's own software up to date.
+- adsb.fi sees your home's internet address and a location rounded to 0.1
+  degree (up to about 8 km off). Your exact location stays on the Pi.
+  FlightPortrait is only asked about flight numbers, airports and airlines.
+
+## Flight data
+
+- **Live positions:** [adsb.fi](https://adsb.fi/), for personal
+  non-commercial use, with credit. Its limit is one request a second; this
+  makes one a minute.
+- **Routes and names:** (c) [FlightPortrait network](https://flightportrait.com/network)
+  feeders and credited sources, ODbL 1.0.
+
+To use other providers, replace the one class in `postcard/source.py`.
+
+## Tests
+
+```sh
+python3 -m unittest
+```
+
+## Licenses
+
+Code: Apache-2.0, like the rest of this repository. The screen setup sequence
+in `postcard/panel.py` comes from Waveshare (notice in that file). Fonts:
+Bebas Neue and Barlow Condensed, SIL Open Font License (in `postcard/fonts`).
