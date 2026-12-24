@@ -4,21 +4,23 @@ A small e-paper picture that turns planes passing over your home into
 travel-poster postcards. It runs on a Raspberry Pi Zero W with a Waveshare
 4" six-color screen plugged into it.
 
-![Nine sample postcards](sample.png)
+![Twelve sample postcards](sample.png)
 
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-**True to scale:** Airbus A319, A320, A321 and neos; Boeing 717, 737-700, -800,
--900ER, MAX 8 and MAX 9, 787-8 and 787-9; Embraer E145, E170 and E175; and
-CRJ700 and CRJ900.
+**True to scale:** Airbus A220-100 and -300, A300-600, A319, A320, A321 and
+neos; Boeing 717, 737-700, -800, -900ER, MAX 8 and MAX 9, 757-200, 767-300,
+787-8 and 787-9; Embraer E145, E170 and E175; CRJ700 and CRJ900; and a
+Cessna Citation X, which also stands in for similar private jets.
 
-**Real liveries:** American, Delta, United, Southwest and Frontier, plus
-American Eagle, Delta Connection and United Express. Republic, SkyWest and Mesa
-fly for several airlines, so they wear the colors of whoever sold the ticket.
-Every Frontier tail has a different animal photo; ours all have the same
-original fox. Other airlines get the right shape with a plain colored tail,
-and other aircraft get a simpler drawing.
+**Real liveries:** American, Delta, United, Southwest, Frontier, JetBlue,
+Allegiant, Alaska, UPS and FedEx, plus American Eagle, Delta Connection and
+United Express. Republic, SkyWest and Mesa fly for several airlines, so they
+wear the colors of whoever sold the ticket. Every Frontier tail has a different
+animal; ours all carry Grizwald the Bear. All JetBlues wear the newest paint,
+though some real ones do not yet. Other airlines get the right shape with a
+plain colored tail, and other aircraft get a simpler drawing.
 
 Shapes live in `postcard/shapes.py` and paint in `postcard/liveries.py`. They
 combine on their own, so a new livery fits every shape that airline flies.
@@ -47,7 +49,7 @@ wait a few seconds for flights to appear, then press **Draw a new one**. Only
 your own computer can open this page. Settings are kept in `.postcard` in your
 home folder; delete that folder to start over.
 
-To save nine sample postcards as image files instead:
+To save twelve sample postcards as image files instead:
 
 ```sh
 .venv/bin/python -m postcard demo

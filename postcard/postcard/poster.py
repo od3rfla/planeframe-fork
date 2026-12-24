@@ -345,14 +345,15 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
 
     kind = kind_of(plane["type"], details.get("category", ""))
     accent = _accent(details, theme, rng)
-    if plane["type"] in aircraft.SHAPES:
+    shape = aircraft.shape_for(plane["type"])
+    if shape:
         kind = "true to scale"
         paint = {RED: "red", BLUE: "blue", GREEN: "green", YELLOW: "yellow",
                  BLACK: "dark"}[accent]
         art, mask = aircraft.draw(
-            plane["type"], aircraft.livery_for(
-                plane["callsign"], aircraft.SHAPES[plane["type"]], details.get("sold_by", "")),
-            354, 10, paint)
+            shape, aircraft.livery_for(
+                plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", "")),
+            354, 10, paint, WHITE if theme == "night" else BLACK)
         img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
     size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
             "light": 232, "helicopter": 232}.get(kind, 0)

@@ -1,17 +1,19 @@
 """Puts a livery on a shape: the one entry point the rest of the code uses."""
+import re
+
+from PIL import Image, ImageDraw
+
 from .drawing import BIG, LINE, Easel, VectorEasel
 from .liveries import BRANDS, CLOSE, LIVERIES, brand_for, livery_for, plain
 from .shapes import FILE_NAMES, SHAPES
 
-from PIL import Image, ImageDraw
-
 __all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",
-           "livery_for", "svg"]
+           "livery_for", "shape_for", "svg"]
 
 
-def draw(kind, livery, wide, tilt, tail_paint="blue"):
+def draw(kind, livery, wide, tilt, tail_paint="blue", edge=0):
     """Panel inks and a mask, `wide` pixels from nose to tail."""
-    return _paint(Easel(SHAPES[kind], wide, tilt), livery, tail_paint).finish()
+    return _paint(Easel(SHAPES[kind], wide, tilt), livery, tail_paint).finish(edge)
 
 
 def svg(kind, livery, tail_paint="white"):
@@ -19,6 +21,19 @@ def svg(kind, livery, tail_paint="white"):
     e = VectorEasel(SHAPES[kind], 1500, 0)
     e.name = "%s-%s" % (livery or "blank", FILE_NAMES[kind])
     return _paint(e, livery, tail_paint).document()
+
+
+# Private jets close enough to share the Citation X drawing: slim, swept
+# wing, engines on the tail, high tailplane.
+LOOKALIKE = re.compile(r"C(25|5[0-9]|56|68|70|75)|CL(30|35|60)|GLF|G280|GLEX|GL[57]T|GA[5-8]C|"
+                       r"LJ|E(50|55|545|35L)|H25|BE4|BE40|HDJT|PC24|E5")
+
+
+def shape_for(code):
+    """The true-to-scale shape to use for an aircraft type code, or ""."""
+    if code in SHAPES:
+        return code
+    return "C750" if LOOKALIKE.match(code) else ""
 
 
 def designs():
@@ -53,6 +68,11 @@ def _paint(e, livery, tail_paint):
     e.shape(craft.wing, "white")
     if e.k > CLOSE:
         e.shape(craft.under, "shade")
+    if e.tip and craft.TIP is not None:
+        e.only_on(craft.wing, lambda: e.shape([(0, craft.TIP), (0, 9), (99, 9), (99, craft.TIP)],
+                                              e.tip))
+        if craft.split:
+            e.shape(craft.split, e.tip)
     e.hairline(craft.wing + craft.wing[:1])
     if not craft.engine_first:
         _engine(e, craft, engine)

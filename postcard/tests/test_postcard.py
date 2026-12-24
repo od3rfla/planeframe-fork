@@ -79,7 +79,9 @@ class AircraftTests(unittest.TestCase):
     LENGTHS = {"A319": 33.84, "A320": 37.57, "A321": 44.51, "A20N": 37.57, "A21N": 44.51,
                "B737": 33.63, "B738": 39.47, "B739": 42.11, "B38M": 39.47, "B39M": 42.11,
                "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68,
-               "B712": 37.81, "B788": 56.72, "B789": 62.81}
+               "B712": 37.81, "B788": 56.72, "B789": 62.81,
+               "BCS1": 35.00, "BCS3": 38.71, "B752": 47.32, "B763": 54.94, "A306": 54.08,
+               "C750": 22.05}
 
     def test_published_lengths(self):
         for kind, length in self.LENGTHS.items():
@@ -104,9 +106,17 @@ class AircraftTests(unittest.TestCase):
                 ("FFT1", "A21N", "frontier"), ("AAL1", "B788", "american"),
                 ("DAL1", "B712", "delta"), ("EDV1", "CRJ9", "delta-connection"),
                 ("AAL1", "E145", ""), ("SWA1", "A320", ""), ("RPA1", "E75L", ""),
-                ("JBU1", "A320", ""), ("", "A320", "")):
+                ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"),
+                ("ASA1", "B739", "alaska"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
+                ("EJA1", "C750", "private"), ("VOI1", "A320", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
+
+    def test_private_jets_share_a_shape(self):
+        for code in ("C68A", "C700", "C56X", "CL60", "GLF5", "LJ35", "C750"):
+            self.assertEqual(aircraft.shape_for(code), "C750", code)
+        for code in ("C172", "C130", "C17", "B738", "E170", "EC35", "CRJ2", ""):
+            self.assertNotEqual(aircraft.shape_for(code), "C750", code)
 
     def test_regionals_wear_the_colors_of_whoever_sold_the_ticket(self):
         jet = aircraft.SHAPES["E75L"]

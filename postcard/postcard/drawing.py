@@ -10,7 +10,8 @@ from PIL import Image, ImageChops, ImageDraw
 
 BLACK, WHITE, YELLOW, RED, BLUE, GREEN = 0, 1, 2, 3, 5, 6
 
-# Paints: (main ink, second ink, how many of every 16 dots are the second).
+# Paints: (main ink, second ink, how many of every 16 dots are the second),
+# and optionally a third ink with its share of the dots.
 PAINTS = {
     "white": (WHITE, WHITE, 0),
     "silver": (WHITE, WHITE, 0),         # reads as white in ink; gray in SVG
@@ -23,8 +24,20 @@ PAINTS = {
     "slate": (BLUE, BLACK, 8),
     "navy": (BLUE, BLACK, 5),
     "royal": (BLUE, BLUE, 0),
+    "cobalt": (BLUE, BLUE, 0),
     "sky": (BLUE, WHITE, 7),
     "gold": (YELLOW, YELLOW, 0),
+    "orange": (YELLOW, RED, 8),
+    "azure": (BLUE, WHITE, 5),
+    "mist": (WHITE, BLUE, 4),
+    "teal": (WHITE, GREEN, 6, BLUE, 2),
+    "lime": (YELLOW, GREEN, 7),
+    "purple": (BLUE, RED, 3, BLACK, 6),
+    "orchid": (WHITE, RED, 5, BLUE, 4),
+    "umber": (BLACK, RED, 4),
+    "fur": (RED, YELLOW, 6, BLACK, 4),
+    "tan": (YELLOW, RED, 6, BLACK, 1),
+    "bark": (BLACK, RED, 6),
     "haze": (WHITE, BLACK, 1),
     "forest": (GREEN, BLACK, 3),
     "green": (GREEN, GREEN, 0),
@@ -66,6 +79,7 @@ class Easel:
         self.d = ImageDraw.Draw(self.img)
         self.stamps, self.edges = [], []
         self.hidden = []                 # stretches of cabin with no windows drawn
+        self.tip = None                  # winglet paint, if not white
         # hang the drawing from its highest point, nose near the right edge
         tops = [s * n - y * c for s, y in ((craft.place(s), y) for s, y in craft.body + craft.fin)]
         self.nose = (self.size[0] - 5, 3 - min(tops) * self.k)
@@ -95,8 +109,9 @@ class Easel:
         before.paste(self.img, (0, 0), mask)
         self.img.paste(before)
 
-    def finish(self):
-        """Reduce to screen size. Returns (picture, mask) in panel inks."""
+    def finish(self, edge=BLACK):
+        """Reduce to screen size. Returns (picture, mask) in panel inks,
+        with a one-pixel outline in the `edge` ink."""
         best = Image.new("L", self.size, 0)
         paint = Image.new("L", self.size, 255)
         for i in range(len(NAMES)):
@@ -108,17 +123,20 @@ class Easel:
             [0] * 128 + [255] * 128)
         w, h = self.size
         src, inside = paint.load(), solid.load()
-        out, mask = Image.new("L", self.size, BLACK), Image.new("L", self.size, 0)
+        out, mask = Image.new("L", self.size, edge), Image.new("L", self.size, 0)
         put, show = out.load(), mask.load()
         for y in range(h):
             for x in range(w):
                 if inside[x, y]:
-                    a, b, many = PAINTS[NAMES[src[x, y]]]
-                    put[x, y] = b if DOTS[(y & 3) * 4 + (x & 3)] < many else a
+                    a, b, many, *third = PAINTS[NAMES[src[x, y]]]
+                    dot = DOTS[(y & 3) * 4 + (x & 3)]
+                    if third and dot >= 16 - third[1]:
+                        a = third[0]
+                    put[x, y] = b if dot < many else a
                     show[x, y] = 255
                 elif ((x and inside[x - 1, y]) or (x < w - 1 and inside[x + 1, y])
                       or (y and inside[x, y - 1]) or (y < h - 1 and inside[x, y + 1])):
-                    show[x, y] = 255     # one-pixel black keyline
+                    show[x, y] = 255
         # Hairlines go on last, one pixel wide, so they can never break up.
         lines = ImageDraw.Draw(out)
         for points in self.edges:
@@ -130,14 +148,16 @@ class Easel:
         box = (left - 1, top - 1, right + 1, low + 1)
         return out.crop(box), mask.crop(box)
 
-    def stamp(self, art, s, y, inks):
+    def stamp(self, art, s, y, inks, lean=0):
         """Place hand-set pixels with their lower left corner at (s, y).
-        They stay upright, so tiny letters keep perfectly clean edges."""
+        They stay upright, so tiny letters keep perfectly clean edges.
+        `lean` makes italics: one pixel over for every `lean` rows up."""
         left, base = (round(v / BIG) for v in self.at(s, y, fixed=True))
         for row, line in enumerate(art):
             for col, dot in enumerate(line):
                 if dot in inks:
-                    self.stamps.append((left + col, base - len(art) + 1 + row, inks[dot]))
+                    over = (len(art) - 1 - row) // lean if lean else 0
+                    self.stamps.append((left + col + over, base - len(art) + 1 + row, inks[dot]))
 
 
 class VectorEasel(Easel):
@@ -145,8 +165,10 @@ class VectorEasel(Easel):
 
     COLORS = {"white": "#ffffff", "shade": "#d5d8dc", "metal": "#a9adb3", "dark": "#1c1b1e", "silver": "#e4e7ea",
               "slate": "#36495a",
-              "royal": "#304cb2", "sky": "#6cace4", "gold": "#ffbf27", "haze": "#c9cdd2",
-              "forest": "#00573d",
+              "royal": "#304cb2", "cobalt": "#0a3fa3", "sky": "#6cace4", "gold": "#ffbf27", "haze": "#c9cdd2",
+              "forest": "#00573d", "orange": "#f58220", "azure": "#1f86de", "mist": "#cfe4f5",
+              "teal": "#7fd0d2", "lime": "#b5cf4f", "purple": "#4d148c", "orchid": "#b98ac9",
+              "umber": "#351c15", "fur": "#9a5a2c", "tan": "#cf9355", "bark": "#4a2a18",
               "red": "#c01933", "deep red": "#8a1428", "blue": "#003a70", "navy": "#003366",
               "green": "#2e7d4f", "yellow": "#f2c230"}
 
@@ -195,6 +217,16 @@ def arc(cx, cy, rx, ry, start, end, steps=10):
 # Pen strokes on a square one capital high.
 LETTERS = {
     "D": [[(0, 0), (0, 1), (.45, 1), (.82, .8), (.92, .5), (.82, .2), (.45, 0), (0, 0)]],
+    "B": [[(0, 0), (0, 1), (.36, 1)] + arc(.36, .76, .24, .24, 90, -90) + [(0, .52)],
+          [(.36, .52)] + arc(.38, .26, .27, .26, 90, -90) + [(0, 0)]],
+    "d": [arc(.24, .36, .23, .35, 0, 360, 20), [(.48, 1), (.48, 0)]],
+    "f": [[(.05, 1), (.80, 1)], [(.02, .62), (.62, .62)], [(0, .36), (0, 0)]],   # Frontier's F
+    "j": [[(.16, .71), (.16, -.12)] + arc(.0, -.12, .16, .14, 0, -100), [(.16, .93), (.16, 1.0)]],
+    "k": [[(0, 0), (0, 1)], [(.42, .71), (.02, .28)], [(.16, .42), (.46, 0)]],
+    "p": [[(0, .71), (0, -.27)], arc(.24, .36, .23, .35, 0, 360, 20)],
+    "v": [[(0, .71), (.24, 0), (.48, .71)]],
+    "W": [[(0, 1), (.24, 0), (.48, .9), (.72, 0), (.96, 1)]],
+    "x": [[(0, 0), (.46, .71)], [(0, .71), (.46, 0)]],
     "E": [[(.62, 1), (0, 1), (0, 0), (.62, 0)], [(0, .52), (.55, .52)]],
     "L": [[(0, 1), (0, 0), (.72, 0)]],
     "T": [[(0, 1), (.9, 1)], [(.45, 1), (.45, 0)]],
@@ -268,8 +300,29 @@ BILLBOARD = {
     "s": (".#####.", "##...##", "##.....", "###....", ".#####.", "....###", ".....##", "##...##",
           ".#####."),
 }
+BILLBOARD.update({
+    "B": ("######..", "##...##.", "##....##", "##....##", "##...##.", "######..", "##...##.",
+          "##....##", "##....##", "##....##", "##....##", "##...##.", "######.."),
+    "E": ("########", "########", "##......", "##......", "##......", "#######.", "#######.",
+          "##......", "##......", "##......", "##......", "########", "########"),
+    "F": ("########", "########", "##......", "##......", "##......", "#######.", "#######.",
+          "##......", "##......", "##......", "##......", "##......", "##......"),
+    "d": ("......##",) * 4 + (".####.##", "##..####") + ("##....##",) * 5 + ("##..####", ".####.##"),
+    "g": (".####.##", "##..####") + ("##....##",) * 5 + ("##..####", ".####.##", "......##",
+          "......##", "##...##.", ".#####.."),
+    "j": ("..##", "..##", "....", "..##", "..##", "..##", "..##", "..##", "..##", "..##", "..##",
+          "..##", "..##", "..##", "####", "###."),
+    "k": ("##.....",) * 4 + ("##...##", "##..##.", "##.##..", "####...", "####...", "##.##..",
+          "##..##.", "##..##.", "##...##"),
+    "l": ("##",) * 13,
+    "x": ("##...##", "##...##", ".##.##.", ".##.##.", "..###..", ".##.##.", ".##.##.", "##...##",
+          "##...##"),
+})
+BILLBOARD_DROPS = {"g": 4, "j": 4}
 # 11 pixels tall: all-capital billboards.
 CAPITALS = {
+    "f": ("#########", "#########", ".........", "########.", "########.", ".........", "##.......",
+          "##.......", "##.......", "##.......", "##......."),
     "U": _stem((), "##.....##", 9) + (".##...##.", "..#####.."),
     "N": ("##.....##", "###....##", "####...##", "##.#...##", "##.##..##", "##..#..##",
           "##..##.##", "##...#.##", "##...####", "##....###", "##.....##"),
@@ -301,12 +354,19 @@ SMALL = {
     "P": ("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
     "R": ("####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"),
     "S": (".####", "#....", "#....", ".###.", "....#", "....#", "####."),
+    "W": ("#...#",) * 3 + ("#.#.#",) * 3 + (".#.#.",),
+    "d": ("...#", "...#", ".###", "#..#", "#..#", "#..#", ".###"),
+    "o": (".##.", "#..#", "#..#", "#..#", ".##."), "s": (".##", "#..", ".#.", "..#", "##."),
+    "v": ("#.#", "#.#", "#.#", "#.#", ".#."), "w": ("#...#", "#.#.#", "#.#.#", "#.#.#", ".#.#."),
 }
 TINY = {                                 # 5 pixels tall and heavy
     "D": ("###.", "##.#", "##.#", "##.#", "###."), "E": ("####", "##..", "###.", "##..", "####"),
     "L": ("##..", "##..", "##..", "##..", "####"), "T": ("####", ".##.", ".##.", ".##.", ".##."),
     "A": (".##.", "#..#", "#..#", "####", "#..#"), "I": ("##",) * 5,
     "U": ("#..#", "#..#", "#..#", "#..#", ".##."), "N": ("#..#", "##.#", "####", "#.##", "#..#"),
+    "F": ("####", "##..", "###.", "##..", "##.."), "e": (".##.", "####", "#...", ".###"),
+    "d": ("..##", ".###", "#.##", "#.##", ".###"), "x": ("#.#", ".#.", ".#.", "#.#"),
+    "u": ("#.#", "#.#", "#.#", "###"), "p": ("###", "#.#", "###", "#.."), "s": ("###", "#..", "..#", "###"),
 }
 DROPS = {"g": 1}                         # tails that hang below the line
 WIDGET = ("....#....", "....#....", "...###...", "...###...", "..#####..", "..##.##..",
@@ -319,7 +379,7 @@ HEAVY.update({
 KERN = {"LT": -1, "TA": -1}              # tuck these pairs together
 
 
-def pixel_lettering(easel, text, front, base, ink, face=HEAVY, space=1):
+def pixel_lettering(easel, text, front, base, ink, face=HEAVY, space=1, lean=0):
     """Hand-set titles ending `front` meters from the nose. Each letter
     steps up the slope as a whole. Returns the aft end, in meters."""
     k = easel.k * math.cos(easel.tilt)
@@ -330,20 +390,21 @@ def pixel_lettering(easel, text, front, base, ink, face=HEAVY, space=1):
         # level each letter at its own middle
         middle = s - len(face[letter][0]) / 2 / k
         level = (easel.at(s, base, fixed=True)[1] - easel.at(middle, base, fixed=True)[1])
-        drop = DROPS.get(letter, 0)
-        easel.stamp(face[letter], s, base + level / BIG / easel.k - drop / easel.k, {"#": ink})
+        drop = (BILLBOARD_DROPS if face is BILLBOARD else DROPS).get(letter, 0)
+        easel.stamp(face[letter], s, base + level / BIG / easel.k - drop / easel.k, {"#": ink},
+                    lean)
         s -= (len(face[letter][0]) + gap) / k
     return begin
 
 
-def lettering(easel, text, front, base, tall, gap, paint, weight):
+def lettering(easel, text, front, base, tall, gap, paint, weight, lean=0.0):
     """Titles ending `front` meters from the nose. Returns where they begin."""
     wide = [max(x for stroke in LETTERS[c] for x, _ in stroke) * tall for c in text]
     kern = [gap + KERN.get(a + b, 0) * tall * .28 for a, b in zip(text, text[1:])] + [0]
     start = begin = front + sum(wide) + sum(kern)
     for i, (letter, w) in enumerate(zip(text, wide)):
         for stroke in LETTERS[letter] if letter != " " else ():
-            easel.line([(start - x * tall, base + y * tall) for x, y in stroke],
+            easel.line([(start - (x + y * lean) * tall, base + y * tall) for x, y in stroke],
                        paint, weight, fixed=True)
         start -= w + kern[i]
     return begin

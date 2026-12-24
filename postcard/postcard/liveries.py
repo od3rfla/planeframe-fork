@@ -3,8 +3,10 @@
 Airline names and logos belong to their owners. They appear here only to
 depict the real aircraft, for personal use.
 """
+import math
+
 from .drawing import (BILLBOARD, BLACK, BLUE, CAPITALS, GREEN, RED, SMALL, TINY, WHITE, WIDGET,
-                      curve, lettering, pixel_lettering, widget)
+                      YELLOW, curve, lettering, pixel_lettering, widget)
 
 CLOSE = 14          # pixels per meter: below this, hand-set pixels replace strokes
 
@@ -50,7 +52,7 @@ def delta(e, craft):
         else:
             aft = lettering(e, "DELTA", front, base, .42, .14, "blue", .085 * e.k)
             widget(e, aft + .72, base - .04, .54)
-        return "navy"
+        return "white" if hasattr(craft, "BARE_ENGINES") else "navy"
     front, base = craft.DELTA
     if e.k < CLOSE:
         aft = pixel_lettering(e, "DELTA", front, base, BLUE)
@@ -58,7 +60,7 @@ def delta(e, craft):
     else:
         aft = lettering(e, "DELTA", front + .1, base - .06, .66, .20, "blue", .13 * e.k)
         widget(e, aft + 1.12, base - .12, .84)
-    return "navy"
+    return "white" if hasattr(craft, "BARE_ENGINES") else "navy"
 
 
 # -- American ----------------------------------------------------------------
@@ -163,6 +165,7 @@ def _swoop(e, craft, color):
 
 
 def united(e, craft, express=False):
+    e.tip = "blue"
     e.only_on(craft.body, lambda: _swoop(e, craft, "blue" if e.k < CLOSE else "navy"))
 
     def fit(points):
@@ -201,7 +204,7 @@ def united(e, craft, express=False):
     if e.k < CLOSE:
         base = line + 2.5 / e.k
         aft = pixel_lettering(e, "UNITED", front - .6, base, BLUE, CAPITALS, 2)
-        e.hidden.append((front - 1.0, aft + .4))
+        e.hidden.append((front - 2.6, aft + .4))
     else:
         size = .80 * tall
         lettering(e, "UNITED", front - .6, line + .24, size, .30 * size, "blue", .17 * size * e.k)
@@ -242,30 +245,247 @@ def southwest(e, craft):
 
 
 # -- Frontier ----------------------------------------------------------------
-# Every Frontier tail is a different animal photo. This stands in for all of
-# them: an original fox, looking out from a green tail.
-FOX = (("red", ((-.50, .62), (-.42, -.02), (0, -.62), (.42, -.02), (.50, .62), (.20, .30), (-.20, .30))),
-       ("white", ((-.40, -.02), (-.13, -.02), (0, -.40), (.13, -.02), (.40, -.02), (0, -.62))),
-       ("dark", ((-.10, -.46), (.10, -.46), (0, -.62))),
-       ("dark", ((-.27, .14), (-.12, .06), (-.24, .02))), ("dark", ((.27, .14), (.12, .06), (.24, .02))),
-       ("dark", ((-.46, .54), (-.40, .24), (-.28, .32))), ("dark", ((.46, .54), (.40, .24), (.28, .32))))
+# Every Frontier tail carries a different animal. This is a simplified drawing
+# of Grizwald the Bear, placed where he sits on N227FR. All in A320 meters.
+GRIZWALD = (
+    ("bark", ((33.10, 5.62), (33.42, 5.30), (32.55, 4.60), (32.45, 5.05))),              # ears
+    ("bark", ((34.40, 5.30), (34.72, 5.58), (35.08, 5.64), (35.36, 5.40), (35.32, 4.85), (34.9, 4.7))),
+    ("fur", ((33.36, 5.32), (33.75, 5.40), (34.45, 5.28), (34.95, 4.98), (35.32, 4.60), (35.52, 3.55),
+             (35.48, 2.60), (35.30, 1.95), (36.05, 1.40), (36.35, .85), (36.2, -.2), (30.4, -1.6),
+             (30.50, -.90), (30.85, -.20), (31.30, .98), (31.85, 1.75), (32.10, 2.30), (32.08, 3.62),
+             (32.35, 4.30), (32.55, 4.85))),
+    ("bark", ((32.30, 2.55), (33.1, 2.85), (33.95, 2.55), (34.8, 2.85), (35.40, 2.45), (35.2, 1.75),
+              (33.4, 1.55), (32.0, 1.75))),                                              # chest
+    ("bark", ((31.6, .30), (33.2, .95), (35.6, .35), (35.9, -.3), (30.9, -1.5), (30.9, -.75))),
+    ("tan", ((32.72, 4.55), (33.20, 5.12), (33.80, 5.24), (34.40, 5.10), (34.92, 4.55), (34.98, 3.75),
+             (34.55, 3.05), (33.90, 2.85), (33.20, 3.05), (32.68, 3.75))),                # face
+    ("gold", ((33.62, 4.45), (34.02, 4.45), (34.36, 3.72), (34.28, 3.12), (33.85, 2.95), (33.42, 3.12),
+              (33.34, 3.72))),                                                           # muzzle
+    ("dark", ((33.55, 3.66), (34.12, 3.66), (34.10, 3.38), (33.85, 3.18), (33.58, 3.38))),  # nose
+    ("dark", ((33.12, 4.50), (33.48, 4.50), (33.48, 4.22), (33.12, 4.22))),               # eyes
+    ("dark", ((34.20, 4.42), (34.54, 4.42), (34.54, 4.14), (34.20, 4.14))),
+)
 
 
 def frontier(e, craft):
-    s, y, size = craft.ANIMAL
+    e.tip = "azure"
 
     def tail():
-        e.shape(craft.fin, "green")
-        for color, points in FOX:
-            e.shape([(s + a * size, y + b * size) for a, b in points], color)
+        e.shape([(20, 9), (40, 9), (40, 4.9), (20, 4.9)], "azure")
+        e.shape([(20, 4.9), (40, 4.9), (40, 3.2), (20, 3.2)], "sky")
+        e.shape([(20, 3.2), (40, 3.2), (40, 0), (20, 0)], "mist")
+        for color, points in GRIZWALD:
+            e.shape(points, color)
+
+    def body():
+        e.shape([(30.1, 2.2), (32.5, 2.2), (31.2, -3), (27.0, -3), (27.4, -1.6)], "mist")
+        for color, points in GRIZWALD:
+            e.shape(points, color)
+        # the arrow that runs the length of the cabin
+        e.shape([(4.9, -.80), (6.6, -.28), (6.6, -.80)], "green" if e.k < CLOSE else "forest")
+        e.line([(6.0, -.76), (25.2, -.76)], "green" if e.k < CLOSE else "forest", max(1.2, .10 * e.k))
+        e.shape([(24.2, -.45), (27.0, -.45), (26.6, -.95), (24.5, -.95)],
+                "green" if e.k < CLOSE else "forest")
+    e.only_on(craft.fin, tail)
+    e.only_on(craft.body, body)
+    if e.k < CLOSE:
+        front = 7.2
+        aft = pixel_lettering(e, "fRONTIER", front, .02, GREEN, CAPITALS, 1, lean=4)
+        e.hidden.append((front - 1.2, aft + .4))
+    else:
+        lettering(e, "fRONTIER", 7.2, -.14, 1.55, .36, "forest", .30 * e.k, lean=.22)
+    return "forest" if e.k >= CLOSE else "green"
+
+
+# -- JetBlue -----------------------------------------------------------------
+# Ribbons curl up and back from the belly. Distances are from the tail end of
+# an A220-300, front edge of each ribbon first.
+RIBBONS = ((15.1, "white"), (13.3, "teal"), (11.5, "cobalt"), (9.8, "orchid"), (9.25, "white"),
+           (7.8, "teal"), (5.6, "cobalt"), (3.3, "white"))
+CURL = ((0, 0), (.10, .20), (.44, .33), (1.18, .68), (1.90, .88), (2.9, 1.02), (4.2, 1.10))
+JETBLUE_FIN = ((37.65, 5.8), (35.8, -.45), (31.6, 1.15))
+
+
+def jetblue(e, craft):
+    e.tip = "orchid"
+    size, rise = craft.length / 38.71, craft.crown - craft.keel
+
+    def ribbons():
+        for back, color in RIBBONS:
+            edge = [(craft.length - (back - x) * size, craft.keel - .3 + y * rise) for x, y in CURL]
+            e.shape(curve(edge, 5) + [(99, 9), (99, -9), (edge[0][0], -9)], color, fixed=True)
+
+    def tail():
+        def band(points, color):
+            e.shape(_fit(craft.FIN_FRAME, curve(points, 5) + [(45, 9), (45, -3)], JETBLUE_FIN), color)
+        e.shape(craft.fin, "white")
+        band([(30.4, -1.0), (31.0, .6), (32.2, 2.6)], "teal")
+        band([(33.2, -1.0), (33.45, 1.2), (34.1, 3.1), (35.2, 5.2), (36.0, 6.4)], "orchid")
+        band([(33.65, -1.0), (33.9, 1.2), (34.55, 3.1), (35.65, 5.2), (36.4, 6.4)], "cobalt")
+        band([(35.0, -1.0), (35.35, .8), (36.0, 2.7), (36.9, 4.5), (38.2, 6.2)], "white")
+    e.shape(craft.body, "cobalt")
+    e.only_on(craft.body, ribbons)
     e.only_on(craft.fin, tail)
     front, base, tall, _ = craft.BILLBOARD
     if e.k < CLOSE:
-        base += (tall - 11 / e.k) / 2
-        aft = pixel_lettering(e, "FRONTIER", front - 1.6, base, GREEN, CAPITALS, 1)
-        e.hidden.append((front - 2.0, aft + .4))
+        aft = pixel_lettering(e, "jetBlue", front, base + .15, WHITE, BILLBOARD, 1)
+        e.hidden.append((front - 2.6, aft + .4))
     else:
-        lettering(e, "FRONTIER", front - 1.6, base + .1, tall * .85, .26, "forest", .24 * e.k)
+        lettering(e, "jetBlue", front, base + .1, tall, .25, "white", .24 * e.k)
+    return "cobalt"
+
+
+# -- Allegiant ---------------------------------------------------------------
+def allegiant(e, craft):
+    def back():
+        e.shape([(21.0, 2.2), (99, 2.2), (99, -4), (24.8, -4)], "gold")
+        e.shape([(21.7, 2.2), (99, 2.2), (99, -4), (26.0, -4)], "orange")
+        e.shape([(22.8, 2.2), (99, 2.2), (99, -4), (27.3, -4)], "royal")
+
+    def sun():
+        e.shape(craft.fin, "royal")
+        s, y, points = 35.0, 1.5, []
+        for i in range(23):              # rays alternate long and short
+            turn, reach = math.radians(60 + i * 5.6), 5.3 if i % 2 else 3.7
+            points.append((s - reach * math.cos(turn) * -1, y + reach * math.sin(turn)))
+        e.shape([(s, y)] + points, "orange")
+        e.shape([(s + 2.0 * math.cos(math.radians(a)), y + 2.0 * math.sin(math.radians(a)))
+                 for a in range(0, 360, 20)], "gold")
+    e.only_on(craft.body, back)
+    e.only_on(craft.fin, sun)
+    front, base, tall, _ = craft.BILLBOARD
+    front -= 1.4
+    if e.k < CLOSE:
+        aft = pixel_lettering(e, "allegiant", front, base + .1, BLUE, BILLBOARD, 1)
+        e.hidden.append((front - .4, aft + .4))
+    else:
+        lettering(e, "allegiant", front, base + .1, tall * .95, .24, "royal", .24 * e.k)
+    return "royal"
+
+
+# -- Alaska ------------------------------------------------------------------
+# A much simplified take on the portrait, around a point on the 737's fin.
+ALASKAN = (
+    ("white", ((-1.45, .95), (-1.55, -.15), (-1.15, -1.25), (-.45, -2.1), (.35, -2.2), (1.05, -1.35),
+               (1.5, -.2), (1.45, .95))),
+    ("white", ((-1.35, 1.35), (-.85, 1.95), (.1, 2.2), (.95, 1.85), (1.35, 1.35), (.5, 1.62),
+               (-.5, 1.62))),
+    ("navy", ((-1.5, 1.05), (-.75, 1.0), (-.18, .72), (-.18, .42), (-.7, .62), (-1.45, .58))),
+    ("navy", ((1.5, 1.05), (.75, 1.0), (.22, .72), (.22, .42), (.7, .62), (1.45, .58))),
+    ("navy", ((-1.0, .36), (-.42, .30), (-.42, .10), (-1.0, .16))),
+    ("navy", ((1.0, .36), (.45, .30), (.45, .10), (1.0, .16))),
+    ("navy", ((-.38, -.42), (0, -.62), (.40, -.42), (.12, -.38), (-.12, -.38))),
+    ("navy", ((-.95, -.72), (0, -1.05), (.92, -.72), (.55, -1.42), (0, -1.62), (-.58, -1.42))),
+    ("white", ((-.66, -.92), (0, -1.14), (.64, -.92), (.42, -1.18), (0, -1.32), (-.44, -1.18))),
+)
+
+
+def alaska(e, craft):
+    front_edge = ((30.2, 3.0), (28.8, 1.15), (26.4, -.33), (22.8, -1.7))
+
+    def bands():
+        for back, color in ((0, "lime"), (.62, "sky"), (1.35, "azure"), (2.15, "navy")):
+            edge = curve([(s + back, y) for s, y in front_edge], 6)
+            e.shape([(99, 3.0)] + edge + [(99, -1.7)], color)
+
+    def tail():
+        e.shape(craft.fin, "navy")
+        for r, color in ((4.35, "lime"), (4.0, "sky"), (3.72, "navy")):
+            e.shape([(35.6 + r * math.cos(math.radians(a)), 5.0 + r * math.sin(math.radians(a)))
+                     for a in range(0, 360, 12)], color)
+        for color, points in ALASKAN:
+            e.shape([(36.0 + x, 4.95 + y) for x, y in points], color)
+        e.shape(craft.DORSAL, "white")
+        e.only_on(((25, 2.0), (25, 4.5), (31.6, 4.5), (31.6, 2.0)), bands)
+    e.only_on(craft.body, bands)
+    e.only_on(craft.fin, tail)
+    front, base, tall, _ = craft.BILLBOARD
+    front -= 2.2
+    if e.k < CLOSE:
+        aft = pixel_lettering(e, "Alaska", front, base - .2, BLUE, BILLBOARD, 1, lean=4)
+        e.hidden.append((front - 1.4, aft + .4))
+    else:
+        lettering(e, "Alaska", front + .5, base - .3, tall * 1.12, .22, "navy", .30 * e.k, lean=.28)
+    return "white"
+
+
+# -- cargo -------------------------------------------------------------------
+UPS_TOP = ((.17, 1.03), (.277, .96), (.37, .90), (.518, .80), (.592, .69), (.666, .51), (.712, .31),
+           (.76, .10), (.78, -.05))
+UPS_LOW = ((.17, 1.00), (.277, .915), (.37, .835), (.518, .673), (.573, .58), (.629, .44),
+           (.684, .26), (.721, .10), (.74, -.05))
+A300_FIN = ((54.0, 11.15), (50.5, 2.72), (44.3, 4.5))
+
+
+def _along(craft, points):
+    """Points given as shares of the cabin's length and height."""
+    return [(x * craft.length, craft.keel + y * (craft.crown - craft.keel)) for x, y in points]
+
+
+def ups(e, craft):
+    e.hidden.append((0, 99))             # freighter: no windows
+
+    def swoosh():
+        for edge, color in ((UPS_LOW, "gold"), (UPS_TOP, "umber")):
+            line = curve(_along(craft, edge), 6)
+            e.shape(line + [(99, -9), (99, 20), (line[0][0], 20)], color, fixed=True)
+
+    core = "dark" if e.k < CLOSE else "umber"
+
+    def shield():
+        e.shape(craft.fin, "umber")
+        for color, points in (
+                ("gold", ((51.15, 8.1), (50.4, 8.5), (49.5, 8.62), (48.6, 8.5), (47.85, 8.1),
+                          (47.85, 6.0), (48.4, 5.3), (49.5, 4.65), (50.6, 5.3), (51.15, 6.0))),
+                (core, ((50.75, 7.35), (49.5, 7.75), (48.2, 7.9), (48.2, 6.1), (48.7, 5.55),
+                           (49.5, 5.1), (50.3, 5.55), (50.75, 6.1)))):
+            e.shape(_fit(craft.FIN_FRAME, points, A300_FIN), color)
+    e.only_on(craft.body, swoosh)
+    e.only_on(craft.fin, shield)
+    (s, y), = _fit(craft.FIN_FRAME, [(49.45, 6.5)], A300_FIN)
+    s = craft.place(s)
+    middle = craft.keel + .60 * (craft.crown - craft.keel)
+    if e.k < CLOSE:
+        pixel_lettering(e, "ups", s - 5.5 / e.k, y - 2 / e.k, YELLOW, TINY)
+        pixel_lettering(e, "Worldwide Services", 7.4, middle, BLACK, SMALL)
+    else:
+        lettering(e, "ups", s - .95, y - .45, 1.35, .16, "gold", .26 * e.k)
+        lettering(e, "Worldwide Services", 7.2, middle, .85, .16, "umber", .12 * e.k)
+    return "white"
+
+
+def fedex(e, craft):
+    e.hidden.append((0, 99))
+
+    def purple():
+        a, b = _along(craft, ((.825, 1.05), (.735, -.4)))
+        e.shape([a, (99, 20), (99, -9), b], "purple", fixed=True)
+    e.only_on(craft.body, purple)
+    e.shape(craft.fin, "purple")
+    (s, y), = _fit(craft.FIN_FRAME, [(49.3, 6.6)], A300_FIN)
+    s = craft.place(s)
+    base = craft.keel + .44 * (craft.crown - craft.keel)
+    if e.k < CLOSE:
+        aft = pixel_lettering(e, "Ex", 7.4, base, RED, BILLBOARD)
+        pixel_lettering(e, "Fed", aft + 1 / e.k, base, BLUE, BILLBOARD)
+        aft = pixel_lettering(e, "Ex", s - 10 / e.k, y, YELLOW, TINY)
+        pixel_lettering(e, "Fed", aft + 1 / e.k, y, WHITE, TINY)
+    else:
+        aft = lettering(e, "Ex", 7.4, base, 2.0, .28, "orange", .42 * e.k)
+        lettering(e, "Fed", aft + .34, base, 2.0, .28, "purple", .42 * e.k)
+        aft = lettering(e, "Ex", s - 1.7, y - .4, 1.05, .16, "orange", .22 * e.k)
+        lettering(e, "Fed", aft + .2, y - .4, 1.05, .16, "white", .22 * e.k)
+    return "white"
+
+
+# -- private jets ------------------------------------------------------------
+def private(e, craft, color="navy"):
+    def stripes():
+        wave = curve(_along(craft, ((0, .30), (.2, .36), (.45, .33), (.7, .42), (.9, .72))), 6)
+        e.line(wave, "metal" if e.k >= CLOSE else "red", max(1.2, .05 * e.k), fixed=True)
+        e.line([(s, y - .16) for s, y in wave], color, max(1.8, .11 * e.k), fixed=True)
+    e.only_on(craft.body, stripes)
+    e.only_on(craft.fin, lambda: e.shape([(13, 1.0), (22, 2.6), (22, 0), (13, 0)], color))
     return "white"
 
 
@@ -282,16 +502,23 @@ def plain(tail_paint):
 LIVERIES = {
     "american": (american, "BILLBOARD", "A319 A320 A321 A21N B738 B38M B788 B789"),
     "american-eagle": (eagle, "SMALL", "E145 CRJ7 CRJ9 E170 E75L"),
-    "delta": (delta, "DELTA", "A319 A320 A321 A20N A21N B738 B739 B712"),
+    "delta": (delta, "DELTA", "A319 A320 A321 A20N A21N B738 B739 B712 BCS1 BCS3 B752 B763"),
     "delta-connection": (delta, "FIN_FRAME", "CRJ7 CRJ9 E170 E75L"),
-    "united": (united, "BILLBOARD", "A319 A320 A21N B737 B738 B739 B38M B39M B788 B789"),
+    "united": (united, "BILLBOARD", "A319 A320 A21N B737 B738 B739 B38M B39M B788 B789 B752 B763"),
     "united-express": (united_express, "SMALL", "E145 CRJ7 E170 E75L"),
     "southwest": (southwest, "HEART", "B737 B738 B38M"),
-    "frontier": (frontier, "ANIMAL", "A320 A321 A20N A21N"),
+    "frontier": (frontier, "BEAR", "A320 A321 A20N A21N"),
+    "jetblue": (jetblue, "BILLBOARD", "A320 A321 A21N BCS3"),
+    "allegiant": (allegiant, "BEAR", "A319 A320"),
+    "alaska": (alaska, "HEART", "B737 B738 B739 B38M B39M"),
+    "ups": (ups, "FIN_FRAME", "B752 B763 A306"),
+    "fedex": (fedex, "FIN_FRAME", "B752 B763"),
+    "private": (private, "PRIVATE", "C750"),
 }
 
 AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwest",
-            "FFT": "frontier",
+            "FFT": "frontier", "JBU": "jetblue", "AAY": "allegiant", "ASA": "alaska",
+            "UPS": "ups", "FDX": "fedex",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
             "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express"}
@@ -310,6 +537,8 @@ def brand_for(callsign, sold_by=""):
 
 
 def livery_for(callsign, craft, sold_by=""):
+    if hasattr(craft, "PRIVATE"):
+        return "private"
     name = brand_for(callsign, sold_by)
     if name == "delta-connection" and not (hasattr(craft, "DELTA") or hasattr(craft, "TINY")):
         return ""
