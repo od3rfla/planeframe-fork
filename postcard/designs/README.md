@@ -7,7 +7,7 @@ True-to-scale side views, nose to the right.
 - **PNG:** 1200 pixels wide, transparent, in the e-paper screen's six inks.
 - **blank-...** has no airline paint: a starting point for your own livery.
 
-Made by `../postcard/aircraft.py`. After changing it, run
+Made by the code in `../postcard`. After changing it, run
 `python3 -m postcard export` from the `postcard` folder.
 
 The drawings are original and Apache-2.0, like the rest of this repository.

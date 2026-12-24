@@ -98,8 +98,9 @@ def esc(value):
     return html.escape(str(value), quote=True)
 
 
-def _page(title, body):
+def _page(title, body, reload=False):
     return ("<!doctype html><html lang=en><meta charset=utf-8>"
+            + ("<meta http-equiv=refresh content='7;url=/'>" if reload else "") +
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
             "<meta name=apple-mobile-web-app-capable content=yes>"
             "<meta name=apple-mobile-web-app-title content=Postcard>"
@@ -119,7 +120,7 @@ def login_page(note=""):
                  % ("<p class='note bad' role=alert>%s</p>" % esc(note) if note else ""))
 
 
-def home_page(app, note="", bad=False):
+def home_page(app, note="", bad=False, reload=False):
     s = app.settings.load()
     clock = [(h, "%02d:00" % h) for h in range(24)]
     rows = "".join(
@@ -164,11 +165,12 @@ def home_page(app, note="", bad=False):
                            ("sunset", "Sunset"), ("night", "Night")], s["theme"]),
         "count": app.store.count(), "rows": rows,
         "credits": "<br>".join("<a href='%s' rel=noreferrer>%s</a>" % (esc(url), esc(text))
-                               for text, url in CREDITS)})
+                               for text, url in CREDITS)}, reload)
 
 
 class Handler(BaseHTTPRequestHandler):
     app = guard = None
+    only_here = ()                      # laptop mode: names this page answers to
     timeout = 10                        # a stalled visitor is dropped
     server_version, sys_version = "postcard", ""
 
@@ -200,13 +202,18 @@ class Handler(BaseHTTPRequestHandler):
             return ""
         return cookie["session"].value if "session" in cookie else ""
 
+    def signed_in(self):
+        if self.only_here:              # this computer only; no password needed
+            return self.headers.get("Host") in self.only_here
+        return self.guard.valid(self.token())
+
     def do_GET(self):
         if not allowed_address(self.client_address[0]):
             return self.reply(403, b"Home network only.", "text/plain")
         path = urlsplit(self.path).path
         if path == "/style.css":
             return self.reply(200, STYLE.encode(), "text/css")
-        if not self.guard.valid(self.token()):
+        if not self.signed_in():
             return self.reply(200 if path == "/" else 401, login_page())
         if path == "/":
             return self.reply(200, home_page(self.app))
@@ -241,13 +248,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(401, login_page("That password is not right."))
             return self.go_home(("Set-Cookie", "session=%s; HttpOnly; SameSite=Strict; "
                                  "Path=/; Max-Age=%d" % (self.guard.start(), SESSION_S)))
-        if not self.guard.valid(self.token()):
+        if not self.signed_in():
             return self.reply(401, login_page("Please sign in again."))
         if path == "/logout":
             self.guard.end(self.token())
             return self.go_home(("Set-Cookie", "session=; Path=/; Max-Age=0"))
         if path == "/draw":
-            return self.reply(200, home_page(self.app, self.app.request_draw()))
+            return self.reply(200, home_page(self.app, self.app.request_draw(), reload=True))
         if path == "/settings":
             try:
                 self.app.settings.save(form)
@@ -260,8 +267,13 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, app):
-        handler = type("BoundHandler", (Handler,), {"app": app, "guard": Guard()})
+    def __init__(self, address, app, laptop=False):
+        names = ()
+        if laptop:
+            address = ("127.0.0.1", address[1])      # invisible to the network
+            names = ("127.0.0.1:%d" % address[1], "localhost:%d" % address[1])
+        handler = type("BoundHandler", (Handler,),
+                       {"app": app, "guard": Guard(), "only_here": names})
         self.slots = threading.BoundedSemaphore(MAX_CLIENTS)
         super().__init__(address, handler)
 

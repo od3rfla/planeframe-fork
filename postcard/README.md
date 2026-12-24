@@ -9,32 +9,45 @@ travel-poster postcards. It runs on a Raspberry Pi Zero W with a Waveshare
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-The A320neo and A321neo are true to scale, and Delta's are in the airline's
-real livery (`postcard/aircraft.py`). Other aircraft are simpler stand-ins for
-now. Airline names and logos belong to their owners; they are here to depict
-real aircraft for personal use.
+**True to scale:** the Airbus A319, A320, A321 and neos; Boeing 737-700, -800,
+-900ER, MAX 8 and MAX 9; Embraer E145; and CRJ700 and CRJ900.
 
-**Status:** tested on a computer with a simulated screen. Not yet run on a
+**Real liveries:** American, American Eagle (Piedmont, Envoy and PSA) and
+Delta. Other airlines get the right shape with a plain colored tail, and other
+aircraft get a simpler drawing.
+
+Shapes live in `postcard/shapes.py` and paint in `postcard/liveries.py`. They
+combine on their own, so a new livery fits every shape that airline flies.
+Airline names and logos belong to their owners; they are here to depict real
+aircraft for personal use.
+
+**Status:** tested on Linux with a simulated screen. Not yet run on a
 real Pi or a real panel.
 
-## Try it now, without the hardware
+## Try it on a laptop
 
-You need Python 3.11 or newer, and Pillow:
+No screen, Pi or password needed. You need Python 3.9 or newer.
 
 ```sh
 cd postcard
-python3 -m pip install pillow
-python3 -m postcard demo
+python3 -m venv .venv
+.venv/bin/pip install pillow
+.venv/bin/python -m postcard laptop
 ```
 
-Open the pictures in the `demo` folder. To run everything except the screen:
+On Windows use `py -m venv .venv`, then `.venv\Scripts\pip` and
+`.venv\Scripts\python` in place of the `.venv/bin/` ones.
+
+Your browser opens the control page. Enter your latitude and longitude, save,
+wait a few seconds for flights to appear, then press **Draw a new one**. Only
+your own computer can open this page. Settings are kept in `.postcard` in your
+home folder; delete that folder to start over.
+
+To save six sample postcards as image files instead:
 
 ```sh
-python3 -m postcard password
-python3 -m postcard run --no-screen
+.venv/bin/python -m postcard demo
 ```
-
-Then open <http://localhost:8080> and enter your location.
 
 ## Parts
 
@@ -86,6 +99,8 @@ python3 -m postcard export
 - It checks for planes once a minute and keeps 30 days of sightings.
 - It draws on the schedule you pick, and rests during quiet hours. Each new
   postcard favors close passes and aircraft types it rarely sees.
+- Routes are a best guess from each flight number's history. Ones that could
+  not pass over you are thrown out; if none fit, the poster names the airline.
 - The screen always gets at least 3 minutes between refreshes.
 
 ## Security and privacy

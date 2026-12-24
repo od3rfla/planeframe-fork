@@ -1,7 +1,7 @@
 """Draws a travel-poster postcard in the six inks the panel has.
 
 Everything is original geometry; no one's artwork or photos are copied. The
-types in aircraft.py are true to scale, with real liveries; the rest are
+types in shapes.py are true to scale, with real liveries; the rest are
 simpler stand-ins until they get the same treatment.
 Shapes are painted straight in palette colors, so nothing is blurred by a
 later conversion; blends are made from dot patterns, like old print.
@@ -349,7 +349,9 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
         kind = "true to scale"
         paint = {RED: "red", BLUE: "blue", GREEN: "green", YELLOW: "yellow",
                  BLACK: "dark"}[accent]
-        art, mask = aircraft.draw(plane["type"], plane["callsign"][:3], 354, 10, paint)
+        art, mask = aircraft.draw(
+            plane["type"], aircraft.livery_for(plane["callsign"], aircraft.SHAPES[plane["type"]]),
+            354, 10, paint)
         img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
     size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
             "light": 232, "helicopter": 232}.get(kind, 0)
@@ -386,14 +388,16 @@ def _words(d, plane, details, count, accent):
         headline = details.get("far") or name
         line = "%s to %s" % (details["origin"], name)
     else:
-        headline = plane["reg"] or plane["callsign"] or "Passing by"
+        headline = details.get("airline") or plane["reg"] or plane["callsign"] or "Passing by"
         line = details.get("type_name") or plane["type"] or "Unknown aircraft"
     text, f = fit(d, headline.upper(), TITLE, 92, room, 30)
     d.text((mid, 482), text, font=f, fill=BLACK, anchor="mm")
     text, f = fit(d, line.upper(), TEXT, 21, room)
     d.text((mid, 532), text, font=f, fill=accent if accent != YELLOW else RED, anchor="mm")
 
-    facts = [details.get("airline") or plane["callsign"]]
+    facts = [details.get("airline") if name else plane["callsign"]]
+    if not name and headline != plane["reg"]:
+        facts.append(plane["reg"])
     if name:
         facts.append(details.get("type_name") or plane["type"])
     facts.append("{:,} ft".format(plane["alt"]))
@@ -406,19 +410,17 @@ def _words(d, plane, details, count, accent):
 
 def export_designs(folder):
     """Every true-to-scale aircraft, for use in other projects."""
-    for kind in aircraft.SHAPES:
-        for airline in ("", *aircraft.LIVERIES):
-            stem = os.path.join(folder, "%s-%s" % (
-                aircraft.NAMES_FOR_FILES[airline], aircraft.NAMES_FOR_FILES[kind]))
-            with open(stem + ".svg", "w", encoding="utf-8") as fh:
-                fh.write(aircraft.svg(kind, airline))
-            art, mask = aircraft.draw(kind, airline, 1200, 0, "white")
-            sheet = new_canvas().resize(art.size)
-            sheet.paste(art)
-            picture = sheet.convert("RGBA")
-            picture.putalpha(mask)
-            picture.save(stem + ".png", optimize=True)
-            yield stem
+    for kind, livery in aircraft.designs():
+        stem = os.path.join(folder, "%s-%s" % (livery or "blank", aircraft.FILE_NAMES[kind]))
+        with open(stem + ".svg", "w", encoding="utf-8") as fh:
+            fh.write(aircraft.svg(kind, livery))
+        art, mask = aircraft.draw(kind, livery, 1200, 0, "white")
+        sheet = new_canvas().resize(art.size)
+        sheet.paste(art)
+        picture = sheet.convert("RGBA")
+        picture.putalpha(mask)
+        picture.save(stem + ".png", optimize=True)
+        yield stem
 
 
 def test_pattern():

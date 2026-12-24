@@ -24,12 +24,12 @@ def in_quiet_hours(hour, start, end):
 
 
 class App:
-    def __init__(self, folder, panel, source=None, clock=time.time):
+    def __init__(self, folder, panel, source=None, clock=time.time, rest=MIN_REDRAW_S):
         os.makedirs(folder, mode=0o700, exist_ok=True)
         self.settings = Settings(folder)
         self.store = Store(os.path.join(folder, "flights.db"))
         self.picture_path = os.path.join(folder, "current.png")
-        self.panel, self.clock = panel, clock
+        self.panel, self.clock, self.rest = panel, clock, rest
         self.source = source or FlightSource()
         self.status = "Starting up."
         self.wanted = threading.Event()
@@ -64,17 +64,17 @@ class App:
         return gone if gone >= 0 else 1e9    # the clock jumped back: ignore
 
     def request_draw(self):
-        wait = MIN_REDRAW_S - self._since("last_refresh")
+        wait = self.rest - self._since("last_refresh")
         self.wanted.set()
         if wait > 0:
             return "Will draw in about %d seconds, to be gentle on the screen." % (wait + 1)
-        return "Drawing now. The screen takes about half a minute."
+        return "Drawing now. A real screen takes about half a minute."
 
     def draw_if_due(self):
         """Draw when asked or when it is time. True if the screen changed."""
         now, s = self.clock(), self.settings.load()
         asked = self.wanted.is_set()
-        if self._since("last_refresh") < MIN_REDRAW_S:
+        if self._since("last_refresh") < self.rest:
             return False
         if not asked:
             hour = time.localtime(now).tm_hour

@@ -3,7 +3,7 @@
 This is the only file that knows about the data providers. Live positions
 come from adsb.fi, whose volunteers cover far more places; route, airport and
 airline names come from FlightPortrait. To switch, write another class with
-the same methods: nearby(), route() and details().
+the same methods: nearby() and details().
 """
 import json
 import math
@@ -22,6 +22,7 @@ CREDITS = (                             # both ask for a credit and a link
      "https://flightportrait.com/network"),
 )
 
+LOW_FT, NEAR_NM = 6000, 45
 MAX_BODY = 3 * 1024 * 1024
 
 
@@ -56,6 +57,9 @@ class FlightSource:
     # Names the program, not its owner.
     agent = "flight-postcard/0.1"
 
+    def __init__(self):
+        self.airports = {}
+
     def _get(self, url):
         request = urllib.request.Request(
             url, headers={"User-Agent": self.agent})
@@ -72,6 +76,9 @@ class FlightSource:
             raise Unavailable("HTTP %d" % err.code,
                               max(30, min(retry, 3600))) from None
         except (OSError, ValueError) as err:
+            if "CERTIFICATE_VERIFY_FAILED" in str(err):
+                raise Unavailable("this Python has no security certificates; on a Mac, "
+                                  "run Install Certificates in its Applications folder") from None
             raise Unavailable(type(err).__name__) from None
         if len(body) > MAX_BODY:
             raise Unavailable("reply too large")
@@ -127,19 +134,48 @@ class FlightSource:
         except NotFound:
             return {}
 
-    def route(self, callsign):
-        """(origin, destination) airport codes, or None."""
+    def airport(self, code):
+        """(city, position or None), remembered to save lookups."""
+        if code not in self.airports:
+            port = self._optional("/v1/airports/" + urllib.parse.quote(code))
+            spot = _num(port.get("lat")), _num(port.get("lon"))
+            if len(self.airports) > 500:
+                self.airports.clear()
+            self.airports[code] = (clean(port.get("municipality"), 24) or code,
+                                   None if None in spot else spot)
+        return self.airports[code]
+
+    def known_routes(self, callsign):
+        """Airport pairs this flight number has flown, likeliest first."""
         if not re.fullmatch(r"[A-Z0-9]{2,12}", callsign):
-            return None
+            return []
         data = self._optional("/v1/flights/" + callsign)
-        route = data.get("route")
-        if not (isinstance(route, list) and len(route) >= 2):
-            legs = data.get("legs")
-            first = legs[0] if isinstance(legs, list) and legs else {}
-            route = [first.get("org"), first.get("dst")] if isinstance(first, dict) else []
-        ends = [clean(route[0], 4).upper(), clean(route[-1], 4).upper()] if route else []
-        if len(ends) == 2 and all(re.fullmatch(r"[A-Z0-9]{3,4}", e) for e in ends):
-            return tuple(ends)
+        pairs, route, legs = [], data.get("route"), data.get("legs")
+        if isinstance(route, list) and len(route) >= 2:
+            pairs.append((route[0], route[-1]))
+        for leg in legs if isinstance(legs, list) else ():
+            if isinstance(leg, dict):
+                pairs.append((leg.get("org"), leg.get("dst")))
+        good = []
+        for pair in pairs:
+            pair = tuple(clean(code, 4).upper() for code in pair)
+            if all(re.fullmatch(r"[A-Z0-9]{3,4}", c) for c in pair) and pair not in good:
+                good.append(pair)
+        return good[:5]
+
+    def route(self, callsign, lat, lon, alt):
+        """The first known route that could really pass over home. These come
+        from flight history, and airlines reuse numbers, so a plane landing
+        here can be listed between two cities a thousand miles away."""
+        for org, dst in self.known_routes(callsign):
+            (from_city, a), (to_city, b) = self.airport(org), self.airport(dst)
+            if a is None or b is None:
+                continue
+            to_home, onward = distance_nm(*a, lat, lon), distance_nm(lat, lon, *b)
+            if alt < LOW_FT and min(to_home, onward) > NEAR_NM:
+                continue                 # low planes are using a nearby airport
+            if to_home + onward <= distance_nm(*a, *b) * 1.15 + 80:
+                return from_city, to_city, from_city if to_home > onward else to_city
         return None
 
     def details(self, plane, lat, lon):
@@ -147,16 +183,9 @@ class FlightSource:
         the end of the trip farther from home: the poster's headline."""
         out = {"origin": "", "destination": "", "far": "", "airline": "",
                "type_name": "", "category": "", "colors": []}
-        route = self.route(plane["callsign"])
+        route = self.route(plane["callsign"], lat, lon, plane["alt"])
         if route:
-            away = {}
-            for key, code in zip(("origin", "destination"), route):
-                port = self._optional("/v1/airports/" + urllib.parse.quote(code))
-                out[key] = clean(port.get("municipality"), 24) or code
-                spot = _num(port.get("lat")), _num(port.get("lon"))
-                away[key] = -1 if None in spot else distance_nm(lat, lon, *spot)
-            arriving = away["origin"] > away["destination"]
-            out["far"] = out["origin" if arriving else "destination"]
+            out["origin"], out["destination"], out["far"] = route
         match = re.match(r"([A-Z]{3})\d", plane["callsign"])
         if match:
             line = self._optional("/v1/airlines/" + match.group(1))
@@ -172,29 +201,24 @@ class FlightSource:
         return out
 
 
+def _demo(callsign, kind, reg, alt, hour, origin, destination, airline, name, category=""):
+    return ({"hex": "0000%02d" % hour, "callsign": callsign, "type": kind, "reg": reg,
+             "alt": alt, "speed": 280, "dist": 2.0, "hour": hour},
+            {"origin": origin, "destination": destination, "far": destination,
+             "airline": airline, "type_name": name, "category": category, "colors": []})
+
+
+# Made-up flights for samples and tests.
 DEMO = [
-    ({"hex": "000001", "callsign": "DMO101", "type": "A359", "reg": "DE-MO1",
-      "alt": 11800, "speed": 290, "dist": 2.4, "hour": 18},
-     {"origin": "Singapore", "destination": "London", "airline": "Demo Airways",
-      "type_name": "Airbus A350-900", "category": "wide", "colors": ["#1D4886"]}),
-    ({"hex": "000002", "callsign": "DMO202", "type": "B738", "reg": "DE-MO2",
-      "alt": 6200, "speed": 240, "dist": 1.1, "hour": 11},
-     {"origin": "Lisbon", "destination": "Rio de Janeiro", "airline": "Demo Airways",
-      "type_name": "Boeing 737-800", "category": "narrow", "colors": ["#C8102E"]}),
-    ({"hex": "000003", "callsign": "DMO303", "type": "B744", "reg": "DE-MO3",
-      "alt": 31000, "speed": 470, "dist": 5.0, "hour": 23},
-     {"origin": "New York", "destination": "Reykjavik", "airline": "Demo Cargo",
-      "type_name": "Boeing 747-400", "category": "wide", "colors": ["#FFCC00"]}),
-    ({"hex": "000004", "callsign": "", "type": "C172", "reg": "DE-MO4",
-      "alt": 1800, "speed": 95, "dist": 0.6, "hour": 6},
-     {"origin": "", "destination": "", "airline": "",
-      "type_name": "Cessna 172 Skyhawk", "category": "", "colors": []}),
-    ({"hex": "000005", "callsign": "DMO505", "type": "AT76", "reg": "DE-MO5",
-      "alt": 9000, "speed": 210, "dist": 3.0, "hour": 13},
-     {"origin": "Nantes", "destination": "Ajaccio", "airline": "Demo Regional",
-      "type_name": "ATR 72-600", "category": "turboprop", "colors": ["#2E8B57"]}),
-    ({"hex": "000006", "callsign": "", "type": "EC35", "reg": "DE-MO6",
-      "alt": 900, "speed": 110, "dist": 0.4, "hour": 19},
-     {"origin": "", "destination": "", "airline": "",
-      "type_name": "Eurocopter EC135", "category": "helicopter", "colors": []}),
+    _demo("AAL100", "A321", "N100AA", 8400, 18, "Chicago", "Phoenix",
+          "American Airlines", "Airbus A321"),
+    _demo("DAL200", "A21N", "N200DL", 11200, 11, "Chicago", "Atlanta",
+          "Delta Air Lines", "Airbus A321neo"),
+    _demo("AAL300", "B38M", "N300AA", 31000, 23, "Boston", "Miami",
+          "American Airlines", "Boeing 737 MAX 8"),
+    _demo("PDT400", "E145", "N400PD", 6200, 6, "Chicago", "Ithaca",
+          "Piedmont Airlines", "Embraer ERJ-145"),
+    _demo("JIA500", "CRJ9", "N500JA", 9000, 13, "Chicago", "Nashville",
+          "PSA Airlines", "Bombardier CRJ900"),
+    _demo("", "EC35", "N600MH", 900, 19, "", "", "", "Eurocopter EC135", "helicopter"),
 ]

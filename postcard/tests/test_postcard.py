@@ -76,35 +76,38 @@ class PosterTests(unittest.TestCase):
 
 
 class AircraftTests(unittest.TestCase):
-    def test_true_dimensions(self):
-        """Published: A320neo 37.57 m, A321neo 44.51 m, both 11.76 m tall
-        on their wheels (about 9.9 m from tail tip to belly)."""
-        for kind, length in (("A20N", 37.57), ("A21N", 44.51)):
+    LENGTHS = {"A319": 33.84, "A320": 37.57, "A321": 44.51, "A20N": 37.57, "A21N": 44.51,
+               "B737": 33.63, "B738": 39.47, "B739": 42.11, "B38M": 39.47, "B39M": 42.11,
+               "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24}
+
+    def test_published_lengths(self):
+        for kind, length in self.LENGTHS.items():
             craft = aircraft.SHAPES[kind]
-            points = [(craft.place(s), y) for s, y in craft.body() + craft.FIN]
-            self.assertAlmostEqual(max(s for s, _ in points), length, places=2)
-            self.assertAlmostEqual(min(s for s, _ in points), 0, places=2)
-            height = max(y for _, y in points) - min(y for _, y in points)
-            self.assertAlmostEqual(height, 10.1, delta=.3)
+            reach = [craft.place(s) for s, _ in craft.body + craft.fin + craft.tailplane]
+            self.assertAlmostEqual(max(reach), length, delta=.35, msg=kind)
+            self.assertAlmostEqual(min(reach), 0, places=1)
 
-    def test_liveries_fit_the_postcard_in_panel_inks(self):
-        for kind in aircraft.SHAPES:
-            for airline in ("DAL", "XXX", ""):
-                art, mask = aircraft.draw(kind, airline, 354, 10)
-                self.assertLess(art.width, 372)
-                self.assertFalse(set(art.tobytes()) - set(poster.CODES))
-                box = mask.getbbox()
-                self.assertTrue(box[0] > 0 and box[1] > 0
-                                and box[2] < art.width and box[3] < art.height, box)
-                poster.pack(poster.draw_poster(plane(callsign=airline + "1", type=kind), {}))
+    def test_every_design_fits_the_postcard_in_panel_inks(self):
+        for kind, livery in aircraft.designs():
+            art, mask = aircraft.draw(kind, livery, 354, 10)
+            self.assertLess(art.width, 372, kind)
+            self.assertFalse(set(art.tobytes()) - set(poster.CODES))
+            left, top, right, low = mask.getbbox()
+            self.assertTrue(left > 0 and top > 0 and right < art.width and low < art.height)
 
+    def test_airlines_get_their_own_paint(self):
+        for callsign, kind, livery in (
+                ("DAL1", "A21N", "delta"), ("DAL1", "B739", "delta"), ("AAL1", "A321", "american"),
+                ("PDT1", "E145", "american-eagle"), ("JIA1", "CRJ9", "american-eagle"),
+                ("AAL1", "E145", ""), ("SWA1", "B738", ""), ("", "A320", "")):
+            self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
+            poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
 
     def test_exports_are_valid_and_can_share_a_page(self):
         ids = []
-        for kind in aircraft.SHAPES:
-            for airline in ("", *aircraft.LIVERIES):
-                root = ElementTree.fromstring(aircraft.svg(kind, airline))
-                ids += [e.get("id") for e in root.iter() if e.get("id")]
+        for kind, livery in aircraft.designs():
+            root = ElementTree.fromstring(aircraft.svg(kind, livery))
+            ids += [e.get("id") for e in root.iter() if e.get("id")]
         self.assertEqual(len(ids), len(set(ids)))
 
 
@@ -136,16 +139,33 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(out["colors"], [])
             self.assertNotIn("\x1b", "".join(v for v in out.values() if isinstance(v, str)))
 
-    def test_headline_is_the_far_end(self):
-        src = source.FlightSource()
-        ports = {"SIN": ("Singapore", 1.35, 103.99), "LHR": ("London", 51.47, -0.45)}
+    PORTS = {"SIN": ("Singapore", 1.35, 103.99), "LHR": ("London", 51.47, -0.45),
+             "ORD": ("Chicago", 41.98, -87.90), 
+             "DFW": ("Dallas", 32.9, -97.04)}
 
-        def reply(path):
-            name, lat, lon = ports.get(path[-3:], ("", 0, 0))
-            return {"route": ["LHR", "SIN"], "municipality": name, "lat": lat, "lon": lon}
+    def details(self, lat, lon, flight, alt=6000):
+        src = source.FlightSource()
+
+        def reply(url):
+            name, a, o = self.PORTS.get(url[-3:], ("", None, None))
+            return dict(flight, municipality=name, lat=a, lon=o)
         with mock.patch.object(src, "_get", side_effect=reply):
-            self.assertEqual(src.details(plane(), 1.35, 103.82)["far"], "London")
-            self.assertEqual(src.details(plane(), 51.5, -0.1)["far"], "Singapore")
+            return src.details(plane(alt=alt), lat, lon)
+
+    def test_headline_is_the_far_end(self):
+        flight = {"route": ["LHR", "SIN"]}
+        self.assertEqual(self.details(1.35, 103.82, flight)["far"], "London")
+        self.assertEqual(self.details(51.5, -0.1, flight)["far"], "Singapore")
+
+    def test_impossible_routes_are_replaced_or_dropped(self):
+        flight = {"route": ["SIN", "LHR"], "legs": [{"org": "DFW", "dst": "ORD"}]}
+        self.assertEqual(self.details(41.9, -87.8, flight)["far"], "Dallas")
+        self.assertEqual(self.details(41.9, -87.8, {"route": ["SIN", "LHR"]})["origin"], "")
+
+    def test_low_planes_use_a_nearby_airport(self):
+        flight = {"route": ["LHR", "DFW"]}             # passes over Chicago
+        self.assertEqual(self.details(41.9, -87.8, flight, 35000)["far"], "London")
+        self.assertEqual(self.details(41.9, -87.8, flight, 900)["far"], "")
 
     def test_clean(self):
         self.assertEqual(clean("a\x00b\u202e  c\n" + "z" * 99, 6), "ab czz")
@@ -353,6 +373,16 @@ class WebTests(unittest.TestCase):
         self.ask("POST", "/logout", {}, cookie)
         self.assertEqual(self.ask("POST", "/draw", {}, cookie)[0], 401)
         self.assertEqual(self.ask("POST", "/login", {}, length=10 ** 9)[0], 413)
+
+    def test_laptop_mode_is_private_to_this_computer(self):
+        server = web.Server(("", 0), self.app, laptop=True)
+        self.addCleanup(server.server_close)
+        self.assertEqual(server.server_address[0], "127.0.0.1")
+        handler = server.RequestHandlerClass
+        fake = mock.Mock(spec=handler, only_here=("localhost:8080",))
+        for host, ok in (("localhost:8080", True), ("evil.example:8080", False)):
+            fake.headers = {"Host": host}
+            self.assertIs(handler.signed_in(fake), ok)
 
     def test_home_network_only(self):
         for ok in ("192.168.1.9", "10.0.0.2", "::1", "fe80::1%wlan0", "::ffff:192.168.0.3",

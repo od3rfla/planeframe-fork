@@ -6,6 +6,7 @@ import os
 import signal
 import sys
 import threading
+import webbrowser
 
 from . import poster
 from .settings import Invalid, Settings
@@ -22,6 +23,8 @@ def main():
     run = sub.add_parser("run", help="listen, draw and serve the control page")
     run.add_argument("--port", type=int, default=8080)
     run.add_argument("--no-screen", action="store_true", help="save pictures only")
+    laptop = sub.add_parser("laptop", help="try it all on this computer, no screen or password")
+    laptop.add_argument("--port", type=int, default=8080)
     sub.add_parser("password", help="set the control page password")
     test = sub.add_parser("test-screen", help="show color bars on the screen")
     test.add_argument("--out", help="save the picture here instead")
@@ -60,11 +63,19 @@ def main():
             sys.exit(str(err))
         print("Saved.")
     else:
-        from .app import App
+        from .app import MIN_REDRAW_S, App
         from .panel import NoPanel, Panel
         from .web import Server
-        app = App(args.data, NoPanel() if args.no_screen else Panel())
-        if app.settings.has_password():
+        on_laptop = args.command == "laptop"
+        app = App(args.data, NoPanel() if on_laptop or args.no_screen else Panel(),
+                  rest=3 if on_laptop else MIN_REDRAW_S)
+        if on_laptop:
+            server = Server(("", args.port), app, laptop=True)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            address = "http://localhost:%d" % args.port
+            print("Open %s in your browser. Press Ctrl+C here to stop." % address, flush=True)
+            webbrowser.open(address)
+        elif app.settings.has_password():
             server = Server(("", args.port), app)
             threading.Thread(target=server.serve_forever, daemon=True).start()
             print("control page on port %d" % args.port, flush=True)
