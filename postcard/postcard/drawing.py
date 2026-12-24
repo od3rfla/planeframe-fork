@@ -127,6 +127,7 @@ class Easel:
             [0] * 128 + [255] * 128)
         w, h = self.size
         src, inside = paint.load(), solid.load()
+        _trim_bumps(inside, w, h)
         out, mask = Image.new("L", self.size, edge), Image.new("L", self.size, 0)
         put, show = out.load(), mask.load()
         for y in range(h):
@@ -163,13 +164,13 @@ class Easel:
             whole = ImageChops.logical_xor(whole, one)
         self.img.paste(NAMES.index(paint), (left, top), whole)
 
-    def clear_of_windows(self, line, base):
+    def clear_of_windows(self, line, front, base):
         """Lift a title that sits on the window row until a clean pixel shows
         between the two."""
         high = self.craft.WINDOWS[4]
-        if base < high - .2:             # not a title above the windows
+        if base < high - .2 or (0, 99) in self.hidden:      # not above any windows
             return line
-        return min(line, math.floor(self.at(0, high, fixed=True)[1] / BIG) - 2)
+        return min(line, self.at(front, high, fixed=True)[1] / BIG - 2.6)
 
     def mark(self, name, front, base, cap, paints, script=False):
         """A real wordmark or logo whose right-hand end is `front` meters from
@@ -182,14 +183,33 @@ class Easel:
             return aft
         dots = hinted(name, cap * self.k, script)
         wide = max(x for x, _ in dots) + 1   # snapping can change this: hold the front end
-        right, line = (round(v / BIG) for v in self.at(front, base, fixed=True))
-        left, aft = right - wide, front + wide / self.k
+        right, line = (v / BIG for v in self.at(front, base, fixed=True))
+        left, aft = round(right) - wide, front + wide / self.k
         if cap < 1:                      # big titles replace the windows instead
-            line = self.clear_of_windows(line, base)
+            line = self.clear_of_windows(line, front, base)
+        # Climb one whole letter at a time: a step inside a letter looks broken.
         lean = math.tan(self.tilt)
-        for (x, y), role in dots.items():
-            self.stamps.append((left + x, line - y - round(x * lean), PAINTS[paints[role]][0]))
+        for (x, y), (role, middle) in dots.items():
+            self.stamps.append((left + x, round(line + (wide - middle) * lean) - y,
+                                PAINTS[paints[role]][0]))
         return aft
+
+
+def _trim_bumps(inside, w, h):
+    """A nearly flat belly can flicker between two rows of pixels. Remove the
+    little bumps that leaves hanging below it."""
+    for y in range(h - 2, 0, -1):
+        x = 0
+        while x < w:
+            start = x
+            while x < w and inside[x, y]:
+                x += 1
+            if 0 < x - start <= 8 and 4 <= start and x + 4 <= w \
+                    and all(inside[i, y - 1] for i in range(start - 4, x + 4)) \
+                    and not any(inside[i, y + 1] for i in range(start, x)):
+                for i in range(start, x):
+                    inside[i, y] = 0
+            x += 1
 
 
 class VectorEasel(Easel):
@@ -288,10 +308,11 @@ def _level(y):
 
 @functools.lru_cache(maxsize=64)
 def hinted(name, cap, script=False):
-    """A mark as pixels, {(x, y up): role}. Letters shift by fractions of a
+    """A mark as pixels, {(x, y up): (role, middle)}, where middle is the
+    center of the letter each pixel belongs to. Letters shift by fractions of a
     pixel, and the size by a few percent, to where their edges come out
     cleanest: what a font calls hinting."""
-    best = None
+    best, emblem = None, MARKS[name]["wide"] < 1.5
     for size in (cap * f for f in (.94, .97, 1.0, 1.03, 1.06)):
         dots, crisp, area = {}, 0, 1
         for role, loops in MARKS[name]["parts"]:
@@ -316,7 +337,10 @@ def hinted(name, cap, script=False):
                 area += sum(cover) / 255
                 for n, v in enumerate(cover):
                     if v >= 122:
-                        dots[x0 + n % wide, top - 1 - n // wide] = role
+                        x = x0 + n % wide
+                        middle = MARKS[name]["wide"] * size / 2 if emblem else \
+                            x if script else (left + right) * size / 2
+                        dots[x, top - 1 - n // wide] = role, middle
         crisp = crisp / area - 40 * abs(size / cap - 1)
         if best is None or crisp > best[0]:
             best = crisp, dots
@@ -357,14 +381,16 @@ def small_print(easel, text, front, base, ink):
     """Hand-set words ending `front` meters from the nose. Returns the aft end."""
     wide = sum(len(SMALL[c][0]) + 1 for c in text) - 1
     aft = front + wide / easel.k
-    left, line = (round(v / BIG) for v in easel.at(aft, base, fixed=True))
-    line = easel.clear_of_windows(line, base)
+    right, line = (v / BIG for v in easel.at(front, base, fixed=True))
+    line, start = easel.clear_of_windows(line, front, base), round(right) - wide
+    left, lean = start, math.tan(easel.tilt)
     for letter in text:
         art = SMALL[letter]
+        low = round(line + (start + wide - left - len(art[0]) / 2) * lean)
         for row, dots in enumerate(art):
             for col, dot in enumerate(dots):
                 if dot == "#":
-                    easel.stamps.append((left + col, line - len(art) + 1 + row
+                    easel.stamps.append((left + col, low - len(art) + 1 + row
                                          + DROPS.get(letter, 0), ink))
         left += len(art[0]) + 1
     return aft
