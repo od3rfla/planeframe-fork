@@ -32,29 +32,77 @@ real Pi or a real panel.
 
 ## Try it on a laptop
 
-No screen, Pi or password needed. You need Python 3.9 or newer.
+No screen, Pi or password needed. You need [Git](https://git-scm.com/downloads)
+and [Python](https://www.python.org/downloads/) 3.9 or newer.
+
+### Mac (and Linux)
+
+Open Terminal. The first time:
 
 ```sh
-cd postcard
+git clone https://github.com/od3rfla/planeframe-fork.git
+cd planeframe-fork/postcard
 python3 -m venv .venv
 .venv/bin/pip install pillow
 .venv/bin/python -m postcard laptop
 ```
 
-On Windows use `py -m venv .venv`, then `.venv\Scripts\pip` and
-`.venv\Scripts\python` in place of the `.venv/bin/` ones.
-
-Your browser opens the control page. Enter your latitude and longitude, save,
-wait a few seconds for flights to appear, then press **Draw a new one**. Or
-set **New postcard every** to **Live** and press **Watch live**. Only
-your own computer can open this page. Settings are kept in `.postcard` in your
-home folder; delete that folder to start over.
-
-To save twelve sample postcards as image files instead:
+After that, from the folder that holds `planeframe-fork`:
 
 ```sh
-.venv/bin/python -m postcard demo
+cd planeframe-fork/postcard
+git pull
+.venv/bin/python -m postcard laptop
 ```
+
+### Windows
+
+Open PowerShell or Command Prompt. The first time:
+
+```bat
+git clone https://github.com/od3rfla/planeframe-fork.git
+cd planeframe-fork\postcard
+py -m venv .venv
+.venv\Scripts\python -m pip install pillow
+.venv\Scripts\python -m postcard laptop
+```
+
+After that, from the folder that holds `planeframe-fork`:
+
+```bat
+cd planeframe-fork\postcard
+git pull
+.venv\Scripts\python -m postcard laptop
+```
+
+### Once it is running
+
+1. Your browser opens the control page. If not, go to <http://localhost:8080>.
+2. Enter your latitude and longitude. West and south are negative.
+3. Save, and wait a few seconds for flights to appear.
+4. Press **Draw a new one**. Or set **New postcard every** to **Live**, save,
+   and press **Watch live**.
+
+Press Ctrl+C in the terminal to stop. Only your own computer can open this
+page. Settings are kept in `.postcard` in your home folder; delete that folder
+to start over.
+
+To save twelve sample postcards into a `demo` folder instead, end the last
+command with `demo` in place of `laptop`.
+
+### If something goes wrong
+
+- **"This Python has no security certificates" (Mac):** stop the app, run this
+  once, then start it again:
+
+  ```sh
+  open /Applications/Python\ 3*/Install\ Certificates.command
+  ```
+
+- **Nothing new is drawn in the evening:** quiet hours run from 22:00 to 07:00
+  unless you change them. Set both to the same time to turn them off.
+- **"Address already in use":** something else is using port 8080. Add
+  `--port 8090` to the end of the command.
 
 ## Parts
 
