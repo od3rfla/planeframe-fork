@@ -1,11 +1,12 @@
 """Puts a livery on a shape: the one entry point the rest of the code uses."""
 from .drawing import BIG, LINE, Easel, VectorEasel
-from .liveries import CLOSE, LIVERIES, livery_for, plain
+from .liveries import BRANDS, CLOSE, LIVERIES, brand_for, livery_for, plain
 from .shapes import FILE_NAMES, SHAPES
 
 from PIL import Image, ImageDraw
 
-__all__ = ["CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "designs", "draw", "livery_for", "svg"]
+__all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",
+           "livery_for", "svg"]
 
 
 def draw(kind, livery, wide, tilt, tail_paint="blue"):
@@ -24,8 +25,8 @@ def designs():
     """Every (shape, livery) pair worth exporting."""
     for kind in FILE_NAMES:
         yield kind, ""
-        for name, (_, need) in LIVERIES.items():
-            if hasattr(SHAPES[kind], need):
+        for name, (_, _, fleet) in LIVERIES.items():
+            if kind in fleet.split():
                 yield kind, name
 
 
@@ -65,7 +66,7 @@ def _engine(e, craft, paint):
     if craft.pylon:
         e.shape(craft.pylon, "white")
     e.shape(craft.nacelle, paint)
-    e.shape(craft.lip, "white" if paint != "silver" else "metal")
+    e.shape(craft.lip, "metal" if paint in ("silver", "white", "royal") else "white")
     e.line(craft.nacelle + craft.nacelle[:1], "dark", LINE)
 
 

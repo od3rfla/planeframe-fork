@@ -350,7 +350,8 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
         paint = {RED: "red", BLUE: "blue", GREEN: "green", YELLOW: "yellow",
                  BLACK: "dark"}[accent]
         art, mask = aircraft.draw(
-            plane["type"], aircraft.livery_for(plane["callsign"], aircraft.SHAPES[plane["type"]]),
+            plane["type"], aircraft.livery_for(
+                plane["callsign"], aircraft.SHAPES[plane["type"]], details.get("sold_by", "")),
             354, 10, paint)
         img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
     size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
@@ -377,7 +378,9 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
     d.rectangle((x0, y0, x0 + wide + 20, y0 + 28), fill=BLACK)
     d.text((x0 + 10, y0 + 15), label, font=f, fill=WHITE, anchor="lm")
 
-    _words(d, plane, details, count, accent)
+    brand = aircraft.BRANDS.get(
+        aircraft.brand_for(plane["callsign"], details.get("sold_by", "")))
+    _words(d, plane, dict(details, airline=brand or details.get("airline", "")), count, accent)
     return img
 
 

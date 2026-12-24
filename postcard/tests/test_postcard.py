@@ -78,7 +78,8 @@ class PosterTests(unittest.TestCase):
 class AircraftTests(unittest.TestCase):
     LENGTHS = {"A319": 33.84, "A320": 37.57, "A321": 44.51, "A20N": 37.57, "A21N": 44.51,
                "B737": 33.63, "B738": 39.47, "B739": 42.11, "B38M": 39.47, "B39M": 42.11,
-               "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24}
+               "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68,
+               "B712": 37.81, "B788": 56.72, "B789": 62.81}
 
     def test_published_lengths(self):
         for kind, length in self.LENGTHS.items():
@@ -99,9 +100,23 @@ class AircraftTests(unittest.TestCase):
         for callsign, kind, livery in (
                 ("DAL1", "A21N", "delta"), ("DAL1", "B739", "delta"), ("AAL1", "A321", "american"),
                 ("PDT1", "E145", "american-eagle"), ("JIA1", "CRJ9", "american-eagle"),
-                ("AAL1", "E145", ""), ("SWA1", "B738", ""), ("", "A320", "")):
+                ("UAL1", "B789", "united"), ("SWA1", "B738", "southwest"),
+                ("FFT1", "A21N", "frontier"), ("AAL1", "B788", "american"),
+                ("DAL1", "B712", "delta"), ("EDV1", "CRJ9", "delta-connection"),
+                ("AAL1", "E145", ""), ("SWA1", "A320", ""), ("RPA1", "E75L", ""),
+                ("JBU1", "A320", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
+
+    def test_regionals_wear_the_colors_of_whoever_sold_the_ticket(self):
+        jet = aircraft.SHAPES["E75L"]
+        for sold_by, livery in (("AA", "american-eagle"), ("DL", "delta-connection"),
+                                ("UA", "united-express"), ("AS", ""), ("", "")):
+            self.assertEqual(aircraft.livery_for("RPA4449", jet, sold_by), livery)
+        legs = [{"flight": "UA5625"}, {"flight": "UA3574"}, {"flight": 5}, None]
+        self.assertEqual(source.FlightSource.sold_by("RPA3574", {"legs": legs}), "UA")
+        mixed = {"legs": [{"flight": "UA1"}, {"flight": "AA2"}]}
+        self.assertEqual(source.FlightSource.sold_by("RPA9", mixed), "")
 
     def test_exports_are_valid_and_can_share_a_page(self):
         ids = []

@@ -145,11 +145,28 @@ class FlightSource:
                                    None if None in spot else spot)
         return self.airports[code]
 
-    def known_routes(self, callsign):
-        """Airport pairs this flight number has flown, likeliest first."""
+    def flight(self, callsign):
+        """What is on record for a flight number; {} if nothing."""
         if not re.fullmatch(r"[A-Z0-9]{2,12}", callsign):
-            return []
-        data = self._optional("/v1/flights/" + callsign)
+            return {}
+        return self._optional("/v1/flights/" + callsign)
+
+    @staticmethod
+    def sold_by(callsign, data):
+        """Two-letter airline on the ticket: Republic 4449 is sold as AA4449."""
+        digits, seen = re.sub(r"\D", "", callsign), []
+        legs = data.get("legs")
+        for leg in legs if isinstance(legs, list) else ():
+            number = clean(leg.get("flight"), 8).upper() if isinstance(leg, dict) else ""
+            if re.fullmatch(r"[A-Z0-9]{2}\d{1,4}", number):
+                if number[2:] == digits:
+                    return number[:2]
+                seen.append(number[:2])
+        return seen[0] if seen and len(set(seen)) == 1 else ""
+
+    @staticmethod
+    def known_routes(data):
+        """Airport pairs this flight number has flown, likeliest first."""
         pairs, route, legs = [], data.get("route"), data.get("legs")
         if isinstance(route, list) and len(route) >= 2:
             pairs.append((route[0], route[-1]))
@@ -163,11 +180,11 @@ class FlightSource:
                 good.append(pair)
         return good[:5]
 
-    def route(self, callsign, lat, lon, alt):
+    def route(self, data, lat, lon, alt):
         """The first known route that could really pass over home. These come
         from flight history, and airlines reuse numbers, so a plane landing
         here can be listed between two cities a thousand miles away."""
-        for org, dst in self.known_routes(callsign):
+        for org, dst in self.known_routes(data):
             (from_city, a), (to_city, b) = self.airport(org), self.airport(dst)
             if a is None or b is None:
                 continue
@@ -182,8 +199,10 @@ class FlightSource:
         """Extra words and colors for the one plane being drawn. `far` is
         the end of the trip farther from home: the poster's headline."""
         out = {"origin": "", "destination": "", "far": "", "airline": "",
-               "type_name": "", "category": "", "colors": []}
-        route = self.route(plane["callsign"], lat, lon, plane["alt"])
+               "type_name": "", "category": "", "colors": [], "sold_by": ""}
+        flight = self.flight(plane["callsign"])
+        out["sold_by"] = self.sold_by(plane["callsign"], flight)
+        route = self.route(flight, lat, lon, plane["alt"])
         if route:
             out["origin"], out["destination"], out["far"] = route
         match = re.match(r"([A-Z]{3})\d", plane["callsign"])
@@ -201,24 +220,32 @@ class FlightSource:
         return out
 
 
-def _demo(callsign, kind, reg, alt, hour, origin, destination, airline, name, category=""):
-    return ({"hex": "0000%02d" % hour, "callsign": callsign, "type": kind, "reg": reg,
+def _demo(number, callsign, kind, reg, alt, hour, origin, destination, airline, name,
+          category="", sold_by=""):
+    return ({"hex": "%06d" % number, "callsign": callsign, "type": kind, "reg": reg,
              "alt": alt, "speed": 280, "dist": 2.0, "hour": hour},
             {"origin": origin, "destination": destination, "far": destination,
-             "airline": airline, "type_name": name, "category": category, "colors": []})
+             "airline": airline, "type_name": name, "category": category, "colors": [],
+             "sold_by": sold_by})
 
 
 # Made-up flights for samples and tests.
 DEMO = [
-    _demo("AAL100", "A321", "N100AA", 8400, 18, "Chicago", "Phoenix",
-          "American Airlines", "Airbus A321"),
-    _demo("DAL200", "A21N", "N200DL", 11200, 11, "Chicago", "Atlanta",
+    _demo(1, "AAL100", "B789", "N100AA", 9400, 18, "Chicago", "London",
+          "American Airlines", "Boeing 787-9"),
+    _demo(2, "SWA200", "B738", "N200WN", 7200, 11, "Chicago", "Denver",
+          "Southwest Airlines", "Boeing 737-800"),
+    _demo(3, "UAL300", "B39M", "N300UA", 31000, 23, "Boston", "San Francisco",
+          "United Airlines", "Boeing 737 MAX 9"),
+    _demo(4, "DAL400", "A21N", "N400DL", 11200, 13, "Chicago", "Atlanta",
           "Delta Air Lines", "Airbus A321neo"),
-    _demo("AAL300", "B38M", "N300AA", 31000, 23, "Boston", "Miami",
-          "American Airlines", "Boeing 737 MAX 8"),
-    _demo("PDT400", "E145", "N400PD", 6200, 6, "Chicago", "Ithaca",
+    _demo(5, "FFT500", "A20N", "N500FR", 6100, 6, "Chicago", "Orlando",
+          "Frontier Airlines", "Airbus A320neo"),
+    _demo(6, "PDT600", "E145", "N600PD", 6200, 19, "Chicago", "Ithaca",
           "Piedmont Airlines", "Embraer ERJ-145"),
-    _demo("JIA500", "CRJ9", "N500JA", 9000, 13, "Chicago", "Nashville",
-          "PSA Airlines", "Bombardier CRJ900"),
-    _demo("", "EC35", "N600MH", 900, 19, "", "", "", "Eurocopter EC135", "helicopter"),
+    _demo(7, "RPA700", "E75L", "N700YX", 8800, 22, "Chicago", "Savannah",
+          "Republic Airways", "Embraer E175", sold_by="UA"),
+    _demo(8, "DAL800", "B712", "N800AT", 5400, 17, "Chicago", "Memphis",
+          "Delta Air Lines", "Boeing 717-200"),
+    _demo(9, "", "EC35", "N900MH", 900, 9, "", "", "", "Eurocopter EC135", "helicopter"),
 ]
