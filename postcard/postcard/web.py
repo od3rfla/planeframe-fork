@@ -44,7 +44,9 @@ button.quiet{background:none;color:var(--blue);padding:11px 4px;text-decoration:
 background:#fff;border-left:4px solid var(--blue)}.bad{border-color:var(--red)}
 small{font-weight:400;color:#55513f}.scroll{overflow-x:auto}table{border-collapse:collapse;
 width:100%;font-size:15px}td,th{text-align:left;padding:7px 10px 7px 0;white-space:nowrap;
-border-bottom:1px solid var(--line)}section{margin:0 0 34px}footer{font-size:13px;color:#55513f}
+border-bottom:1px solid var(--line)}section{margin:0 0 34px}.button{display:inline-block;padding:11px 18px;border:1px solid var(--blue);border-radius:6px;
+color:var(--blue);font-weight:700;text-decoration:none}.watch{max-width:400px;margin:auto}
+footer{font-size:13px;color:#55513f}
 """
 
 
@@ -98,9 +100,9 @@ def esc(value):
     return html.escape(str(value), quote=True)
 
 
-def _page(title, body, reload=False):
+def _page(title, body, reload=""):
     return ("<!doctype html><html lang=en><meta charset=utf-8>"
-            + ("<meta http-equiv=refresh content='7;url=/'>" if reload else "") +
+            + ("<meta http-equiv=refresh content='%s'>" % reload if reload else "") +
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
             "<meta name=apple-mobile-web-app-capable content=yes>"
             "<meta name=apple-mobile-web-app-title content=Postcard>"
@@ -120,50 +122,77 @@ def login_page(note=""):
                  % ("<p class='note bad' role=alert>%s</p>" % esc(note) if note else ""))
 
 
-def home_page(app, note="", bad=False, reload=False):
+def _picture(app):
+    if not app.has_picture():
+        return "<p class=note>Nothing drawn yet.</p>"
+    return ("<img src='/current.png?%s' width=400 height=600 alt='The postcard now on "
+            "the screen'>" % esc(app.store.get("last_draw", "0")))
+
+
+def watch_page(app):
+    """Just the picture. It reloads itself, so it suits a spare screen."""
+    return _page("Flight postcard", "<div class=watch>%s<p>%s</p><p><a href=/>Settings</a></p>"
+                 "</div>" % (_picture(app), esc(app.status)), "10")
+
+
+def home_page(app, note="", bad=False, reload=""):
     s = app.settings.load()
+    match = app.wanted_flight(s)
     clock = [(h, "%02d:00" % h) for h in range(24)]
     rows = "".join(
-        "<tr><td>%s<td>%s<td>%s<td>%s<td>%s ft<td>%s nm" % (
+        "<tr><td>%s<td>%s<td>%s<td>%s<td>%s<td>%s ft<td>%s nm" % (
             time.strftime("%a %H:%M", time.localtime(r["closest_at"])),
             esc(r["callsign"] or "-"), esc(r["type"] or "-"), esc(r["reg"] or "-"),
-            "{:,}".format(r["alt"]), r["dist"]) for r in app.store.recent(limit=40))
-    picture = ("<img src='/current.png?%s' width=400 height=600 alt='The postcard now on "
-               "the screen'>" % esc(app.store.get("last_draw", "0"))
-               if app.has_picture() else "<p class=note>Nothing drawn yet.</p>")
+            esc("%s to %s" % (r["org"], r["dst"]) if r["org"] else "-"),
+            "{:,}".format(r["alt"]), r["dist"]) for r in app.store.recent(s["show"], limit=40, keep=match))
     where = lambda v: "" if v is None else esc(v)
     return _page("Flight postcard", """
 <h1>Flight postcard</h1>%(note)s<p class=note>%(status)s</p>
 <div class=cols><section><h2>On the screen</h2>%(picture)s
-<div class=row><form method=post action=/draw><button>Draw a new one</button></form></div>
+<div class=row><form method=post action=/draw><button>Draw a new one</button></form>
+<a class=button href=/watch>Watch live</a></div>
 </section><section><h2>Settings</h2><form method=post action=/settings>
 <div class=two><label>Latitude<input name=lat inputmode=text value='%(lat)s' placeholder=1.35></label>
 <label>Longitude<input name=lon inputmode=text value='%(lon)s' placeholder=103.82></label></div>
-<label>Place name on the poster<input name=place maxlength=18 value='%(place)s'></label>
-<div class=two><label>Distance <small>nautical miles</small>
+<div class=two><label>Place on poster<input name=place maxlength=18 value='%(place)s'></label>
+<label>Colors<select name=theme>%(theme)s</select></label>
+<label>Distance <small>nautical miles</small>
 <input name=radius_nm type=number min=1 max=50 value='%(radius)s'></label>
 <label>New postcard every<select name=hours_between>%(hours)s</select></label>
 <label>Quiet from<select name=quiet_from>%(qf)s</select></label>
 <label>Quiet until<select name=quiet_to>%(qt)s</select></label>
-<label>Show<select name=show>%(show)s</select></label>
-<label>Colors<select name=theme>%(theme)s</select></label></div>
+</div>
+<h2>Which flights</h2><div class=two>
+<label>Airport <small>code</small>
+<input name=airport maxlength=4 autocapitalize=characters autocomplete=off value='%(airport)s'
+placeholder=Any></label>
+<label>Direction<select name=way>%(way)s</select></label>
+<label>Lowest height <small>feet</small><input name=min_ft type=number min=0 max=60000 step=any
+value='%(min_ft)s' placeholder=Any></label>
+<label>Highest height <small>feet</small><input name=max_ft type=number min=0 max=60000 step=any
+value='%(max_ft)s' placeholder=Any></label>
+<label>Show<select name=show>%(show)s</select></label></div>
 <button>Save</button></form></section></div>
 <section><h2>Last 24 hours: %(count)s</h2><div class=scroll><table>
-<tr><th>Closest<th>Flight<th>Type<th>Registration<th>Height<th>Distance</tr>%(rows)s</table></div>
+<tr><th>Closest<th>Flight<th>Type<th>Registration<th>Route<th>Height<th>Distance</tr>%(rows)s</table></div>
 </section><form method=post action=/logout><button class=quiet>Sign out</button></form>
 <footer>%(credits)s</footer>""" % {
         "note": "<p class='note%s' role=status>%s</p>" % (" bad" if bad else "", esc(note))
                 if note else "",
-        "status": esc(app.status), "picture": picture,
+        "status": esc(app.status), "picture": _picture(app),
         "lat": where(s["lat"]), "lon": where(s["lon"]), "place": esc(s["place"]),
         "radius": s["radius_nm"],
-        "hours": _options([(h, "%d hour%s" % (h, "" if h == 1 else "s")) for h in HOURS],
+        "hours": _options([(h, "%d hour%s" % (h, "" if h == 1 else "s") if h else
+                            "Live") for h in HOURS],
                           s["hours_between"]),
         "qf": _options(clock, s["quiet_from"]), "qt": _options(clock, s["quiet_to"]),
         "show": _options([("airliners", "Airline flights"), ("all", "Everything")], s["show"]),
         "theme": _options([("auto", "By time of day"), ("dawn", "Dawn"), ("day", "Day"),
                            ("sunset", "Sunset"), ("night", "Night")], s["theme"]),
-        "count": app.store.count(), "rows": rows,
+        "airport": esc(s["airport"]), "min_ft": where(s["min_ft"]), "max_ft": where(s["max_ft"]),
+        "way": _options([("in", "Arriving there"), ("out", "Departing from there"),
+                         ("either", "Either")], s["way"]),
+        "count": app.store.count(s["show"], keep=match), "rows": rows,
         "credits": "<br>".join("<a href='%s' rel=noreferrer>%s</a>" % (esc(url), esc(text))
                                for text, url in CREDITS)}, reload)
 
@@ -217,6 +246,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200 if path == "/" else 401, login_page())
         if path == "/":
             return self.reply(200, home_page(self.app))
+        if path == "/watch":
+            return self.reply(200, watch_page(self.app))
         if path == "/current.png" and self.app.has_picture():
             with open(self.app.picture_path, "rb") as fh:
                 return self.reply(200, fh.read(), "image/png")
@@ -254,12 +285,13 @@ class Handler(BaseHTTPRequestHandler):
             self.guard.end(self.token())
             return self.go_home(("Set-Cookie", "session=; Path=/; Max-Age=0"))
         if path == "/draw":
-            return self.reply(200, home_page(self.app, self.app.request_draw(), reload=True))
+            return self.reply(200, home_page(self.app, self.app.request_draw(), reload="7;url=/"))
         if path == "/settings":
             try:
                 self.app.settings.save(form)
             except Invalid as err:
                 return self.reply(400, home_page(self.app, str(err), bad=True))
+            self.app.changed.set()
             return self.reply(200, home_page(self.app, "Saved."))
         return self.reply(404, b"Not found.", "text/plain")
 

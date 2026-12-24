@@ -51,6 +51,51 @@ def _num(value):
     return value if math.isfinite(value) else None
 
 
+def motion(plane, spot):
+    """"in" if this plane looks to be landing at the airport at `spot`, "out"
+    if it looks to be leaving it, "" if its height and climb do not say."""
+    if plane.get("lat") is None or plane.get("lon") is None:
+        return ""
+    away = distance_nm(plane["lat"], plane["lon"], *spot)
+    climb = plane.get("climb") or 0
+    if away > 30 or plane["alt"] > 4000 + 450 * away or abs(climb) < 300:
+        return ""
+    return "in" if climb < 0 else "out"
+
+
+def lined_up(plane, spot, way):
+    """Is it pointing at the airport (or, leaving, away from it)?"""
+    away = distance_nm(plane["lat"], plane["lon"], *spot)
+    if away < 6:
+        return True
+    if plane.get("track") is None:
+        return False
+    a, b = math.radians(plane["lat"]), math.radians(spot[0])
+    turn = math.radians(spot[1] - plane["lon"])
+    bearing = math.degrees(math.atan2(
+        math.sin(turn) * math.cos(b),
+        math.cos(a) * math.sin(b) - math.sin(a) * math.cos(b) * math.cos(turn)))
+    if way == "out":
+        bearing += 180
+    return abs((plane["track"] - bearing + 180) % 360 - 180) <= 45
+
+
+def uses_airport(plane, code, spot, way):
+    """Does this flight arrive at ("in"), leave ("out") or use ("either") the
+    airport? A known route decides whether it does. What the plane is doing
+    decides which way, since airlines reuse numbers for the trip back."""
+    if plane.get("org") is None:
+        return False                     # not looked up yet
+    doing = motion(plane, spot)
+    if plane["org"] and code not in (plane["org"], plane["dst"]):
+        return False
+    if plane["org"]:
+        doing = doing or ("in" if code == plane["dst"] else "out")
+    elif doing and not lined_up(plane, spot, doing):
+        doing = ""
+    return bool(doing) and way in ("either", doing)
+
+
 class FlightSource:
     live = "https://opendata.adsb.fi/api/v3/lat/%.1f/lon/%.1f/dist/%d"
     names = "https://data.flightportrait.com"
@@ -124,6 +169,10 @@ class FlightSource:
                 "alt": int(alt),
                 "speed": int(_num(row.get("gs")) or 0),
                 "dist": round(away, 1),
+                "climb": int(_num(row.get("baro_rate")) or _num(row.get("geom_rate")) or 0),
+                "track": None if _num(row.get("track")) is None else int(row["track"]) % 360,
+                "lat": rlat,
+                "lon": rlon,
             })
         found.sort(key=lambda a: a["dist"])
         return found
@@ -135,14 +184,15 @@ class FlightSource:
             return {}
 
     def airport(self, code):
-        """(city, position or None), remembered to save lookups."""
+        """(city, position or None, usual code), remembered to save lookups."""
         if code not in self.airports:
             port = self._optional("/v1/airports/" + urllib.parse.quote(code))
             spot = _num(port.get("lat")), _num(port.get("lon"))
             if len(self.airports) > 500:
                 self.airports.clear()
             self.airports[code] = (clean(port.get("municipality"), 24) or code,
-                                   None if None in spot else spot)
+                                   None if None in spot else spot,
+                                   clean(port.get("iata"), 4).upper() or code)
         return self.airports[code]
 
     def flight(self, callsign):
@@ -180,20 +230,27 @@ class FlightSource:
                 good.append(pair)
         return good[:5]
 
-    def route(self, data, lat, lon, alt):
+    def legs_over(self, data, lat, lon, plane):
         """The first known route that could really pass over home. These come
         from flight history, and airlines reuse numbers, so a plane landing
         here can be listed between two cities a thousand miles away."""
         for org, dst in self.known_routes(data):
-            (from_city, a), (to_city, b) = self.airport(org), self.airport(dst)
+            (_, a, _), (_, b, _) = self.airport(org), self.airport(dst)
             if a is None or b is None:
                 continue
             to_home, onward = distance_nm(*a, lat, lon), distance_nm(lat, lon, *b)
-            if alt < LOW_FT and min(to_home, onward) > NEAR_NM:
+            if plane["alt"] < LOW_FT and min(to_home, onward) > NEAR_NM:
                 continue                 # low planes are using a nearby airport
+            if motion(plane, a) == "in" or motion(plane, b) == "out":
+                continue                 # going the other way
             if to_home + onward <= distance_nm(*a, *b) * 1.15 + 80:
-                return from_city, to_city, from_city if to_home > onward else to_city
+                return org, dst, org if to_home > onward else dst
         return None
+
+    def trip(self, plane, lat, lon):
+        """(from, to) airport codes for a flight, or ("", "") if not known."""
+        found = self.legs_over(self.flight(plane["callsign"]), lat, lon, plane)
+        return tuple(self.airport(code)[2] for code in found[:2]) if found else ("", "")
 
     def details(self, plane, lat, lon):
         """Extra words and colors for the one plane being drawn. `far` is
@@ -202,9 +259,10 @@ class FlightSource:
                "type_name": "", "category": "", "colors": [], "sold_by": ""}
         flight = self.flight(plane["callsign"])
         out["sold_by"] = self.sold_by(plane["callsign"], flight)
-        route = self.route(flight, lat, lon, plane["alt"])
+        route = self.legs_over(flight, lat, lon, plane)
         if route:
-            out["origin"], out["destination"], out["far"] = route
+            out["origin"], out["destination"], out["far"] = (
+                self.airport(code)[0] for code in route)
         match = re.match(r"([A-Z]{3})\d", plane["callsign"])
         if match:
             line = self._optional("/v1/airlines/" + match.group(1))

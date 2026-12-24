@@ -26,6 +26,13 @@ class Store:
             CREATE INDEX IF NOT EXISTS seen_hex ON seen(hex, last_at);
             CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT);
         """)
+        # Added later: files from older versions gain these columns here.
+        have = {row[1] for row in self.db.execute("PRAGMA table_info(seen)")}
+        for name, kind in (("climb", "INTEGER"), ("track", "INTEGER"), ("lat", "REAL"),
+                           ("lon", "REAL"), ("now_dist", "REAL"),
+                           ("org", "TEXT"), ("dst", "TEXT")):
+            if name not in have:
+                self.db.execute("ALTER TABLE seen ADD COLUMN %s %s" % (name, kind))
         self.db.commit()
 
     def record(self, planes, now=None):
@@ -40,46 +47,54 @@ class Store:
                                    and row["callsign"] != p["callsign"]):
                     self.db.execute(
                         "INSERT INTO seen(hex,callsign,type,reg,alt,speed,dist,"
-                        "closest_at,last_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                        "closest_at,last_at,climb,track,lat,lon,now_dist) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (p["hex"], p["callsign"], p["type"], p["reg"], p["alt"],
-                         p["speed"], p["dist"], now, now))
+                         p["speed"], p["dist"], now, now, p.get("climb"),
+                         p.get("track"), p.get("lat"), p.get("lon"), p["dist"]))
                 elif p["dist"] < row["dist"]:
                     self.db.execute(
                         "UPDATE seen SET callsign=?,type=?,reg=?,alt=?,speed=?,"
-                        "dist=?,closest_at=?,last_at=? WHERE id=?",
+                        "dist=?,closest_at=?,last_at=?,climb=?,track=?,lat=?,lon=?,"
+                        "now_dist=? WHERE id=?",
                         (p["callsign"] or row["callsign"], p["type"] or row["type"],
                          p["reg"] or row["reg"], p["alt"], p["speed"], p["dist"],
-                         now, now, row["id"]))
+                         now, now, p.get("climb"), p.get("track"), p.get("lat"),
+                         p.get("lon"), p["dist"], row["id"]))
                 else:
                     self.db.execute(
-                        "UPDATE seen SET last_at=?, callsign=CASE WHEN callsign='' "
+                        "UPDATE seen SET last_at=?, now_dist=?, callsign=CASE WHEN callsign='' "
                         "THEN ? ELSE callsign END WHERE id=?",
-                        (now, p["callsign"], row["id"]))
+                        (now, p["dist"], p["callsign"], row["id"]))
             self.db.execute("DELETE FROM seen WHERE last_at<?", (now - KEEP_S,))
 
     def _where(self, show):
         return " AND callsign GLOB '%s'" % AIRLINE_CALLSIGN if show == "airliners" else ""
 
-    def recent(self, show="all", since=None, limit=50):
+    def recent(self, show="all", since=None, limit=50, keep=None):
+        """Latest sightings, newest first. `keep` is an optional extra test."""
         since = int(since if since is not None else time.time() - 86400)
         with self.lock:
             rows = self.db.execute(
                 "SELECT * FROM seen WHERE last_at>=?" + self._where(show) +
-                " ORDER BY closest_at DESC LIMIT ?", (since, limit)).fetchall()
-        return [dict(r) for r in rows]
+                " ORDER BY closest_at DESC LIMIT ?",
+                (since, 5000 if keep else limit)).fetchall()
+        found = [r for r in map(dict, rows) if keep is None or keep(r)]
+        return found[:limit]
 
-    def count(self, show="all", since=None):
-        since = int(since if since is not None else time.time() - 86400)
-        with self.lock:
-            return self.db.execute(
-                "SELECT COUNT(*) FROM seen WHERE last_at>=?" + self._where(show),
-                (since,)).fetchone()[0]
+    def set_trip(self, row_id, org, dst):
+        """Airport codes for a flight; blank when looked up but not known."""
+        with self.lock, self.db:
+            self.db.execute("UPDATE seen SET org=?, dst=? WHERE id=?", (org, dst, row_id))
 
-    def pick(self, show, now=None):
+    def count(self, show="all", since=None, keep=None):
+        return len(self.recent(show, since, 5000, keep))
+
+    def pick(self, show, now=None, keep=None):
         """The best plane not drawn yet. Close passes win, and so do aircraft
         types this sky rarely sees."""
         now = int(now or time.time())
-        rows = [r for r in self.recent(show, now - 86400, 1000) if not r["drawn"]]
+        rows = [r for r in self.recent(show, now - 86400, 1000, keep) if not r["drawn"]]
         if not rows:
             return None
         with self.lock:

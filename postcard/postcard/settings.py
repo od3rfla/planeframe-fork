@@ -13,15 +13,20 @@ DEFAULTS = {
     "lon": None,
     "place": "Home",        # printed on the poster: "SEEN OVER HOME"
     "radius_nm": 10,
-    "hours_between": 6,
+    "hours_between": 6,     # 0 means live: draw planes as they pass
     "quiet_from": 22,       # no redraws from this hour...
     "quiet_to": 7,          # ...until this one. Equal means no quiet hours.
     "show": "airliners",
+    "airport": "",          # only flights using this airport, such as "ORD"...
+    "way": "in",            # ...arriving, departing or either
+    "min_ft": None,
+    "max_ft": None,
     "theme": "auto",
 }
 SHOW = ("airliners", "all")
 THEMES = ("auto", "dawn", "day", "sunset", "night")
-HOURS = (1, 2, 3, 4, 6, 8, 12, 24)
+WAYS = ("in", "out", "either")
+HOURS = (0, 1, 2, 3, 4, 6, 8, 12, 24)
 MIN_PASSWORD = 10
 
 
@@ -59,12 +64,20 @@ def validate(raw):
         out["lon"] = _number(raw.get("lon"), "Longitude", -180, 180)
     out["place"] = clean(raw.get("place", ""), 18) or DEFAULTS["place"]
     out["radius_nm"] = _number(raw.get("radius_nm", 10), "Distance", 1, 50, int)
-    out["hours_between"] = _number(raw.get("hours_between", 6), "Hours", 1, 24, int)
+    out["hours_between"] = _number(raw.get("hours_between", 6), "Hours", 0, 24, int)
     if out["hours_between"] not in HOURS:
         raise Invalid("Pick one of the listed redraw times.")
     out["quiet_from"] = _number(raw.get("quiet_from", 22), "Quiet hours", 0, 23, int)
     out["quiet_to"] = _number(raw.get("quiet_to", 7), "Quiet hours", 0, 23, int)
-    for key, allowed in (("show", SHOW), ("theme", THEMES)):
+    out["airport"] = clean(raw.get("airport") or "", 8).upper()
+    if not re.fullmatch(r"([A-Z]{3,4})?", out["airport"]):
+        raise Invalid("Airport must be a 3 or 4 letter code, such as ORD.")
+    for key, name in (("min_ft", "Lowest height"), ("max_ft", "Highest height")):
+        if raw.get(key) not in blank:
+            out[key] = _number(raw[key], name, 0, 60000, int)
+    if None not in (out["min_ft"], out["max_ft"]) and out["min_ft"] >= out["max_ft"]:
+        raise Invalid("Lowest height must be below highest height.")
+    for key, allowed in (("show", SHOW), ("theme", THEMES), ("way", WAYS)):
         value = raw.get(key, DEFAULTS[key])
         if value not in allowed:
             raise Invalid("Unknown choice for %s." % key)
