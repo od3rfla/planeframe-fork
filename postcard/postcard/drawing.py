@@ -170,7 +170,9 @@ class Easel:
         outer = list(craft.body + craft.fin)
         if craft.prop:                   # small planes have more sticking out
             outer += craft.wing + craft.tailplane + [(craft.prop[0], y) for y in craft.prop[1:]]
-            high, low = max(high, craft.prop[2]), min(low, craft.prop[1], -1.3 if craft.gear else 0)
+            high, low = max(high, craft.prop[2]), min(low, craft.prop[1])
+            for _, foot in tuple(craft.gear) + tuple(craft.wheels):
+                low = min([low] + ([foot[1] - foot[2]] if len(foot) == 3 else [y for _, y in foot]))
         c, n = math.cos(self.tilt), math.sin(self.tilt)
         self.size = (int(reach * c + high * self.k * n) + 10,
                      int(reach * n + (high - low + 1.2) * self.k) + 8)

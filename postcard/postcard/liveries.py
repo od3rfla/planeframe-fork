@@ -544,7 +544,7 @@ def private(e, craft, color="navy"):
 def _wing_in(e, craft, color, shade):
     e.shape(craft.wing, color)
     e.shape(craft.under, shade)
-    e.hairline(craft.wing + craft.wing[:1])
+    e.hairline(craft.wing[:craft.ROOT])
 
 
 def _small(e, craft, paint, spinner):
@@ -585,6 +585,33 @@ def cirrus(e, craft):
     e.only_on(craft.fin, paint)
     e.late = lambda: _wing_in(e, craft, "silver", "metal")
     return _small(e, craft, paint, "dark")
+
+
+def caravan(e, craft):
+    navy = curve([(-.2, -.02), (.53, -.16), (.87, -.24), (1.39, -.36), (2.31, -.42), (3.48, -.37), (4.52, -.27),
+                  (5.69, -.17), (6.60, -.08), (7.64, -.02), (8.42, -.03), (8.94, -.10), (9.45, -.24)], 5)
+
+    def ribbon(top, bottom, color):
+        e.shape(curve(top, 5) + curve(bottom[::-1], 5), color)
+
+    def paint():
+        e.shape(navy + [(9.45, -2), (-.2, -2)], "prairie navy")
+        ribbon([(.63, -.10), (1.13, -.20), (1.78, -.24), (3.21, -.22), (4.38, -.13), (5.42, .01), (6.59, .21), (7.88, .39),
+                (8.92, .45), (9.97, .41), (10.88, .30), (11.65, .15)],
+               [(.63, -.10), (1.13, -.25), (1.78, -.31), (3.21, -.30), (4.38, -.22), (5.42, -.09), (6.59, .11), (7.88, .30),
+                (8.92, .37), (9.97, .33), (10.82, .20), (11.35, .08)], "prairie navy")
+        ribbon([(6.7, .06), (7.89, .21), (8.93, .22), (9.85, .15), (10.95, .04)],
+               [(6.7, .05), (7.89, .13), (8.93, .13), (9.85, .05), (10.50, -.06)], "prairie navy")
+        ribbon([(1.78, -.14), (3.47, -.09), (5.03, .08), (6.58, .36), (6.86, .38)],
+               [(1.78, -.17), (3.47, -.15), (5.03, .01), (6.58, .27), (6.86, .33)], "metal")
+
+    def tail():
+        e.shape([(11, 2.70), (13, 2.80), (13, 4), (11, 4)], "prairie navy")
+        e.shape([(11, 2.53), (13, 2.63), (13, 2.71), (11, 2.61)], "metal")
+    e.only_on(craft.fin, tail)
+    e.late = lambda: e.shape([(4.42, 1.28), (4.62, 1.38), (5.1, 1.40), (5.80, 1.31), (5.80, 1.29), (4.7, 1.30)],
+                             "prairie navy")
+    return _small(e, craft, paint, "metal")
 
 
 def pilatus(e, craft):
@@ -1989,7 +2016,8 @@ LIVERIES = {
     "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
     "private": (private, "PRIVATE", "C750"), "skyhawk": (skyhawk, "PRIVATE", "C172"),
-    "cirrus": (cirrus, "PRIVATE", "SR22"), "pilatus": (pilatus, "PRIVATE", "PC12"),
+    "cirrus": (cirrus, "PRIVATE", "SR22"), "caravan": (caravan, "PRIVATE", "C208"),
+    "pilatus": (pilatus, "PRIVATE", "PC12"),
     "british-airways": (british, "BILLBOARD", "B772 B77W B788 B789 B78X A35K"),
     "qatar": (qatar, "BILLBOARD", "A359 A35K B77W B789"),
     "aer-lingus": (aer_lingus, "FIN_FRAME", "A21N A20N A320 A332 A333"),

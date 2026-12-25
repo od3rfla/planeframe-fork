@@ -58,7 +58,8 @@ def designs():
 
 def _paint(e, livery, tail_paint):
     craft = e.craft
-    _wheels(e, craft)
+    _wheels(e, craft.gear)
+    _propeller(e, craft)
     if e.outlined:                       # first, so paint hides the half that falls inside
         for edge in (craft.fin, craft.body):
             e.line(edge + edge[:1], "dark", 6)
@@ -71,6 +72,7 @@ def _paint(e, livery, tail_paint):
     e.line(craft.tailplane + craft.tailplane[:1], "dark", LINE)
     if craft.engine_first and not craft.ENGINES_LAST:
         _engine(e, craft, engine)
+    _wheels(e, craft.wheels)
     if craft.strut:
         e.shape(craft.strut, "white")
         e.line(craft.strut + craft.strut[:1], "dark", LINE)
@@ -85,7 +87,7 @@ def _paint(e, livery, tail_paint):
                                               e.tip))
         if craft.split:
             e.shape(craft.split, e.tip)
-    e.hairline(craft.wing + craft.wing[:1])
+    e.hairline(craft.wing[:craft.ROOT] if craft.ROOT else craft.wing + craft.wing[:1])
     if craft.fence:
         e.shape(craft.fence, e.tip or "white")
         e.hairline(craft.fence + craft.fence[:1])
@@ -96,9 +98,8 @@ def _paint(e, livery, tail_paint):
     return e
 
 
-def _wheels(e, craft):
-    """Fixed wheels and the propeller, tucked behind everything else."""
-    for leg, foot in craft.gear:
+def _wheels(e, wheels):
+    for leg, foot in wheels:
         if len(foot) == 3:               # a bare tire
             s, y, r = foot
             foot = [(s + r * math.cos(n * math.pi / 10), y + r * math.sin(n * math.pi / 10)) for n in range(20)]
@@ -109,6 +110,9 @@ def _wheels(e, craft):
         for points, paint in parts:
             e.shape(points, paint)
             e.line(list(points) + list(points[:1]), "dark", LINE)
+
+
+def _propeller(e, craft):
     if craft.prop:
         s, low, high = craft.prop
         e.shape([(s - .02, low), (s - .07, low / 2), (s - .04, 0), (s - .07, high / 2), (s - .02, high),

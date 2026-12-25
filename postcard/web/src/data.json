@@ -456,6 +456,9 @@
 "C207": {
 "skyhawk": "skyhawk-cessna-172"
 },
+"C208": {
+"caravan": "caravan-grand-caravan"
+},
 "C750": {
 "private": "private-citation-x"
 },
@@ -559,6 +562,7 @@
 "C205": "skyhawk-cessna-172",
 "C206": "skyhawk-cessna-172",
 "C207": "skyhawk-cessna-172",
+"C208": "caravan-grand-caravan",
 "C750": "private-citation-x",
 "PC12": "pilatus-pilatus-pc12",
 "S22T": "cirrus-cirrus-sr22",
@@ -609,6 +613,7 @@
 "C205": "cessna-172",
 "C206": "cessna-172",
 "C207": "cessna-172",
+"C208": "grand-caravan",
 "C750": "citation-x",
 "CRJ2": "crj200",
 "CRJ7": "crj700",
