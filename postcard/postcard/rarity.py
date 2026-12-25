@@ -4,6 +4,7 @@ Nothing here knows which airlines are common. It counts what has flown over in
 the last 30 days, so the answer suits wherever the postcard lives.
 """
 import math
+import re
 from collections import Counter
 
 from . import aircraft
@@ -42,6 +43,10 @@ class Rarity:
     def _bits(self, counter, key):
         # the extra 20 stops the first few sightings from swinging things
         return min(LIMIT, -math.log2((counter[key] + 1) / (self.total + 20)))
+
+    @staticmethod
+    def has_airline(plane):
+        return re.match(r"[A-Z]{3}\d", plane["callsign"]) is not None
 
     def score(self, plane):
         name = airline_of(plane["callsign"], plane["type"])

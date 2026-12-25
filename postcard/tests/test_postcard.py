@@ -481,6 +481,36 @@ class AppTests(unittest.TestCase):
         self.assertEqual(app.status, "Drew BAW6.")
         self.assertIn("no longer", app.request_flight(999))
 
+    def test_it_says_what_it_is_doing(self):
+        app = self.live(screen="lcd", airport="ORD", way="in", max_ft=9000)
+        app.source.airport = lambda code: ("Chicago", (1.35, 103.99), "ORD")
+        said = lambda: dict(app.doing())
+        self.assertEqual(said()["Listening"], "Starting up")
+        self.assertEqual(said()["Looking for"], "Airline flights arriving at ORD, below 9,000 ft, within 10 nm")
+        app.source.details = lambda *_: dict(source.DEMO[0][1], org="LHR", dst="ORD", iata="SQ")
+        app.source.planes = [plane(dist=8)]
+        app.listen_once()
+        self.now += 5
+        self.assertEqual(said()["Listening"], "1 plane overhead, checked 5 s ago")
+        self.assertEqual(said()["Coming up"], "SQ123, Chicago to London, 8.0 nm away")
+        self.assertEqual(said()["Next"], "Waiting for a plane to come close")
+        app.request_flight(app.overhead()[0]["id"])
+        self.assertEqual(said()["Next"], "Drawing now")
+        self.assertTrue(app.draw_if_due())
+        self.now += 60
+        self.assertEqual(said()["On screen"], "SQ123, Chicago to London, for 1 min 0 s")
+        self.assertEqual(said()["Next"], "Keeping the flight you picked for 4 min 0 s")
+        self.assertEqual([what for _, what in app.recent],
+                         ["Drew SQ123, Chicago to London (you picked it)", "You picked SQ123, Chicago to London"])
+        self.now += 241
+        self.assertEqual(said()["Next"], "Waiting for a plane to come close")
+        app.source.error = source.Unavailable("HTTP 503", 900)
+        app.listen_once()
+        self.assertIn("HTTP 503", said()["Trouble"])
+        app.source.error = None
+        app.listen_once()
+        self.assertNotIn("Trouble", said())
+
     def test_live_never_beats_screen_rest(self):
         app = self.live()
         app.store.record([plane(dist=1)], self.now)
@@ -781,7 +811,8 @@ class WebTests(unittest.TestCase):
         self.app.settings.save(dict(GOOD, place="SecretSpot"))
         self.assertNotIn("SecretSpot", self.ask("GET", "/")[1])
         self.assertEqual(self.ask("GET", "/current.png")[0], 401)
-        self.assertEqual(self.ask("GET", "/watch")[0], 401)
+        for path in ("/frame", "/state"):
+            self.assertEqual(self.ask("GET", path)[0], 401)
         self.assertEqual(self.ask("GET", "/settings")[0], 401)
         for path in ("/draw", "/settings", "/show"):
             self.assertEqual(self.ask("POST", path, {})[0], 401)
@@ -792,8 +823,12 @@ class WebTests(unittest.TestCase):
         self.app.store.record([plane(callsign="<script>x")], time.time())
         form = dict(lat="1.3", lon="103.8", place="<b>'Hi", radius_nm="5", hours_between="4",
                     quiet_from="1", quiet_to="2", show="all", theme="day")
-        code, body, _ = self.ask("POST", "/settings", form, cookie)
-        self.assertEqual(code, 200)
+        code, _, reply = self.ask("POST", "/settings", form, cookie)
+        self.assertEqual((code, reply.getheader("Location")), (303, "/settings?saved"))
+        body = self.ask("GET", "/settings?saved", cookie=cookie)[1]
+        self.assertIn("Saved.", body)
+        self.assertIn("Last saved", body)
+        self.assertIn("autocomplete=off", body)
         self.assertEqual(self.app.settings.load()["radius_nm"], 5)
         self.assertNotIn("<script>", body)
         self.assertNotIn("<b>", body)
@@ -802,13 +837,16 @@ class WebTests(unittest.TestCase):
         self.assertIn("value='&lt;x'", body)          # what was typed is kept, safely
         self.assertIn("value='9'", body)
         live = dict(form, screen="lcd", lcd_model="b", turn="flipped", orientation="landscape", hours_between="0", airport="sin", way="either", min_ft="", max_ft="9000")
-        self.assertEqual(self.ask("POST", "/settings", live, cookie)[0], 200)
+        self.assertEqual(self.ask("POST", "/settings", live, cookie)[0], 303)
         saved = self.app.settings.load()
         self.assertEqual([saved[k] for k in ("hours_between", "airport", "way", "min_ft", "max_ft")],
                          [0, "SIN", "either", None, 9000])
         self.assertEqual([saved[k] for k in ("screen", "lcd_model", "turn", "orientation")],
                          ["lcd", "b", "flipped", "landscape"])
-        self.assertIn("refresh content='10'", self.ask("GET", "/watch", cookie=cookie)[1])
+        body = self.ask("GET", "/settings", cookie=cookie)[1]
+        for want in ("value='lcd' selected", "value='0' selected", "value='landscape' selected",
+                     "value='SIN'", "value='9000'", "value='b' selected"):
+            self.assertIn(want, body)
 
     def test_other_websites_cannot_press_buttons(self):
         cookie = self.login()
@@ -841,6 +879,24 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.app.chosen, row["id"])
         for bad in ("", "x", "-1", "1;drop", "9" * 40):
             self.assertEqual(self.ask("POST", "/show", {"id": bad}, cookie)[0], 400)
+
+    def test_the_borderless_view(self):
+        cookie = self.login()
+        self.app.settings.save(dict(GOOD, screen="lcd", quiet_from=0, quiet_to=0))
+        self.app.source.planes = [plane()]
+        self.app.listen_once()
+        self.assertTrue(self.app.draw_if_due())
+        body = self.ask("GET", "/frame", cookie=cookie)[1]
+        state = json.loads(self.ask("GET", "/state", cookie=cookie)[1])
+        self.assertIn("current.png?" + state["picture"], body)
+        self.assertFalse(state["dark"])
+        self.assertNotIn("<nav", body)
+        code, script, reply = self.ask("GET", "/page.js")
+        self.assertEqual(code, 200)
+        self.assertIn("requestFullscreen", script)
+        policy = reply.getheader("Content-Security-Policy")
+        self.assertIn("script-src 'self'", policy)
+        self.assertNotIn("unsafe", policy)
 
     def test_guessing_is_limited(self):
         for _ in range(5):

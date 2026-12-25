@@ -100,7 +100,7 @@ git pull
    negative.
 3. Save, and wait a few seconds for flights to appear.
 4. Open **Now** and press **Show** beside a flight. Or set **New postcard every**
-   to **Live** in Settings, then open **Full screen**.
+   to **Live** in Settings, then press **Borderless view**.
 
 Press Ctrl+C in the terminal to stop. Only your own computer can open this
 page. Settings are kept in `.postcard` in your home folder; delete that folder
@@ -212,8 +212,9 @@ switched off, so a faint glow remains. Touch is not used.
   and flights with no known route only count when they are low, near the
   airport and lined up with it.
 - **Lowest and highest height** use the plane's height at its closest point.
-- **Full screen** shows just the postcard and reloads itself, so a tablet or
-  spare monitor can stand in for the screen.
+- **Borderless view** opens only the picture, sized like the LCD, and keeps it up
+  to date. Drag it to any small screen and click it for full screen; click again
+  to leave. Browsers insist on a title bar until then.
 
 ## What the postcard says
 
@@ -226,8 +227,15 @@ The flight number is the one on the ticket, such as AA1612, when the airline's
 code is known. Otherwise it is the plane's own callsign. If no route is known,
 the airline and aircraft take the first two lines.
 
-The data credits are on the control page and under **Full screen**. If you show
+The data credits are on the control page. If you show
 the postcards to the public, keep those credits with them.
+
+## See what it is doing
+
+The top of the **Now** page says when it last looked, what is on the screen, what
+happens next, which flight is likely to come up, and what it is looking for. It
+updates every few seconds. **Recent activity** lists the last dozen things it did
+since it started.
 
 ## How it behaves
 

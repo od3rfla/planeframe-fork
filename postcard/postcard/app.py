@@ -5,6 +5,7 @@ import logging
 import os
 import threading
 import time
+from collections import deque
 
 from PIL import Image
 
@@ -30,6 +31,16 @@ RARE_BY = 2                     # ...for one this much more special
 RETRY_S = 600
 
 
+def span(seconds):
+    """A wait in words: "45 s", "2 min 5 s", "3 h 10 min"."""
+    seconds = max(0, int(seconds))
+    if seconds < 60:
+        return "%d s" % seconds
+    if seconds < 3600:
+        return "%d min %d s" % divmod(seconds, 60)
+    return "%d h %d min" % (seconds // 3600, seconds % 3600 // 60)
+
+
 def in_quiet_hours(hour, start, end):
     if start == end:
         return False
@@ -45,6 +56,8 @@ class App:
         self.panel, self.clock, self.rest = panel, clock, rest
         self.source = source or FlightSource()
         self.status = "Starting up."
+        self.recent = deque(maxlen=12)       # (when, what), for the control page
+        self.busy, self.trouble, self.listen_at = "", "", 0
         self.wanted = threading.Event()
         self.stop = threading.Event()
         self.changed = threading.Event()     # new settings: look again soon
@@ -56,6 +69,11 @@ class App:
         self.chosen, self.hold_until = None, 0       # a flight picked by hand
         self.shown_score = 1e9               # unknown after a restart: leave it be
         self.counted = 0, Rarity()
+
+    def note(self, what):
+        """Add a line to the recent activity, once if it repeats."""
+        if not self.recent or self.recent[0][1] != what:
+            self.recent.appendleft((self.clock(), what))
 
     def has_picture(self):
         return os.path.exists(self.picture_path)
@@ -110,6 +128,85 @@ class App:
         shown = json.loads(self.store.get("last_shown", "[{}]"))
         return shown[0].get("id")
 
+    @staticmethod
+    def _name(plane):
+        """What to call a flight in a sentence."""
+        details = json.loads(plane.get("details") or "{}")
+        headline, line, _ = poster.words(plane, details)
+        number = poster.flight_number(plane, details) or plane["reg"] or "a flight"
+        return "%s, %s" % (number, line if details.get("org") else headline) \
+            if headline != number else number
+
+    # -- what it is doing, in words, for the control page --------------------
+    def _next(self, s, now):
+        """What happens next, and why."""
+        since = self._since("last_refresh")
+        if self.wanted.is_set():
+            wait = self._rest(s) - since
+            return "Drawing in %s, once the screen has rested" % span(wait) if wait > 0 else "Drawing now"
+        if in_quiet_hours(time.localtime(now).tm_hour, s["quiet_from"], s["quiet_to"]):
+            return "Quiet until %02d:00. Nothing changes unless you ask" % s["quiet_to"]
+        if now < self.hold_until:
+            return "Keeping the flight you picked for %s" % span(self.hold_until - now)
+        if s["hours_between"]:
+            wait = s["hours_between"] * 3600 - self._since("last_draw")
+            return "Next postcard in %s" % span(wait) if wait > 0 else "Waiting for a new flight to draw"
+        wait = max(LIVE_REDRAW_S, self._rest(s)) - since
+        if wait > 0:
+            return "This one can be replaced in %s" % span(wait) + (
+                ", sooner by something special" if s["screen"] == "lcd" else "")
+        return "Waiting for a plane to come close"
+
+    def _coming_up(self, s, now):
+        """The flight most likely to be drawn next."""
+        if s["hours_between"]:
+            return ""
+        match = self.wanted_flight(s)
+        plane = self._passing(s, now)
+        if plane is None:
+            rarity = self.rarity()
+            rows = [r for r in self.overhead() if not r["drawn"] and match(r)
+                    and (s["show"] == "all" or rarity.has_airline(r))
+                    and r["now_dist"] <= r["dist"] + .2]        # still getting closer
+            plane = max(rows, key=rarity.score) if rows else None
+        if plane is None:
+            return "Nothing on its way that fits your settings"
+        return "%s, %s nm away" % (self._name(plane), plane["now_dist"])
+
+    def doing(self):
+        """Lines of (label, words) saying what is going on right now."""
+        now, s = self.clock(), self.settings.load()
+        if self.busy:
+            listening = self.busy + "..."
+        elif self.heard_at:
+            count = len(self.overhead())
+            listening = "%d plane%s overhead, checked %s ago" % (
+                count, "" if count == 1 else "s", span(now - self.heard_at))
+            if self.listen_at > now:
+                listening += ", again in %s" % span(self.listen_at - now)
+        else:
+            listening = "Starting up"
+        shown = json.loads(self.store.get("last_shown", "null"))
+        screen = "Nothing yet"
+        if shown:
+            screen = "%s, for %s" % (self._name(dict(shown[0], details=json.dumps(shown[1]))),
+                                     span(self._since("last_refresh")))
+        if self.dark:
+            screen = "Black for quiet hours"
+        looking = "Airline flights" if s["show"] == "airliners" else "All flights"
+        if s["airport"]:
+            looking += {"in": " arriving at ", "out": " leaving ", "either": " using "}[s["way"]] + s["airport"]
+        if s["min_ft"] is not None:
+            looking += ", above {:,} ft".format(s["min_ft"])
+        if s["max_ft"] is not None:
+            looking += ", below {:,} ft".format(s["max_ft"])
+        looking += ", within %d nm" % s["radius_nm"]
+        lines = [("Listening", listening), ("On screen", screen), ("Next", self._next(s, now)),
+                 ("Coming up", self._coming_up(s, now)), ("Looking for", looking)]
+        if self.trouble:
+            lines.insert(0, ("Trouble", self.trouble))
+        return [line for line in lines if line[1]]
+
     # -- listening ---------------------------------------------------------
     def listen_once(self):
         """Fetch what is overhead now. Returns seconds to wait."""
@@ -117,15 +214,19 @@ class App:
         if s["lat"] is None:
             self.status = "Set your latitude and longitude to begin."
             return 5
+        self.busy = "Checking the sky"
         try:
             planes = self.source.nearby(s["lat"], s["lon"], s["radius_nm"])
         except Unavailable as err:
             self.status = "Flight data is unavailable (%s). Trying again soon." % err
             log.warning("flight data unavailable: %s", err)
+            self.busy, self.trouble = "", self.status
+            self.note("Flight data is unavailable")
             return max(LISTEN_EVERY_S, err.retry)
         now = self.clock()
         self.store.record(planes, now)
-        self.heard_at, more = int(now), False
+        self.heard_at, more, self.trouble = int(now), False, ""
+        self.busy = "Looking up routes"
         said = ["%d overhead at %s." % (
             len(planes), time.strftime("%H:%M", time.localtime(now)))]
         try:
@@ -133,9 +234,13 @@ class App:
         except Unavailable as err:
             log.warning("routes unavailable: %s", err)
             said.append("Routes are unavailable for now.")
+            self.trouble = "Routes are unavailable for now."
+            self.note("Routes are unavailable")
         else:
             if s["airport"] and not self.port[2]:
                 said.append("No airport called %s was found." % s["airport"])
+                self.trouble = said[-1]
+        self.busy = ""
         if in_quiet_hours(time.localtime(now).tm_hour, s["quiet_from"], s["quiet_to"]):
             said.append("Quiet until %02d:00, so nothing draws unless you ask." % s["quiet_to"])
         self.status = "Listening. " + " ".join(said)
@@ -165,6 +270,7 @@ class App:
         if row is None:
             return "That flight is no longer on record."
         self.chosen = row_id
+        self.note("You picked %s" % self._name(row))
         return self.request_draw()
 
     def _panel(self, s):
@@ -209,6 +315,7 @@ class App:
         self.repaint_after = now + 60    # if this fails, do not try again at once
         self._paint(*json.loads(shown)[:2], s)
         self.repaint_after = 0
+        self.note("Redrew the postcard to suit the screen")
         return True
 
     def _sleeping(self, s, now):
@@ -220,6 +327,7 @@ class App:
             return False
         if not self.dark:
             self.dark = True
+            self.note("Went black for quiet hours")
             self._panel(s).show(Image.new("RGB", (lcd.WIDTH, lcd.HEIGHT)))
         return True
 
@@ -288,12 +396,19 @@ class App:
                 return False
             details = json.loads(plane.get("details") or "{}")
         self.not_before = now + RETRY_S
-        self._paint(dict(plane, details=None), details, s)
+        self.busy = "Drawing"
+        try:
+            self._paint(dict(plane, details=None), details, s)
+        finally:
+            self.busy = ""
         self.hold_until = now + HOLD_S if chosen else 0
         self.shown_score = self.rarity().score(plane)
         self.store.mark_drawn(plane["id"])
         self.store.put("last_draw", now)
         self.status = "Drew %s." % (plane["callsign"] or plane["reg"] or "a flight")
+        reason = "you picked it" if chosen else self.rarity().reason(plane).lower()
+        self.note("Drew %s%s" % (self._name(dict(plane, details=json.dumps(details))),
+                                 " (%s)" % reason if reason else ""))
         return True
 
     # -- running -----------------------------------------------------------
@@ -303,7 +418,8 @@ class App:
                 wait = self.listen_once()
             except Exception:
                 log.exception("listening failed")
-                wait = RETRY_S
+                wait, self.busy = RETRY_S, ""
+            self.listen_at = self.clock() + wait
             if wait > LISTEN_EVERY_S:        # the provider asked for a break
                 self.stop.wait(wait)
             elif self.changed.wait(wait):
@@ -317,5 +433,6 @@ class App:
                 self.draw_if_due()
             except Exception as err:
                 log.exception("drawing failed")
-                self.status = "Drawing failed: %s" % err
+                self.status = self.trouble = "Drawing failed: %s" % err
+                self.note(self.status)
             self.stop.wait(2)

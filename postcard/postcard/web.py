@@ -7,6 +7,7 @@ import html
 import ipaddress
 import json
 import logging
+import os
 import re
 import secrets
 import threading
@@ -22,6 +23,7 @@ from .source import CREDITS
 
 log = logging.getLogger("postcard.web")
 
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "page.js")
 MAX_FORM = 4096
 SESSION_S = 7 * 86400
 MAX_SESSIONS = 20
@@ -69,7 +71,17 @@ border-bottom:1px solid var(--line)}.sky div{min-width:0}.sky b,.sky span{displa
 .tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:12px;
 font-style:normal;font-weight:700;background:#f3d98a;color:#4a3800;vertical-align:1px}
 .tag.on{background:var(--red);color:#fff}
-.watch{max-width:420px;margin:auto}.wide{max-width:900px}
+.doing{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;
+margin:0 0 24px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px}
+.doing dt{font-weight:700}.doing dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.doing .bad{color:var(--red);font-weight:700}
+.recent{list-style:none;margin:0;padding:0;font-size:15px}.recent li{display:flex;gap:12px;padding:3px 0}
+.recent time{color:var(--soft);font-variant-numeric:tabular-nums}
+.saved{color:var(--soft);font-size:15px;margin-left:12px}
+.frame{margin:0;background:#000;overflow:hidden;cursor:none}
+.frame img{width:100vw;height:100vh;object-fit:contain;border:0;box-shadow:none}
+.frame p{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);margin:0;padding:6px 14px;
+border-radius:99px;background:#000c;color:#fff;font-size:14px;white-space:nowrap}
 footer{font-size:13px;color:var(--soft);margin-top:32px}
 """
 
@@ -126,11 +138,13 @@ def esc(value):
 
 def _page(title, body, reload=""):
     return ("<!doctype html><html lang=en><meta charset=utf-8>"
-            + ("<meta http-equiv=refresh content='%s'>" % reload if reload else "") +
+            + ("<noscript><meta http-equiv=refresh content='%s'></noscript>" % reload
+               if reload else "") +
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
             "<meta name=apple-mobile-web-app-capable content=yes>"
             "<meta name=apple-mobile-web-app-title content=Postcard>"
-            "<title>%s</title><link rel=stylesheet href=/style.css><main>%s</main></html>"
+            "<title>%s</title><link rel=stylesheet href=/style.css>"
+            "<script src=/page.js defer></script><main>%s</main></html>"
             % (esc(title), body)).encode()
 
 
@@ -156,7 +170,7 @@ def _picture(app):
 def _nav(here):
     return "<nav>%s</nav>" % "".join(
         "<a href='%s'%s>%s</a>" % (path, " aria-current=page" if path == here else "", name)
-        for path, name in (("/", "Now"), ("/settings", "Settings"), ("/watch", "Full screen")))
+        for path, name in (("/", "Now"), ("/settings", "Settings")))
 
 
 def _credits():
@@ -164,12 +178,17 @@ def _credits():
                        for text, url in CREDITS)
 
 
-def watch_page(app):
-    """Just the picture. It reloads itself, so it suits a spare screen."""
-    return _page("Flight postcard", "<div class='watch%s'>%s<p><a href=/>Back</a></p>"
-                 "<footer>%s</footer></div>" % (
-                     " wide" if app.settings.load()["orientation"] == "landscape" else "",
-                     _picture(app), _credits()), "10")
+def frame_page(app):
+    """Only the picture, edge to edge, for trying it on a small screen."""
+    return ("<!doctype html><html lang=en><meta charset=utf-8>"
+            "<noscript><meta http-equiv=refresh content=5></noscript>"
+            "<meta name=viewport content='width=device-width,initial-scale=1'>"
+            "<meta name=apple-mobile-web-app-capable content=yes>"
+            "<title>Postcard</title><link rel=stylesheet href=/style.css>"
+            "<script src=/page.js defer></script><body class=frame>"
+            "<img id=frame-picture data-picture='%s' src='/current.png?%s' alt='The postcard'>"
+            "<p id=hint>Click for full screen</p></html>"
+            % ((esc(app.store.get("last_refresh", "0")),) * 2)).encode()
 
 
 def _sky(app, s):
@@ -199,24 +218,33 @@ def _sky(app, s):
 
 
 def home_page(app, signed=True):
-    """What is on the screen and in the sky. Reloads itself; no form to lose."""
+    """What it is doing, what is on the screen, and what is in the sky."""
     s = app.settings.load()
     if s["lat"] is None:
         body = "<p class=note>To begin, <a href=/settings>set where you are</a>.</p>"
         return _page("Flight postcard", "<h1>Flight postcard</h1>" + _nav("/") + body)
     count, sky = _sky(app, s)
-    return _page("Flight postcard", """<h1>Flight postcard</h1>%s
-<div class=cols><section class=now>%s
-<div class=row><form method=post action=/draw><button>Draw another</button></form></div>
-<p class=soft role=status>%s</p></section>
-<section><h2>In the sky now: %d</h2>
+    doing = "".join("<dt%s>%s</dt><dd>%s</dd>" % (
+        " class=bad" if label == "Trouble" else "", esc(label), esc(text))
+        for label, text in app.doing())
+    recent = "".join("<li><time>%s</time><span>%s</span></li>" % (
+        time.strftime("%H:%M:%S", time.localtime(when)), esc(what)) for when, what in app.recent)
+    wide = s["orientation"] == "landscape"
+    return _page("Flight postcard", """<h1>Flight postcard</h1>%s<div id=live>
+<dl class=doing id=doing>%s</dl>
+<div class=cols><section class=now><div id=picture>%s</div>
+<div class=row><form method=post action=/draw><button>Draw another</button></form>
+<a class=button id=frame-link href=/frame target=postcard data-width=%d data-height=%d>Borderless view</a></div>
+<h2>Recent activity</h2><ul class=recent id=recent>%s</ul></section>
+<section id=sky><h2>In the sky now: %d</h2>
 <p class=soft>Most special first. Pick one to put it on the screen for five minutes.</p>
-%s</section></div>
+%s</section></div></div>
 %s<footer>%s</footer>""" % (
-        _nav("/"), _picture(app), esc(app.status), count,
+        _nav("/"), doing, _picture(app), 480 if wide else 320, 320 if wide else 480,
+        recent or "<li>Nothing yet.</li>", count,
         "<ul class=sky>%s</ul>" % sky if sky else "<p>Nothing overhead at the moment.</p>",
         "<form method=post action=/logout><button class=quiet>Sign out</button></form>"
-        if signed else "", _credits()), "15;url=/")
+        if signed else "", _credits()), "10")
 
 
 def settings_page(app, note="", bad=False, typed=None):
@@ -236,8 +264,8 @@ def settings_page(app, note="", bad=False, typed=None):
         return "<fieldset><legend>%s</legend><div class=two>%s</div></fieldset>" % (
             title, "".join(fields))
     feet = "type=number min=0 max=60000 step=any placeholder=Any"
-    return _page("Settings", "<h1>Flight postcard</h1>%s%s<form method=post action=/settings>%s"
-                 "<button>Save</button></form>" % (
+    return _page("Settings", "<h1>Flight postcard</h1>%s%s<form method=post action=/settings autocomplete=off>"
+                 "%s<button>Save</button><span class=saved>%s</span></form>" % (
         _nav("/settings"),
         "<p class='note%s' role=status>%s</p>" % (" bad" if bad else "", esc(note)) if note else "",
         group("Where you are",
@@ -268,7 +296,9 @@ def settings_page(app, note="", bad=False, typed=None):
                      pick("Which way up", "turn", [("upright", "Normal"), ("flipped", "Upside down")]),
                      pick("LCD model", "lcd_model", [
                          ("g", "Generic 3.5 inch"), ("a", "Waveshare (A)"), ("b", "Waveshare (B)"),
-                         ("b2", "Waveshare (B) V2")])))))
+                         ("b2", "Waveshare (B) V2")]))),
+        time.strftime("Last saved %A at %H:%M:%S", time.localtime(app.settings.saved_at()))
+        if app.settings.saved_at() else "Not saved yet"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -287,7 +317,8 @@ class Handler(BaseHTTPRequestHandler):
                 ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
                 ("Referrer-Policy", "same-origin"), ("Connection", "close"),
                 ("Content-Security-Policy",
-                 "default-src 'none'; img-src 'self'; style-src 'self'; "
+                 "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; "
+                 "connect-src 'self'; "
                  "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"), *extra):
             self.send_header(name, value)
         self.end_headers()
@@ -313,7 +344,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not allowed_address(self.client_address[0]):
             return self.reply(403, b"Home network only.", "text/plain")
-        path = urlsplit(self.path).path
+        path, _, query = self.path.partition("?")
+        if path == "/page.js":
+            with open(SCRIPT, "rb") as fh:
+                return self.reply(200, fh.read(), "text/javascript; charset=utf-8")
         if path == "/style.css":
             return self.reply(200, STYLE.encode(), "text/css")
         if not self.signed_in():
@@ -321,9 +355,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             return self.reply(200, home_page(self.app, not self.only_here))
         if path == "/settings":
-            return self.reply(200, settings_page(self.app))
-        if path == "/watch":
-            return self.reply(200, watch_page(self.app))
+            return self.reply(200, settings_page(self.app, "Saved." if query == "saved" else ""))
+        if path == "/frame":
+            return self.reply(200, frame_page(self.app))
+        if path == "/state":
+            return self.reply(200, json.dumps({
+                "picture": self.app.store.get("last_refresh", "0"), "dark": self.app.dark,
+            }).encode(), "application/json")
         if path == "/current.png" and self.app.has_picture():
             with open(self.app.picture_path, "rb") as fh:
                 return self.reply(200, fh.read(), "image/png")
@@ -376,7 +414,9 @@ class Handler(BaseHTTPRequestHandler):
                 typed = {k: v for k, v in form.items() if k in DEFAULTS}
                 return self.reply(400, settings_page(self.app, str(err), True, typed))
             self.app.changed.set()
-            return self.reply(200, settings_page(self.app, "Saved."))
+            self.app.note("Settings saved")
+            # Going to a fresh page means a reload cannot send old settings again.
+            return self.reply(303, extra=(("Location", "/settings?saved"),))
         return self.reply(404, b"Not found.", "text/plain")
 
 
