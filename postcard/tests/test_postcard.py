@@ -183,6 +183,24 @@ class AircraftTests(unittest.TestCase):
                     built, drawn = ([s for s, _ in part], [craft.place(s) for s, _ in part])
                     self.assertAlmostEqual(max(drawn) - min(drawn), max(built) - min(built), places=2, msg=kind)
 
+    def test_wings_taper_in_one_clean_sweep(self):
+        def thick(wing, s):
+            ys = [y1 + (y2 - y1) * (s - s1) / (s2 - s1)
+                  for (s1, y1), (s2, y2) in zip(wing, wing[1:] + wing[:1]) if min(s1, s2) <= s < max(s1, s2)]
+            return max(ys) - min(ys)
+        for kind in self.LENGTHS:
+            craft = aircraft.SHAPES[kind]
+            if not (craft.engine_first and craft.nacelle) or hasattr(craft, "PRIVATE"):
+                continue
+            wing = [tuple(p) for p in craft.wing]
+            cores = [craft.core] + ([craft.OUTER["core"]] if craft.OUTER else [])
+            front = max(s for core in cores for s, _ in core)
+            aft = front + .55 * (max(s for s, _ in wing) - front)
+            a, b = thick(wing, front), thick(wing, aft)
+            for share in (.25, .5, .75):       # no flap or kink bulging between the ends
+                here = thick(wing, front + share * (aft - front))
+                self.assertAlmostEqual(here, a + (b - a) * share, delta=.12 * a, msg=(kind, share))
+
     def test_twin_jets_carry_their_engines_ahead_of_the_wing(self):
         for kind in self.LENGTHS:
             craft = aircraft.SHAPES[kind]
