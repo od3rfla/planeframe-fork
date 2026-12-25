@@ -6,7 +6,9 @@ depict the real aircraft, for personal use.
 import math
 
 from .drawing import BLACK, BLUE, CLOSE, MARKS, curve, small_print
-from .traced import FERN, TULIP, UAE, UAE_FIN
+from .traced import (A320_HOME, A333_HOME, B789_HOME, BA_CONE, BA_FLAG, DISCOVER_LINE, FERN,
+                     GLOBE, GLOBE_ARC, ICE_LIGHT, ICE_NAVY, MAX_HOME, RIBBON, SUN, TULIP, UAE,
+                     UAE_FIN)
 
 
 def _fit(frame, points, home):
@@ -19,6 +21,41 @@ def _fit(frame, points, home):
         v = ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) / det
         out.append(tuple(a + u * (b - a) + v * (c - a) for a, b, c in zip(*frame)))
     return out
+
+
+def _smooth(runs):
+    """One outline from several runs of points; long runs become curves."""
+    return [p for run in runs for p in (curve(run, 4) if len(run) > 4 else run)]
+
+
+def _from_photo(craft, home, points):
+    """Points traced on one aircraft's tail, moved to where this one's tail is."""
+    return _fit([(craft.place(s), y) for s, y in craft.FIN_FRAME], points, home)
+
+
+def _over_tail(e, craft, paint):
+    """Paint that runs over both fin and body without a break."""
+    e.only_on(craft.body, paint)
+    e.only_on(craft.fin, paint)
+
+
+def _behind(e, craft, color, below, edge=0.0):
+    """Paint everything behind one unbroken line: down the fin's leading edge
+    and on to the belly. `below` is how many meters forward it leans for each
+    meter down, or a list of (share of length forward, height) to curve along.
+    `edge` leaves that many meters of the leading edge bare."""
+    ring = [(craft.place(s), y) for s, y in craft.fin]
+    top = min(ring, key=lambda p: p[0] - 3 * p[1])
+    s, y = craft.place(craft.FIN_FRAME[2][0]), craft.FIN_FRAME[2][1]
+    slope = (top[0] - s) / (top[1] - y)
+    root = s - slope * (y - craft.crown) + edge
+    if isinstance(below, tuple):
+        line = curve([(root - ahead * craft.length, craft.keel + h * (craft.crown - craft.keel))
+                      for ahead, h in below], 5)
+    else:
+        line = [(root, craft.crown), (root - 12 * below, craft.crown - 12)]
+    points = [(root + 30 * slope, craft.crown + 30)] + line + [(199, line[-1][1]), (199, 40)]
+    _over_tail(e, craft, lambda: e.shape(points, color, fixed=True))
 
 
 # -- Delta -------------------------------------------------------------------
@@ -137,46 +174,35 @@ def eagle(e, craft):
 
 
 # -- United ------------------------------------------------------------------
-# The tail globe, laid out on an E170 fin and fitted to the others.
-GLOBE_FIN = ((29.4, 7.58), (28.2, 2.10), (24.7, 3.75))
-POLE = (26.4, 5.95)
-GLOBE_EDGE = ((26.5, 5.9), (27.5, 5.3), (28.2, 4.4), (28.45, 3.4), (28.3, 2.6), (27.8, 1.9),
-              (26.6, 1.6), (25.4, 1.6), (24.2, 1.7), (22.6, 1.9))
-RINGS = (((26.35, 5.8), (26.2, 5.1), (25.9, 4.7), (25.0, 4.5)),
-         ((26.6, 5.72), (27.05, 5.0), (26.7, 4.2), (25.8, 3.75), (24.0, 3.65)),
-         ((26.8, 5.6), (27.6, 4.6), (27.3, 3.6), (26.3, 3.0), (24.9, 2.8), (22.8, 2.9)),
-         ((27.0, 5.55), (28.05, 4.4), (28.0, 3.3), (27.3, 2.6), (26.2, 2.1), (24.5, 1.9)))
-# The line along the cabin: how far back, and how far up between belly and roof.
-SWOOP = ((0, .26), (.05, .34), (.11, .42), (.22, .53), (.37, .47), (.55, .325), (.74, .46),
-         (.90, .66), (1.02, .84))
+# The line along the cabin (length, height), on narrow bodies and wide ones.
+SWOOP = ((-.02, .0), (.035, .10), (.06, .20), (.10, .31), (.15, .37), (.20, .405), (.27, .42), (.36, .39),
+         (.50, .30), (.60, .25), (.70, .245), (.77, .27), (.85, .35), (.90, .44), (.95, .56), (1.02, .76))
+WIDE_SWOOP = ((-.02, .04), (.05, .15), (.10, .22), (.15, .29), (.20, .34), (.25, .38), (.30, .41),
+              (.36, .43), (.45, .40), (.60, .30), (.70, .35), (.80, .47), (.86, .57), (.95, .74), (1.02, .88))
 
 
 def _swoop(e, craft, color):
     rise = craft.crown - craft.keel
-    line = curve([(x * craft.length, craft.keel + y * rise) for x, y in SWOOP], 6)
-    e.shape([(0, -20)] + line + [(99, -20)], "haze", fixed=True)
-    e.line(line, color, max(1.5, .16 * e.k), fixed=True)
+    line = curve([(x * craft.length, craft.keel + y * rise) 
+                  for x, y in (WIDE_SWOOP if craft.length > 50 else SWOOP)], 6)
+    e.shape([(0, -20)] + line + [(99, -20)], "silver", fixed=True)
+    e.line(line, color, max(1.3, .13 * e.k), fixed=True)
 
 
 def united(e, craft, express=False):
-    e.tip = "blue"
+    blue = "blue" if e.k < CLOSE else "cobalt"
+    e.tip = blue
     e.only_on(craft.body, lambda: _swoop(e, craft, "blue" if e.k < CLOSE else "navy"))
 
-    def fit(points):
-        return _fit(craft.FIN_FRAME, points, GLOBE_FIN)
-
     def tail():
-        e.shape(craft.fin, "blue")
-        edge = curve(list(GLOBE_EDGE), 4)
-        for i in range(0, len(edge) - 2, 4):     # alternate slices of sky
-            e.shape(fit([POLE] + edge[i:i + 3]), "sky")
-        for ring in RINGS:
-            e.line(fit(curve(list(ring), 5)), "white", max(1.0, .10 * e.k))
-        e.line(fit(edge[:22]), "white", max(1.2, .13 * e.k))
+        e.shape(craft.fin, blue)
+        e.loops([_from_photo(craft, A320_HOME, cell) for cell in GLOBE], "ice")
+        e.line(_from_photo(craft, A320_HOME, curve(GLOBE_ARC, 5)), "white", max(1.2, .12 * e.k),
+               fixed=True)
         if hasattr(craft, "DORSAL"):
             e.shape(craft.DORSAL, "white")
     e.only_on(craft.fin, tail)
-    ink = {"ink": "blue"}
+    ink = {"ink": blue}
     if express and hasattr(craft, "TINY"):
         front, base = craft.TINY
         e.mark("united", front, base, .46, ink)
@@ -189,10 +215,11 @@ def united(e, craft, express=False):
         e.mark("united", aft + .5, base, .54, ink)
     else:                                # sit just above the line along the cabin
         front = craft.BILLBOARD[0] - .8
-        tall = .30 * (craft.crown - craft.keel)
-        aft = e.mark("united", front, craft.keel + .56 * (craft.crown - craft.keel) + .16, tall, ink)
+        rise, tall = craft.crown - craft.keel, .27 * (craft.crown - craft.keel)
+        base = max((craft.WINDOWS[3] + craft.WINDOWS[4]) / 2 - tall / 2, craft.keel + .50 * rise)
+        aft = e.mark("united", front, base, tall, ink)
         e.hidden.append((front - 2.6, aft + .4))
-    return "blue"
+    return blue
 
 
 def united_express(e, craft):
@@ -311,28 +338,30 @@ def jetblue(e, craft):
 
 # -- Allegiant ---------------------------------------------------------------
 def allegiant(e, craft):
+    blue = "blue" if e.k < CLOSE else "vivid"
+    e.tip = blue
+
     def back():
-        e.shape([(21.0, 2.2), (99, 2.2), (99, -4), (24.8, -4)], "gold")
-        e.shape([(21.7, 2.2), (99, 2.2), (99, -4), (26.0, -4)], "orange")
-        e.shape([(22.8, 2.2), (99, 2.2), (99, -4), (27.3, -4)], "royal")
+        e.shape(craft.body, blue)
+        for color, edge in RIBBON:       # each covers everything ahead of its edge
+            line = _along(craft, curve(edge, 4))
+            e.shape(line + [(-9, line[-1][1]), (-9, line[0][1])], color, fixed=True)
 
     def sun():
-        e.shape(craft.fin, "royal")
-        s, y, points = 35.0, 1.5, []
-        for i in range(23):              # rays alternate long and short
-            turn, reach = math.radians(60 + i * 5.6), 5.3 if i % 2 else 3.7
-            points.append((s - reach * math.cos(turn) * -1, y + reach * math.sin(turn)))
-        e.shape([(s, y)] + points, "orange")
-        e.shape([(s + 2.0 * math.cos(math.radians(a)), y + 2.0 * math.sin(math.radians(a)))
-                 for a in range(0, 360, 20)], "gold")
+        e.shape(_from_photo(craft, MAX_HOME, _smooth(((q,) for q in SUN[0]))), "orange", fixed=True)
     e.only_on(craft.body, back)
-    e.only_on(craft.fin, sun)
+    e.shape(craft.fin, blue)
+    _over_tail(e, craft, sun)
+    (s, y), = _from_photo(craft, MAX_HOME, ((.952, 1.0),))
+    e.only_on(craft.fin, lambda: e.shape(
+        [(s + 1.35 * math.cos(math.radians(a)), y + 1.35 * math.sin(math.radians(a)))
+         for a in range(0, 360, 15)], "gold", fixed=True))
     front, base, tall, _ = craft.BILLBOARD
     aft = e.mark("allegiant", front - 1.4, base - .1, tall * .92,
-                 {"ink": "blue" if e.k < CLOSE else "royal",
+                 {"ink": blue,
                   "sun": "red" if e.k < CLOSE else "orange", "core": "gold"})
     e.hidden.append((front - 1.8, aft + .4))
-    return "royal"
+    return blue
 
 
 # -- Alaska ------------------------------------------------------------------
@@ -421,11 +450,12 @@ def ups(e, craft):
 def fedex(e, craft):
     e.hidden.append((0, 99))
 
-    def purple():
+    if hasattr(craft, "TAIL_MARK"):      # an engine in the way: the fin is all purple
         a, b = _along(craft, ((.825, 1.05), (.735, -.4)))
-        e.shape([a, (99, 20), (99, -9), b], "purple", fixed=True)
-    e.only_on(craft.body, purple)
-    e.shape(craft.fin, "purple")
+        e.only_on(craft.body, lambda: e.shape([a, (99, 20), (99, -9), b], "purple", fixed=True))
+        e.shape(craft.fin, "purple")
+    else:
+        _behind(e, craft, "purple", .73)
     colors = {"fed": "blue", "ex": "red"} if e.k < CLOSE else {"fed": "purple", "ex": "orange"}
     big = hasattr(craft, "TAIL_MARK")
     e.mark("fedex", 7.4, craft.keel + (.36 if big else .43) * (craft.crown - craft.keel),
@@ -514,27 +544,21 @@ def _title(e, craft, name, ink, front, cap, base=None, role="ink", script=False)
 
 def british(e, craft):
     navy = "blue" if e.k < CLOSE else "navy"
-    _belly(e, craft, .27, navy)
-    e.only_on(craft.body, lambda: _sweep(e, craft, ((.945, -.1), (.95, .5), (.955, 1.1)), "red"))
-
-    def flag():
-        for color, points in (
-                ("red", ((-.1, .84), (.35, .82), (.7, .82), (1.1, .78), (1.1, .48), (.7, .51),
-                         (.4, .62), (.15, .61), (-.1, .56))),
-                (navy, ((-.1, .43), (.25, .46), (.5, .41), (.70, .37), (.97, .37), (.78, .29),
-                        (.5, .22), (.25, .14), (-.1, .17))),
-                ("red", ((1.1, .29), (.85, .25), (.60, .12), (.40, .0), (-.1, -.08), (1.1, -.1)))):
-            e.shape(_fin(craft, points), color)
-    e.only_on(craft.fin, flag)
+    _belly(e, craft, .26, navy)
+    e.only_on(craft.body, lambda: e.shape(
+        _from_photo(craft, B789_HOME, _smooth(BA_CONE)), "flag red", fixed=True))
+    e.only_on(craft.fin, lambda: [e.shape(
+        _from_photo(craft, B789_HOME, _smooth(runs)), color, fixed=True) for color, runs in BA_FLAG])
     front, rise = .068 * craft.length, craft.crown - craft.keel
     size = .27 * rise
-    aft = e.mark("ba-ribbon", front, craft.keel + .60 * rise, size, {"red": "red", "blue": navy},
+    aft = e.mark("ba-ribbon", front, craft.keel + .60 * rise, size, {"red": "flag red", "blue": navy},
                  script=True)
     e.hidden.append((0, aft + .3))
     if e.k < CLOSE:                      # a little larger, to stay readable
         _title(e, craft, "british-airways", navy, .100, .205 if craft.length > 60 else .165, .35)
     else:
-        _title(e, craft, "british-airways", navy, .137, .16, .36)
+        cap = .158 * craft.length / MARKS["british-airways"]["wide"] / rise
+        _title(e, craft, "british-airways", navy, .120, min(cap, .165), .41)
     return navy
 
 
@@ -550,11 +574,8 @@ def qatar(e, craft):
 def aer_lingus(e, craft):
     e.tip = "peacock"
 
-    def tail():
-        _sweep(e, craft, ((.665, -.05), (.725, .2), (.785, .6), (.825, 1.05)), "lime")
-        _sweep(e, craft, ((.695, -.05), (.750, .2), (.805, .6), (.842, 1.05)), "peacock")
-    e.only_on(craft.body, tail)
-    e.shape(craft.fin, "peacock")
+    _behind(e, craft, "lime", ((-.004, 1.0), (.045, .60), (.108, .20), (.170, -.06)))
+    _behind(e, craft, "peacock", ((.0, 1.0), (.034, .60), (.086, .20), (.140, -.06)))
     leaf = "gold" if e.k < CLOSE else "lime"
     _emblem(e, craft, "shamrock", .47, (.47, .46), {"leaf": leaf, "edge": leaf})
     cap = .17 * (craft.crown - craft.keel)
@@ -566,9 +587,7 @@ def aer_lingus(e, craft):
 
 def lufthansa(e, craft):
     navy = "blue" if e.k < CLOSE else "navy"
-    e.only_on(craft.body, lambda: _sweep(
-        e, craft, ((.785, -.05), (.815, .3), (.845, .75), (.862, 1.05)), navy))
-    e.shape(craft.fin, navy)
+    _behind(e, craft, navy, .64, .02 if e.k < CLOSE else .25)
     _emblem(e, craft, "crane", .42 if e.k >= CLOSE else .50, (.47, .43), {"ink": "white"})
     _title(e, craft, "lufthansa", navy, .135, .235 if e.k < CLOSE else .20)
     return "silver"
@@ -576,45 +595,57 @@ def lufthansa(e, craft):
 
 def discover(e, craft):
     navy = "blue" if e.k < CLOSE else "navy"
-    e.only_on(craft.body, lambda: _sweep(
-        e, craft, ((.655, -.05), (.680, .25), (.712, .65), (.745, 1.05)), navy))
+    line = _from_photo(craft, A333_HOME, curve(DISCOVER_LINE, 4))
+    layers = ((-9, 9, navy, "azure"), (1.29, 1.86, "azure", "sky"), (1.86, 2.24, "breeze", "mist"),
+              (2.24, 9, "gold", "gold"))
+    middle, side = _from_photo(craft, A333_HOME, ((.955, 1.55), (.955, 2.09)))
+    reach = side[1] - middle[1]
 
-    def horizon():                       # sun, sky and sea, with a pale disc behind
-        e.shape(craft.fin, navy)
-        for low, high, color in ((.24, .60, "azure"), (.60, .87, "sky"), (.87, 1.1, "gold")):
-            e.shape(_fin(craft, ((-.4, low), (1.6, low), (1.6, high), (-.4, high))), color)
-        (s, y), = _fin(craft, ((.40, .40),))
-        reach = .36 * (craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1])
-        for low, high, color in ((.24, .60, "breeze" if e.k >= CLOSE else "sky"), (.60, .87, "mist")):
-            floor, roof = (_fin(craft, ((.4, v),))[0][1] for v in (low, high))
-            e.shape([(s + reach * math.cos(a), min(max(y + reach * math.sin(a), floor), roof))
-                     for a in (math.radians(d) for d in range(0, 360, 6))], color)
+    def front_at(height):                # where the paint's front edge is, up there
+        for (a, ya), (b, yb) in zip(line, line[1:]):
+            if yb <= height <= ya:
+                return a + (b - a) * (ya - height) / (ya - yb)
+        return line[0][0]
+
+    def horizon():                       # sun, sky and sea, with a pale disc over them
+        e.shape(craft.fin, "white")
+        for low, high, color, over in layers:
+            (_, floor), (_, roof) = _from_photo(craft, A333_HOME, ((.95, low), (.95, high)))
+            e.shape(line + [(199, -30), (199, roof)] if low < 0 else
+                    [(front_at(roof), roof)] + [p for p in line if floor < p[1] < roof]
+                    + [(front_at(floor), floor), (199, floor), (199, roof)], color, fixed=True)
+            if over != color:
+                disc = [(middle[0] + reach * math.cos(math.radians(a)),
+                         min(max(middle[1] + reach * math.sin(math.radians(a)), floor), roof))
+                        for a in range(0, 360, 5)]
+                e.shape(disc, over, fixed=True)
     e.only_on(craft.fin, horizon)
+    e.only_on(craft.body, lambda: e.shape(line + [(199, -30), (199, 30)], navy, fixed=True))
     rise = craft.crown - craft.keel
-    aft = e.mark("discover", .080 * craft.length, craft.keel + .47 * rise, .42 * rise,
+    aft = e.mark("discover", (.140 if craft.length > 50 else .165) * craft.length, craft.keel + .50 * rise,
+                 .42 * rise,
                  {"ink": "azure", "dot": "gold"})
     e.hidden.append((0, aft + .4))
     return "white"
 
 
 def icelandair(e, craft):
-    e.tip = "blue"
+    blue = "blue" if e.k < CLOSE else "deep blue"
+    e.tip = blue
 
     def tail():
-        _sweep(e, craft, ((.785, -.05), (.81, .3), (.845, 1.05)), "sky")
-        _sweep(e, craft, ((.825, -.05), (.85, .3), (.880, 1.05)), "blue")
-    e.only_on(craft.body, tail)
-
-    def fin():
-        e.shape(craft.fin, "sky")
-        e.shape(_fin(craft, ((-.2, .90), (.62, .90), (.70, .5), (.74, .2), (.76, -.1), (-.2, -.1))),
-                "blue")
-        if hasattr(craft, "DORSAL"):
-            e.shape(craft.DORSAL, "white")
-    e.only_on(craft.fin, fin)
-    _emblem(e, craft, "ice-flag", .30, (.38, .36), {"ink": "white"})
-    _title(e, craft, "icelandair", "blue", .165, .28, .50)
-    return "blue"
+        for color, edge in (("ice", ICE_LIGHT), (blue, ICE_NAVY)):
+            line = _from_photo(craft, MAX_HOME, edge)
+            e.shape(line + [(199, line[-1][1]), (199, line[0][1])], color, fixed=True)
+    _over_tail(e, craft, tail)
+    if hasattr(craft, "DORSAL"):
+        e.only_on(craft.fin, lambda: e.shape(craft.DORSAL, "white"))
+    _emblem(e, craft, "ice-flag", .25, (.30, .28), {"ink": "white"})
+    rise = craft.crown - craft.keel      # huge, and partly behind the wing as in life
+    aft = e.mark("icelandair", .155 * craft.length, craft.keel + .40 * rise, .43 * rise, {"ink": blue},
+                 script=True)
+    e.hidden.append((0, aft + .4))
+    return blue
 
 
 def air_canada(e, craft, express=False):
@@ -712,9 +743,7 @@ def breeze(e, craft):
 def atlas(e, craft):
     navy = "blue" if e.k < CLOSE else "navy"
     e.hidden.append((0, 99))
-    e.only_on(craft.body, lambda: _sweep(
-        e, craft, ((.62, -.05), (.70, .32), (.765, .72), (.80, 1.05)), navy))
-    e.shape(craft.fin, navy)
+    _behind(e, craft, navy, ((.0, 1.0), (.034, .72), (.098, .32), (.180, -.06)))
     _emblem(e, craft, "titan", 1.0, (.42, .50), {"ink": "gold"}, whole=True)
     _title(e, craft, "atlas", navy, .17, .36, .42, script=True)
     return navy
@@ -996,7 +1025,7 @@ LIVERIES = {
     "southwest": (southwest, "HEART", "B737 B738 B38M"),
     "frontier": (frontier, "BEAR", "A320 A321 A20N A21N"),
     "jetblue": (jetblue, "BILLBOARD", "A320 A321 A21N BCS3"),
-    "allegiant": (allegiant, "BEAR", "A319 A320"),
+    "allegiant": (allegiant, "BILLBOARD", "A319 A320 B38M"),
     "alaska": (alaska, "HEART", "B737 B738 B739 B38M B39M"),
     "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),

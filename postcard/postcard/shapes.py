@@ -16,6 +16,7 @@ class Craft:
     under = core = lip = pylon = ()
     engine_first = True                  # engine under the wing, wing drawn over it
     split = ()                           # lower winglet blade
+    fence = ()                           # small arrowhead on the wingtip
     ENGINES_LAST = False                 # far enough out to stand in front of the wing
     UPPER = OUTER = None                 # a 747's upper deck windows and outboard engines
     TIP = None                           # height where a painted winglet begins
@@ -83,8 +84,9 @@ class A320(Craft):
     tailplane = [(31.85, .92), (31.90, .26), (32.85, .06), (33.4, .18), (35.35, 1.40), (35.0, 1.46)]
     SHARKLET = (curve([(20.0, .20), (20.8, .42), (21.4, .92), (22.15, 1.80), (22.85, 2.62)])
                 + curve([(23.25, 2.66), (22.85, 1.80), (22.25, .86), (21.6, .22), (20.7, -.10)]))
-    FENCE = [(20.0, .20), (21.5, .43), (21.75, .85), (22.15, .92), (22.3, .38), (22.35, -.12),
-             (21.95, -.02), (20.7, -.10)]
+    PLAIN = [(20.0, .20), (21.6, .43), (22.35, .50), (22.35, .28), (21.6, .08), (20.7, -.10)]
+    FENCE = [(21.75, .38), (22.1, .62), (22.6, 1.10), (22.85, 1.12), (22.64, .50), (22.56, -.14),
+             (22.34, -.12), (22.12, .16)]
     under = [(14.1, -1.0), (17.2, -.46), (20.3, .0), (20.7, -.10), (19.6, -.74),
              (17.6, -1.08), (14.6, -1.12)]
     NEW = dict(
@@ -109,8 +111,9 @@ class A320(Craft):
         super().__init__(ahead, behind)
         self.__dict__.update(self.NEW if neo else self.OLD)
         self.TIP = .95 if sharklets else None
+        self.fence = () if sharklets else self.FENCE
         self.wing = ([(13.7, -.92), (14.8, -.50), (17.5, -.13)]
-                     + (self.SHARKLET if sharklets else self.FENCE)
+                     + (self.SHARKLET if sharklets else self.PLAIN)
                      + [(19.6, -.74), (17.6, -1.08), (14.6, -1.12)])
 
 
@@ -126,7 +129,7 @@ class B737(Craft):
     DELTA = (6.1, 1.42)
     BILLBOARD = (7.75, .50, 1.55, (7.55, 2.33))
     TIP = 1.35
-    DORSAL = ((26.0, 2.2), (26.0, 2.8), (32.42, 3.92), (31.3, 2.2))
+    DORSAL = ((26.02, 2.2), (26.02, 2.8), (32.42, 3.92), (31.3, 2.2))   # just behind the joint
     HEART = True                         # wears Southwest's tail bands
     doors = ((4.75, .95, .05, 1.75), (31.4, .95, .05, 1.70))
     panes = (((1.42, 1.03), (1.80, 1.40), (2.36, 1.43), (2.42, .88)),
@@ -175,6 +178,11 @@ class B737(Craft):
         if neo:
             self.split = [(23.0, .72), (24.0, .30), (24.75, -.18), (24.95, -.15), (24.6, .35),
                           (24.0, .88)]
+            # the MAX has a longer, more pointed tail cone
+            self.body = [p for p in self.body if p[0] < 37.0 or p[1] > 2.2]
+            at = max(range(len(self.body)), key=lambda n: self.body[n][0]) + 1
+            self.body[at:at] = [(38.5, 2.10), (39.0, 1.96), (39.18, 1.80), (39.16, 1.58), (38.9, 1.40),
+                                (38.2, 1.12)]
 
 
 class E145(Craft):
@@ -573,8 +581,8 @@ class B777(Craft):
 
     LENGTH, JOINTS = 63.73, (12, 40)
     WINDOWS = (7.9, 51.5, .53, .42, .82, .28)
-    STRIPES = dict(top=12.36, first=1.05, band=1.32, bottom=.75,
-                   split=((61.3, 12.36), (54.9, 3.0)), front=((49.6, 2.9), (47.6, .75)))
+    STRIPES = dict(top=12.28, first=1.06, band=1.15, bottom=-.28,
+                   split=((61.6, 12.36), (56.08, 4.32)), front=((51.24, 3.1), (48.05, -.19)))
     FIN_FRAME = ((62.55, 12.30), (58.67, 2.36), (52.9, 5.20))
     BELLY = ((1.5, -1.75), (8.0, -2.35), (44.0, -2.35), (50.0, -1.80))
     DELTA = (7.0, 1.05)

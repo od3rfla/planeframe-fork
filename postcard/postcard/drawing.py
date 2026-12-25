@@ -55,6 +55,10 @@ PAINTS = {
     "sand": (YELLOW, WHITE, 4),
     "plum": (BLACK, BLACK, 0),
     "flag red": (RED, RED, 0),
+    "ice": (WHITE, BLUE, 4),
+    "vivid": (BLUE, BLUE, 0),
+    "deep blue": (BLUE, BLUE, 0),
+    "ba blue": (BLUE, BLUE, 0),
     "flag green": (GREEN, GREEN, 0),
     "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
@@ -243,7 +247,8 @@ class VectorEasel(Easel):
               "umber": "#351c15", "fur": "#9a5a2c", "tan": "#cf9355", "bark": "#4a2a18",
               "red": "#c01933", "deep red": "#8a1428", "blue": "#003a70", "navy": "#003366",
               "green": "#2e7d4f", "yellow": "#f2c230",
-              "cyan": "#35b2e8", "sand": "#cba052", "plum": "#3b1a4d", "flag red": "#dd1f2d", "flag green": "#0a8f3d"}
+              "cyan": "#35b2e8", "sand": "#cba052", "plum": "#3b1a4d", "flag red": "#dd1f2d", "flag green": "#0a8f3d",
+              "ice": "#6fd0f2", "vivid": "#0b62c6", "deep blue": "#10297c", "ba blue": "#0f4ea0"}
 
     def __init__(self, craft, wide, tilt):
         super().__init__(craft, wide, tilt)

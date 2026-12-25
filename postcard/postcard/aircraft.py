@@ -84,6 +84,9 @@ def _paint(e, livery, tail_paint):
         if craft.split:
             e.shape(craft.split, e.tip)
     e.hairline(craft.wing + craft.wing[:1])
+    if craft.fence:
+        e.shape(craft.fence, e.tip or "white")
+        e.hairline(craft.fence + craft.fence[:1])
     if not craft.engine_first or craft.ENGINES_LAST:
         _engine(e, craft, engine)
     if e.late:

@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 from postcard import aircraft, cities, lcd, poster, source, vivid, web
 from postcard.app import App, in_quiet_hours
@@ -173,7 +173,7 @@ class AircraftTests(unittest.TestCase):
                 ("FFT1", "A21N", "frontier"), ("AAL1", "B788", "american"),
                 ("DAL1", "B712", "delta"), ("EDV1", "CRJ9", "delta-connection"),
                 ("AAL1", "E145", ""), ("SWA1", "A320", ""), ("RPA1", "E75L", ""),
-                ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"),
+                ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"), ("AAY1", "B38M", "allegiant"),
                 ("ASA1", "B739", "alaska"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
                 ("BAW1", "B77W", "british-airways"), ("QTR1", "A359", "qatar"),
                 ("EIN1", "A21N", "aer-lingus"), ("DLH1", "A359", "lufthansa"),
@@ -207,6 +207,19 @@ class AircraftTests(unittest.TestCase):
                 box = ImageChops.difference(plain.convert("RGB"), both.convert("RGB")).getbbox()
                 self.assertLess(box[3], plain.height * .12)
                 self.assertLessEqual(box[2], layout.art[2] * plain.width / layout.width)
+
+    def test_tail_paint_meets_the_fin_without_a_step(self):
+        for kind, livery, color in (("A359", "lufthansa", "#003366"), ("A320", "lufthansa", "#003366"),
+                                    ("B752", "fedex", "#4d148c"), ("B744", "atlas", "#003366")):
+            img, _ = aircraft.draw_color(kind, livery, 1400, 0, "#003a70", "#1c1b1e")
+            img, want = img.convert("RGB"), ImageColor.getrgb(color)
+            craft, k = aircraft.SHAPES[kind], 1400 / aircraft.SHAPES[kind].length
+            rows = [max((x for x in range(0, 560) if img.getpixel((x, y)) == want), default=None)
+                    for y in range(8, img.height - 8)]
+            rows = [r for r in rows if r is not None][:int((craft.crown - craft.keel + 6) * k)]
+            steps = [b - a for a, b in zip(rows, rows[1:])]
+            self.assertLess(max(steps), 14, kind + livery)      # never jumps ahead...
+            self.assertGreater(min(steps), -14, kind + livery)  # ...or cuts back
 
     def test_shortened_bodies_do_not_fold_back(self):
         for kind in ("A319", "B737", "CRJ7", "BCS1", "A332"):
