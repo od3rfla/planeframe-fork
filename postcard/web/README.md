@@ -84,7 +84,9 @@ only to people you want to let in, since anyone who has it can open the page.
 > 3. If planes show up, you are done.
 > 4. If you see **Start your flight feed**, follow its steps on a computer and
 >    leave that window open. Your phone will show the planes too.
-> 5. Moving more than about 10 miles? Run the new command the page shows you.
+> 5. Moving more than about 10 miles? Pick the new place in **Settings** and copy
+>    the new command. In the window that is running, press Control and C, paste it,
+>    and press Return.
 
 ## Privacy and safety
 
