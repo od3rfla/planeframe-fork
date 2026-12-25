@@ -62,7 +62,7 @@ test("every picture named exists in the repository", () => {
   assert.equal(picture("ASA1", "B789").file, "/planes/alaska-787-787-9.svg");
   assert.equal(picture("ASA1", "B738").file, "/planes/alaska-737-800.svg");
   assert.equal(picture("RPA1", "E75L", {soldBy: "UA"}).file, "/planes/united-express-e175.svg");
-  assert.deepEqual(picture("WJA1", "A320"), {file: "/plain/a320.svg", tint: true});
+  assert.deepEqual(picture("ROU1", "A320"), {file: "/plain/a320.svg", tint: true});
   assert.equal(picture("EJA1", "GLF6").file, "/planes/private-citation-x.svg");
   assert.equal(picture("", "C172").simple, "light");
 });

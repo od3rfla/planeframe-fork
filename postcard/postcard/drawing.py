@@ -93,6 +93,34 @@ PAINTS = {
     "ice gray": (WHITE, WHITE, 0),
     "midnight": (BLUE, BLACK, 8),
     "pale denim": (WHITE, BLUE, 5),
+    "sas blue": (BLUE, BLUE, 0),
+    "mist gray": (WHITE, WHITE, 0),
+    "pewter": (WHITE, BLACK, 4),
+    "savoy": (BLUE, BLUE, 0),
+    "savoy light": (BLUE, WHITE, 3),
+    "savoy pale": (BLUE, WHITE, 6),
+    "italian green": (GREEN, GREEN, 0),
+    "italian red": (RED, RED, 0),
+    "israel blue": (BLUE, BLUE, 0),
+    "sandstone": (WHITE, BLACK, 5),
+    "sea teal": (GREEN, BLUE, 7),
+    "frost": (WHITE, GREEN, 3),
+    "sea foam": (GREEN, WHITE, 7, BLUE, 3),
+    "prairie navy": (BLUE, BLACK, 6),
+    "lotus teal": (BLUE, GREEN, 7),
+    "lotus gold": (YELLOW, RED, 2),
+    "lotus amber": (YELLOW, BLACK, 4),
+    "ivory": (WHITE, YELLOW, 1),
+    "swallow red": (RED, RED, 0),
+    "swallow blue": (BLUE, BLUE, 0),
+    "southern blue": (BLUE, WHITE, 3),
+    "southern navy": (BLUE, BLACK, 7),
+    "bee sky": (BLUE, WHITE, 4),
+    "bee pale": (WHITE, BLUE, 6),
+    "bee navy": (BLUE, BLACK, 5),
+    "bee blue": (BLUE, WHITE, 2),
+    "masi brown": (RED, BLACK, 7),
+    "masi black": (BLACK, BLACK, 0),
     "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
 FADE = 10                                # steps in Alaska's green and blue fades
@@ -146,6 +174,7 @@ class Easel:
         self.hidden = []                 # stretches of cabin with no windows drawn
         self.tip = None                  # winglet paint, if not white
         self.late = None                 # anything that goes on over the engines
+        self.badge = None                # paints each engine, before the wing covers it
         # hang the drawing from its highest point, nose near the right edge
         tops = [s * n - y * c for s, y in ((craft.place(s), y) for s, y in craft.body + craft.fin)]
         self.nose = (self.size[0] - 5, 3 - min(tops) * self.k)
@@ -299,7 +328,15 @@ class VectorEasel(Easel):
               "lagoon": "#0a7fb0", "leaf": "#7ac20c", "pale leaf": "#cbe07f",
               "violet": "#a23f9c", "pale violet": "#dca7d6", "pale sky": "#79bdea", "grape": "#46216f",
               "mauve": "#7d2a8a", "dusky pink": "#a63a86", "petal": "#b8588f", "rose": "#c8125c",
-              "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da", "midnight": "#15284c", "pale denim": "#9cc6d2", "scarlet": "#ee1521", "deep scarlet": "#b80d17",
+              "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da",
+              "sas blue": "#10309c", "mist gray": "#e9e9e7", "pewter": "#b4b4b6", "savoy": "#1560c4",
+              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "italian green": "#0b7a4b", "italian red": "#e3202b",
+              "israel blue": "#0b5cab", "sandstone": "#b3aba0", "sea teal": "#12818f", "frost": "#cfe0e1",
+              "sea foam": "#6fb3b8", "prairie navy": "#17275c", "lotus teal": "#0b6b8a", "lotus gold": "#efb65a",
+              "lotus amber": "#b9853c", "ivory": "#ebe4cf", "swallow red": "#e01020", "swallow blue": "#20278c",
+              "southern blue": "#0a7fcb", "southern navy": "#0d1f52", "bee sky": "#19a9de", "bee pale": "#8fd3ea",
+              "bee navy": "#14478f", "bee blue": "#4f8fd6", "masi brown": "#8a3f1f", "masi black": "#1b1817",
+              "midnight": "#15284c", "pale denim": "#9cc6d2", "scarlet": "#ee1521", "deep scarlet": "#b80d17",
               "amber": "#f7820f", "copper": "#dc9048", "ink blue": "#0f2f96", "flag blue": "#0b47a8",
               "sunshine": "#fcd02e", "iron": "#262d35", "bronze": "#a37a3c", "mint": "#12b5a0", "ice gray": "#dfe7eb", "jade": "#00a14b", "pine": "#06331f",
               "pine teal": "#00505a", "crimson": "#a5122b", "lilac": "#a3a9db", "pale lilac": "#cdd2f0",
