@@ -408,8 +408,10 @@ def draw_poster(plane, details, place="Home", theme="auto", layout=PORTRAIT):
 
     label, f = fit(d, tag(plane, place), TITLE, 22, 330)
     wide = d.textlength(label, font=f)
-    d.rectangle((x0, y0, x0 + wide + 20, y0 + 28), fill=BLACK)
-    d.text((x0 + 10, y0 + 15), label, font=f, fill=WHITE, anchor="lm")
+    catch = plane.get("catch")           # gold, so it stands out from the usual black
+    d.rectangle((x0, y0, x0 + wide + 20, y0 + 28), fill=YELLOW if catch else BLACK,
+                outline=BLACK, width=2)
+    d.text((x0 + 10, y0 + 15), label, font=f, fill=BLACK if catch else WHITE, anchor="lm")
     if plane.get("badge"):
         left = x0 + wide + 20
         label, f = fit(d, plane["badge"].upper(), TITLE, 22, x1 - left - 20)

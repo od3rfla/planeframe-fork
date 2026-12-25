@@ -228,6 +228,18 @@ class AircraftTests(unittest.TestCase):
             for (at, s), (nxt, t) in zip(placed, placed[1:]):
                 self.assertGreaterEqual((nxt - at) * (t - s), -1e-6, kind)
 
+    def test_the_best_catch_tag_is_gold(self):
+        p = plane(type="A388", callsign="UAE1", stamp="now", closest_at=1)
+        for draw, gold in ((poster.draw_poster, None), (vivid.draw, (245, 189, 53))):
+            for layout in poster.LAYOUTS.values():
+                usual, catch = (draw(q, {}, layout=layout).convert("RGB") for q in (p, dict(p, catch=True)))
+                at = (round((layout.art[0] + 5) * usual.width / layout.width),
+                      round((layout.art[1] + 5) * usual.height / layout.height))
+                self.assertLess(max(usual.getpixel(at)), 60)
+                red, green, blue = catch.getpixel(at)
+                self.assertTrue(red > 180 and green > 150 and blue < 90)
+                self.assertIn(catch.getpixel(at), (gold or catch.getpixel(at),))
+
     def test_wordmarks_are_crisp(self):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:

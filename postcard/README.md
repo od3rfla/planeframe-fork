@@ -211,7 +211,7 @@ switched off, so a faint glow remains. Touch is not used.
   over, its postcard gets a red tag, such as "First Emirates". These start after
   three days, once it knows your regulars.
 - **Today's best catch.** In Live mode, after ten minutes with nothing new, it
-  brings back the most special flight since midnight. It is tagged, and says when
+  brings back the most special flight since midnight. It gets a gold tag, and says when
   you saw it. The next live plane replaces it. On an ordinary day with no big
   jets, rare airlines or firsts, the last plane stays up.
 - **Or pick one yourself.** The **Now** page lists every flight overhead, most
