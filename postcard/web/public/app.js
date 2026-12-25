@@ -9,7 +9,7 @@ const store = {
   get(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } },
   put(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: fine */ } },
 };
-const settings = {lat: null, lon: null, place: "Home", radius: 10, wide: null, ...store.get("settings", {})};
+const settings = {lat: null, lon: null, place: "Home", radius: 10, wide: null, small: false, ...store.get("settings", {})};
 let rules, memory, flights = new Map(), shown = null, best = null, lastLook = 0, timer, awake, busy = false;
 
 const save = () => store.put("settings", settings);
@@ -26,6 +26,7 @@ function setup(open) {
   $("place").value = settings.place === "Home" ? "" : settings.place;
   $("place").placeholder = "Home";
   $("radius").value = settings.radius;
+  $("small").checked = settings.small;
 }
 
 function complain(text) {
@@ -64,6 +65,7 @@ $("place").addEventListener("change", () => {
   save(); redraw();
 });
 $("radius").addEventListener("change", () => { settings.radius = Number($("radius").value); save(); flights = new Map(); look(); });
+$("small").addEventListener("change", () => { settings.small = $("small").checked; save(); look(); });
 $("place-button").addEventListener("click", () => setup(true));
 $("setup-done").addEventListener("click", () => setup(false));
 
@@ -170,13 +172,13 @@ function remember(t) {                   // the most special flight of the day
 }
 
 async function next() {
-  const pick = choose(flights, memory, shown, now(), best);
+  const pick = choose(flights, memory, shown, now(), best, settings.small);
   if (pick) { await show(pick.plane, {isCatch: pick.catch}); }
   if (!shown) { waiting(); }
 }
 
 function waiting() {
-  const near = overhead(flights, lastLook).filter((f) => f.details && rules.airline(f))
+  const near = overhead(flights, lastLook).filter((f) => f.details && (settings.small || rules.airline(f)))
     .sort((a, b) => memory.score(b) - memory.score(a))[0];
   if (near) { show(near, {}); }          // better than an empty frame on the first visit
 }

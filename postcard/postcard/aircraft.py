@@ -1,4 +1,5 @@
 """Puts a livery on a shape: the one entry point the rest of the code uses."""
+import math
 import re
 
 from PIL import Image, ImageDraw
@@ -57,6 +58,7 @@ def designs():
 
 def _paint(e, livery, tail_paint):
     craft = e.craft
+    _wheels(e, craft)
     if e.outlined:                       # first, so paint hides the half that falls inside
         for edge in (craft.fin, craft.body):
             e.line(edge + edge[:1], "dark", 6)
@@ -69,6 +71,9 @@ def _paint(e, livery, tail_paint):
     e.line(craft.tailplane + craft.tailplane[:1], "dark", LINE)
     if craft.engine_first and not craft.ENGINES_LAST:
         _engine(e, craft, engine)
+    if craft.strut:
+        e.shape(craft.strut, "white")
+        e.line(craft.strut + craft.strut[:1], "dark", LINE)
     if craft.split:
         e.shape(craft.split, "white")
         e.hairline(craft.split + craft.split[:1])
@@ -91,7 +96,28 @@ def _paint(e, livery, tail_paint):
     return e
 
 
+def _wheels(e, craft):
+    """Fixed wheels and the propeller, tucked behind everything else."""
+    for leg, foot in craft.gear:
+        if len(foot) == 3:               # a bare tire
+            s, y, r = foot
+            foot = [(s + r * math.cos(n * math.pi / 10), y + r * math.sin(n * math.pi / 10)) for n in range(20)]
+            hub = [(s + (a - s) * .45, y + (b - y) * .45) for a, b in foot]
+            parts = (leg, "white"), (foot, "dark"), (hub, "metal")
+        else:
+            parts = (leg, "white"), (foot, "white")
+        for points, paint in parts:
+            e.shape(points, paint)
+            e.line(list(points) + list(points[:1]), "dark", LINE)
+    if craft.prop:
+        s, low, high = craft.prop
+        e.shape([(s - .02, low), (s - .07, low / 2), (s - .04, 0), (s - .07, high / 2), (s - .02, high),
+                 (s + .03, high), (s + .06, high / 2), (s + .04, 0), (s + .06, low / 2), (s + .03, low)], "dark")
+
+
 def _engine(e, craft, paint):
+    if not craft.nacelle:
+        return
     inner = {part: getattr(craft, part) for part in ("nacelle", "lip", "core", "pylon")}
     for engine in (inner, craft.OUTER):
         if not engine:

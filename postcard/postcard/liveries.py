@@ -5,7 +5,7 @@ depict the real aircraft, for personal use.
 """
 import math
 
-from .drawing import BLACK, BLUE, CLOSE, FADE, MARKS, curve, small_print
+from .drawing import BLACK, BLUE, CLOSE, FADE, LINE, MARKS, curve, small_print
 from .traced import (A320_HOME, A333_HOME, ASA_BANDS, AURORA, AURORA_BRIGHT, AURORA_DARK,
                      AURORA_FIN, AURORA_GLOW, AURORA_NAVY, B789_HOME, BA_CONE, BA_FLAG, DISCOVER_LINE, FERN,
                      GLOBE, GLOBE_ARC, ICE_LIGHT, ICE_NAVY, MAX_HOME, RIBBON, SUN, TULIP, UAE,
@@ -539,6 +539,70 @@ def private(e, craft, color="navy"):
     e.only_on(craft.body, stripes)
     e.only_on(craft.fin, lambda: e.shape([(13, 1.0), (22, 2.6), (22, 0), (13, 0)], color))
     return "white"
+
+
+def _wing_in(e, craft, color, shade):
+    e.shape(craft.wing, color)
+    e.shape(craft.under, shade)
+    e.hairline(craft.wing + craft.wing[:1])
+
+
+def _small(e, craft, paint, spinner):
+    """The bits every small propeller plane shares."""
+    e.only_on(craft.body, paint)
+    e.shape(craft.spinner, spinner)
+    e.line(craft.spinner + craft.spinner[:1], "dark", LINE)
+    return "white"
+
+
+def skyhawk(e, craft):                   # San Carlos Flight Center's stripes
+    def stripes():
+        e.shape(curve([(1.4, -.27), (2.27, -.31), (3.18, -.25), (4.45, -.02)], 5)
+                + curve([(4.30, -.12), (3.18, -.38), (2.27, -.41), (1.4, -.27)], 5), "metal")
+        e.shape(curve([(.66, -.06), (1.22, -.16), (1.99, -.17), (2.86, -.08), (3.86, .09), (5.03, .22), (6.6, .16)], 5)
+                + curve([(5.03, .15), (3.86, -.02), (2.86, -.20), (1.99, -.28), (1.22, -.24), (.66, -.06)], 5), "savoy")
+        e.shape(curve([(.48, .04), (.94, -.02), (1.47, -.05), (1.99, -.04), (2.95, .03)], 5)
+                + curve([(1.99, -.12), (1.47, -.13), (.94, -.09), (.48, .04)], 5), "navy")
+
+    def tail():
+        e.shape([(6, .99), (9, 1.13), (9, 1.21), (6, 1.07)], "savoy")
+        e.shape([(6, 1.11), (9, 1.25), (9, 1.29), (6, 1.15)], "navy")
+    e.only_on(craft.fin, tail)
+    return _small(e, craft, stripes, "white")
+
+
+def cirrus(e, craft):
+    line = curve([(0, -.36), (.52, -.38), (1.01, -.43), (1.98, -.38), (3.21, -.22), (3.91, .04), (4.80, .36)], 5)
+    rise = curve([(4.3, -.90), (4.75, -.62), (5.25, -.34), (5.9, -.17), (6.62, -.06), (8.1, .04)], 5)
+
+    def paint():
+        e.shape(line + [(4.8, 2), (0, 2)], "red")
+        e.shape(line + [(s, y - .07) for s, y in reversed(line)], "dark")
+        e.shape(rise + [(8.1, -2), (4.3, -2)], "red")
+        e.shape(rise + [(s, y + .11) for s, y in reversed(rise)], "dark")
+    e.shape(craft.fin, "silver")
+    e.shape(craft.body, "silver")
+    e.only_on(craft.fin, paint)
+    e.late = lambda: _wing_in(e, craft, "silver", "metal")
+    return _small(e, craft, paint, "dark")
+
+
+def pilatus(e, craft):
+    line = [(-.1, -.20), (.86, -.17), (4.32, -.01), (8.16, .19), (11.7, .47), (14, .66)]
+
+    def paint():
+        e.shape(line + [(14, -2), (-.1, -2)], "savoy")
+        e.shape([(s, y + .09) for s, y in line] + [(s, y + .04) for s, y in reversed(line)], "savoy pale")
+        e.shape([(1.02, .10), (1.12, .15), (1.42, .14), (1.42, .0), (1.12, -.03), (1.02, .02)], "dark")
+    e.only_on(craft.fin, lambda: (paint(), e.shape([(13.28, 2.36), (14.2, 2.36), (13.4, .3), (12.2, .3)], "savoy")))
+
+    def wing():
+        _wing_in(e, craft, "savoy", "navy")
+        e.shape(craft.POD, "savoy")
+        e.only_on(craft.POD, lambda: e.shape([(4.8, 0), (5.18, 0), (5.18, -.5), (4.8, -.5)], "dark"))
+        e.line(craft.POD, "dark", LINE)
+    e.late = wing
+    return _small(e, craft, paint, "metal")
 
 
 # -- the rest of the world -----------------------------------------------------
@@ -1924,7 +1988,8 @@ LIVERIES = {
     "alaska-787": (alaska_787, "AURORA", "B789"),
     "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
-    "private": (private, "PRIVATE", "C750"),
+    "private": (private, "PRIVATE", "C750"), "skyhawk": (skyhawk, "PRIVATE", "C172"),
+    "cirrus": (cirrus, "PRIVATE", "SR22"), "pilatus": (pilatus, "PRIVATE", "PC12"),
     "british-airways": (british, "BILLBOARD", "B772 B77W B788 B789 B78X A35K"),
     "qatar": (qatar, "BILLBOARD", "A359 A35K B77W B789"),
     "aer-lingus": (aer_lingus, "FIN_FRAME", "A21N A20N A320 A332 A333"),
@@ -2022,7 +2087,7 @@ def sold_as(callsign, sold_by=""):
 
 def livery_for(callsign, craft, sold_by="", kind=""):
     if hasattr(craft, "PRIVATE"):
-        return "private"
+        return craft.PRIVATE
     name = brand_for(callsign, sold_by, kind)
     if name == "delta-connection" and not (hasattr(craft, "DELTA") or hasattr(craft, "TINY")):
         return ""

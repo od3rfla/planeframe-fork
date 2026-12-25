@@ -432,6 +432,30 @@
 "delta": "delta-a220-300",
 "jetblue": "jetblue-a220-300"
 },
+"C150": {
+"skyhawk": "skyhawk-cessna-172"
+},
+"C152": {
+"skyhawk": "skyhawk-cessna-172"
+},
+"C172": {
+"skyhawk": "skyhawk-cessna-172"
+},
+"C175": {
+"skyhawk": "skyhawk-cessna-172"
+},
+"C182": {
+"skyhawk": "skyhawk-cessna-172"
+},
+"C205": {
+"skyhawk": "skyhawk-cessna-172"
+},
+"C206": {
+"skyhawk": "skyhawk-cessna-172"
+},
+"C207": {
+"skyhawk": "skyhawk-cessna-172"
+},
 "C750": {
 "private": "private-citation-x"
 },
@@ -483,6 +507,18 @@
 },
 "MD11": {
 "fedex": "fedex-md-11"
+},
+"PC12": {
+"pilatus": "pilatus-pilatus-pc12"
+},
+"S22T": {
+"cirrus": "cirrus-cirrus-sr22"
+},
+"SR20": {
+"cirrus": "cirrus-cirrus-sr22"
+},
+"SR22": {
+"cirrus": "cirrus-cirrus-sr22"
 }
 },
 "fixed": {
@@ -497,6 +533,7 @@
 "B712": "hawaiian"
 }
 },
+"lightSize": 0.8,
 "parents": {
 "air-canada-express": "air-canada",
 "american-eagle": "american",
@@ -505,13 +542,28 @@
 },
 "patterns": {
 "helicopter": "EC\\d|H1[2-7]\\d|A109|A139|A169|A189|B06|B407|B412|B429|R22|R44|R66|S76|S92|AS\\d|UH|H60|H47|H64|MI\\d|EH10|NH90",
-"light": "C1[5-9]\\d|C20\\d|C208|P28|PA\\d|SR2|DA\\d|BE3|BE5|M20|RV\\d|PC12|TBM|DR4|GLID|C42",
+"light": "C1[5-9]\\d|C20\\d|C208|P28|PA\\d|SR2|DA\\d|BE3|BE5|M20|RV\\d|PC12|S22T|TBM|DR4|GLID|C42",
 "narrow": "A(318|319|320|321|19N|20N|21N)",
 "private": "C(25|5[0-9]|56|68|70|75)|CL(30|35|60)|GLF|G280|GLEX|GL[57]T|GA[5-8]C|LJ|E(50|55|545|35L)|H25|BE4|BE40|HDJT|PC24|E5",
 "prop": "AT[4-7]|DH8|SF34|SB20|JS|E120|D328|F50|C130|C30J|A400|BE20|B190|B350|BE9|DHC6|AN\\d|P3$|CN35|C295",
 "quad": "A34|A38|B74|B70|A124|IL76|IL96|C17|B52",
 "rear": "CRJ|E13|E14|E45|MD8|MD9|B71|F70|F100|GL[F5-7]|GLEX|CL\\d|C25|C5\\d|C6\\d|C7\\d|F2TH|F900|FA\\d|LJ|H25|E55|E50|BE40|PC24|HDJT",
 "wide": "A3[0-9][0-9]?$|B7[4678]|A33|A34|A35|A38|MD11|DC10|C17|IL96"
+},
+"private": {
+"C150": "skyhawk-cessna-172",
+"C152": "skyhawk-cessna-172",
+"C172": "skyhawk-cessna-172",
+"C175": "skyhawk-cessna-172",
+"C182": "skyhawk-cessna-172",
+"C205": "skyhawk-cessna-172",
+"C206": "skyhawk-cessna-172",
+"C207": "skyhawk-cessna-172",
+"C750": "private-citation-x",
+"PC12": "pilatus-pilatus-pc12",
+"S22T": "cirrus-cirrus-sr22",
+"SR20": "cirrus-cirrus-sr22",
+"SR22": "cirrus-cirrus-sr22"
 },
 "shapes": {
 "A19N": "a319",
@@ -549,6 +601,14 @@
 "B78X": "787-10",
 "BCS1": "a220-100",
 "BCS3": "a220-300",
+"C150": "cessna-172",
+"C152": "cessna-172",
+"C172": "cessna-172",
+"C175": "cessna-172",
+"C182": "cessna-172",
+"C205": "cessna-172",
+"C206": "cessna-172",
+"C207": "cessna-172",
 "C750": "citation-x",
 "CRJ2": "crj200",
 "CRJ7": "crj700",
@@ -559,7 +619,11 @@
 "E45X": "e145",
 "E75L": "e175",
 "E75S": "e175",
-"MD11": "md-11"
+"MD11": "md-11",
+"PC12": "pilatus-pc12",
+"S22T": "cirrus-sr22",
+"SR20": "cirrus-sr22",
+"SR22": "cirrus-sr22"
 },
 "shared": {
 "AEP": "Buenos Aires",

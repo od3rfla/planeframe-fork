@@ -61,6 +61,7 @@ BAYER = (0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
          3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
          15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21)
 
+LIGHT_SIZE = .8                         # small planes are tall for their length
 CATCH = "Today's best catch"           # for a plane that has already gone
 
 FOUR_ENGINES = re.compile(r"A34|A38|B74|B70|A124|IL76|IL96|C17|B52")
@@ -69,7 +70,7 @@ HELICOPTER = re.compile(r"EC\d|H1[2-7]\d|A109|A139|A169|A189|B06|B407|B412|B429|
 PROP_TWIN = re.compile(r"AT[4-7]|DH8|SF34|SB20|JS|E120|D328|F50|C130|C30J|A400|"
                        r"BE20|B190|B350|BE9|DHC6|AN\d|P3$|CN35|C295")
 LIGHT = re.compile(r"C1[5-9]\d|C20\d|C208|P28|PA\d|SR2|DA\d|BE3|BE5|M20|RV\d|"
-                   r"PC12|TBM|DR4|GLID|C42")
+                   r"PC12|S22T|TBM|DR4|GLID|C42")
 REAR_ENGINES = re.compile(r"CRJ|E13|E14|E45|MD8|MD9|B71|F70|F100|GL[F5-7]|GLEX|"
                           r"CL\d|C25|C5\d|C6\d|C7\d|F2TH|F900|FA\d|LJ|H25|E55|E50|BE40|PC24|HDJT")
 WIDE = re.compile(r"A3[0-9][0-9]?$|B7[4678]|A33|A34|A35|A38|MD11|DC10|C17|IL96")
@@ -392,6 +393,8 @@ def draw_poster(plane, details, place="Home", theme="auto", layout=PORTRAIT):
         x, y, wide = layout.plane
         # past this size small lettering loses its crisp pixel version
         wide = max(352, min(wide, int(aircraft.SHAPES[shape].length * (aircraft.CLOSE - .1))))
+        if kind_of(plane["type"]) == "light":
+            wide = round(wide * LIGHT_SIZE)
         art, mask = aircraft.draw(
             shape, aircraft.livery_for(
                 plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", ""), shape),

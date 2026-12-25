@@ -33,11 +33,17 @@ export class Rules {
     return category === "wide" || (is.wide.test(type) && !is.narrow.test(type)) ? "wide" : "narrow";
   }
 
+  isPrivate(type) {
+    return Boolean(this.data.private[type]) || (!this.data.shapes[type] && this.is.private.test(type));
+  }
+
   // Which picture to use: a painted plane, a plain one, or a simple stand-in.
   picture(plane, details) {
     const {designs, shapes} = this.data, type = plane.type;
-    const isPrivate = type === "C750" || (!shapes[type] && this.is.private.test(type));
-    if (isPrivate) { return {file: "/planes/private-citation-x.svg"}; }
+    if (this.isPrivate(type)) {
+      const size = this.is.light.test(type) ? this.data.lightSize : 1;
+      return {file: "/planes/" + this.data.private[this.data.private[type] ? type : "C750"] + ".svg", size};
+    }
     if (shapes[type]) {
       const has = designs[type] || {}, brand = this.brand(plane.callsign, details.soldBy, type);
       const worn = has[brand] || has[brand + "-" + type.slice(1, 3) + "7"];     // Alaska's 787s differ
@@ -80,8 +86,7 @@ export class Rules {
 
   airline(plane) {
     const type = plane.type;
-    if (type === "C750" || (!this.data.shapes[type] && this.is.private.test(type))
-        || !/^[A-Z]{3}\d/.test(plane.callsign)) { return ""; }
+    if (this.isPrivate(type) || !/^[A-Z]{3}\d/.test(plane.callsign)) { return ""; }
     const brand = this.brand(plane.callsign, "", type);
     return this.data.parents[brand] || brand || plane.callsign.slice(0, 3);
   }
@@ -192,11 +197,12 @@ export function follow(before, planes, home, radius, now) {
 
 export const overhead = (flights, now) => [...flights.values()].filter((f) => f.heard === now);
 
-// The plane to draw next, if it is time: {plane, catch} or null.
-export function choose(flights, memory, shown, now, best) {
+// The plane to draw next, if it is time: {plane, catch} or null. Without `small`,
+// only airline flights come up by themselves.
+export function choose(flights, memory, shown, now, best, small = false) {
   const since = now - (shown ? shown.at : 0);
   if (shown && now < shown.holdUntil) { return null; }
-  const ready = [...flights.values()].filter((f) => !f.shown && f.details && memory.rules.airline(f)
+  const ready = [...flights.values()].filter((f) => !f.shown && f.details && (small || memory.rules.airline(f))
     && now - f.heard < TURN_S + 60
     && (now - f.heard > 40 || f.dist <= OVERHEAD_NM || f.dist > f.closest + .2));
   ready.sort((a, b) => memory.score(b) - memory.score(a) || b.heard - a.heard);

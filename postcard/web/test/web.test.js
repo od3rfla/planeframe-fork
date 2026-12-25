@@ -64,7 +64,10 @@ test("every picture named exists in the repository", () => {
   assert.equal(picture("RPA1", "E75L", {soldBy: "UA"}).file, "/planes/united-express-e175.svg");
   assert.deepEqual(picture("ROU1", "A320"), {file: "/plain/a320.svg", tint: true});
   assert.equal(picture("EJA1", "GLF6").file, "/planes/private-citation-x.svg");
-  assert.equal(picture("", "C172").simple, "light");
+  assert.equal(picture("", "BE36").simple, "light");
+  assert.deepEqual(picture("N137ME", "C182"), {file: "/planes/skyhawk-cessna-172.svg", size: data.lightSize});
+  assert.equal(picture("CNS128", "PC12").file, "/planes/pilatus-pilatus-pc12.svg");
+  assert.equal(rules.airline(plane("aaaaaa", "CNS128", "PC12")), "");
 });
 
 test("Alaska's partners go by the right name", () => {
@@ -79,6 +82,15 @@ test("Alaska's partners go by the right name", () => {
   assert.equal(rules.picture(horizon, {}).file, "/planes/alaska-e175.svg");
   assert.equal(rules.airline(hawaiian), "hawaiian");
   assert.equal(rules.airline(plane("cccccc", "ASA1", "B738")), "alaska");
+});
+
+test("small planes come up by themselves only when asked for", () => {
+  const memory = new Memory(rules), skyhawk = plane("cccccc", "N137ME", "C172");
+  const one = follow(new Map(), [skyhawk], at, 10, T);
+  assert.equal(choose(one, memory, null, T, null), null);
+  assert.equal(choose(one, memory, null, T, null, true).plane.callsign, "N137ME");
+  const both = follow(new Map(), [skyhawk, plane("aaaaaa", "AAL9", "A321")], at, 10, T);
+  assert.equal(choose(both, memory, null, T, null, true).plane.callsign, "AAL9", "airliners still go first");
 });
 
 test("special planes first, then best catch, and picks stay up", () => {
