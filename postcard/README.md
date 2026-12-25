@@ -26,7 +26,7 @@ Each one works without the others.
 The project stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-**True to scale:** 50 aircraft.
+**True to scale:** 51 aircraft.
 
 - **Airbus:** A220-100 and -300; A300-600; A319, A320, A321 and neos; A330-200,
   -300 and -900neo; A350-900 and -1000; A380.
@@ -37,12 +37,12 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Private:** a Cessna Citation X, which also stands in for similar jets.
 - **Small:** a Cessna 172, which also stands in for the 150, 152, 182 and 206;
   a Cirrus SR22, also used for the SR20; a Pilatus PC-12; a
-  Grand Caravan; a Piper Cherokee, also used for the Warrior and Archer; a V-tail
-  Beechcraft Bonanza; and a King Air 350, also used for the 200.
+  Grand Caravan; a Piper Cherokee, also used for the Warrior and Archer; a Beechcraft
+  Bonanza with either tail; and a King Air 350, also used for the 200.
 - **Helicopters:** a Robinson R44, also used for the R66; and a Bell 407, also
   used for the JetRanger.
 
-**Real liveries:** 55 airlines, plus four regional brands, a generic
+**Real liveries:** 63 airlines, plus four regional brands, a generic
 private jet and one paint scheme for each small plane and helicopter.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
@@ -52,7 +52,8 @@ private jet and one paint scheme for each small plane and helicopter.
   KLM, Lufthansa, Discover, SWISS, Icelandair, Turkish Airlines, Emirates, Qatar
   Airways, Singapore Airlines, ANA, Japan Airlines, Korean Air, Air China,
   China Airlines, EVA Air, Cathay Pacific, Air New Zealand, Aeromexico,
-  Volaris, Avianca, Copa, Philippine Airlines, STARLUX, Qantas, ZIPAIR,
+  Volaris, Avianca, Copa, LATAM, Caribbean, TAP, Iberia, Austrian, Etihad, Air
+  India, Air Premia, Philippine Airlines, STARLUX, Qantas, ZIPAIR,
   Porter, WestJet, SAS, ITA Airways, El Al, Vietnam Airlines, China Eastern,
   China Southern, French bee, Fiji Airways, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
@@ -329,11 +330,12 @@ Airline names, logos and liveries are trademarks of their owners. They are here
 only to identify real aircraft, are not covered by the Apache license, and imply
 no endorsement. `postcard/marks.json` holds simplified outlines taken from
 [Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols) and, for
-FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). JSX, Discover and Sun
-Country were traced from their published logos. A few plain
+FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). JSX, Discover, Sun
+Country and Air Premia were traced from their published logos. A few plain
 words are set in Open Sans (SIL Open Font License). Alaska's tail was traced
 from the paint of a flight simulator model, so check its terms before reusing
 that one elsewhere. Hawaiian's tail, flowers and lei, Copa's globe, the Philippine
-sun, the Qantas kangaroo, and ZIPAIR's and Porter's names were traced from photographs, which
+sun, the Qantas kangaroo, Caribbean's tail, and the names of
+ZIPAIR, Porter and Caribbean were traced from photographs, which
 are not included. "Philippines" is set in Liberation Sans and
 "Frenchbee" in Figtree (both SIL Open Font License).
