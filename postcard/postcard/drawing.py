@@ -45,6 +45,12 @@ PAINTS = {
     "forest": (GREEN, BLACK, 3),
     "green": (GREEN, GREEN, 0),
     "yellow": (YELLOW, YELLOW, 0),
+    "burgundy": (RED, BLACK, 7),
+    "peacock": (BLUE, GREEN, 8),
+    "ember": (RED, YELLOW, 4),
+    "magenta": (RED, WHITE, 3),
+    "breeze": (BLUE, WHITE, 3),
+    "black": (BLACK, BLACK, 0),
 }
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
@@ -84,6 +90,7 @@ class Easel:
         self.stamps, self.edges = [], []
         self.hidden = []                 # stretches of cabin with no windows drawn
         self.tip = None                  # winglet paint, if not white
+        self.late = None                 # anything that goes on over the engines
         # hang the drawing from its highest point, nose near the right edge
         tops = [s * n - y * c for s, y in ((craft.place(s), y) for s, y in craft.body + craft.fin)]
         self.nose = (self.size[0] - 5, 3 - min(tops) * self.k)
@@ -172,9 +179,10 @@ class Easel:
             return line
         return min(line, self.at(front, high, fixed=True)[1] / BIG - 2.6)
 
-    def mark(self, name, front, base, cap, paints, script=False):
+    def mark(self, name, front, base, cap, paints, script=False, lift=None):
         """A real wordmark or logo whose right-hand end is `front` meters from
-        the nose, with capitals `cap` meters tall. Returns its other end."""
+        the nose, with capitals `cap` meters tall. Returns its other end.
+        `lift` keeps it off the windows; big titles replace them instead."""
         aft = front + MARKS[name]["wide"] * cap
         if self.k >= CLOSE:
             for role, loops in MARKS[name]["parts"]:
@@ -185,7 +193,7 @@ class Easel:
         wide = max(x for x, _ in dots) + 1   # snapping can change this: hold the front end
         right, line = (v / BIG for v in self.at(front, base, fixed=True))
         left, aft = round(right) - wide, front + wide / self.k
-        if cap < 1:                      # big titles replace the windows instead
+        if cap < 1 if lift is None else lift:
             line = self.clear_of_windows(line, front, base)
         # Climb one whole letter at a time: a step inside a letter looks broken.
         lean = math.tan(self.tilt)
@@ -217,7 +225,8 @@ class VectorEasel(Easel):
 
     COLORS = {"white": "#ffffff", "shade": "#d5d8dc", "metal": "#a9adb3", "dark": "#1c1b1e", "silver": "#e4e7ea",
               "slate": "#36495a",
-              "royal": "#304cb2", "cobalt": "#0a3fa3", "sky": "#6cace4", "gold": "#ffbf27", "haze": "#c9cdd2",
+              "royal": "#304cb2", "burgundy": "#662046", "peacock": "#00707f", "ember": "#f2541b",
+              "magenta": "#d6187e", "breeze": "#86b6ee", "black": "#141414", "cobalt": "#0a3fa3", "sky": "#6cace4", "gold": "#ffbf27", "haze": "#c9cdd2",
               "forest": "#00573d", "orange": "#f58220", "azure": "#1f86de", "mist": "#cfe4f5",
               "teal": "#7fd0d2", "lime": "#b5cf4f", "purple": "#4d148c", "orchid": "#b98ac9",
               "umber": "#351c15", "fur": "#9a5a2c", "tan": "#cf9355", "bark": "#4a2a18",
@@ -268,6 +277,11 @@ class VectorEasel(Easel):
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "marks.json"),
           encoding="utf-8") as _fh:
     MARKS = json.load(_fh)
+for _name in ("crane", "oryx", "titan"):  # these face forward on both sides of a plane
+    _wide = MARKS[_name]["wide"]
+    MARKS[_name] = {"wide": _wide, "parts": [
+        [role, [[[_wide - x, y] for x, y in loop] for loop in loops]]
+        for role, loops in MARKS[_name]["parts"]]}
 FINE = 8                                 # samples across each pixel
 
 

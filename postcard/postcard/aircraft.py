@@ -60,7 +60,7 @@ def _paint(e, livery, tail_paint):
     _openings(e, craft)
     e.shape(craft.tailplane, "shade" if craft.engine_first else "white")
     e.line(craft.tailplane + craft.tailplane[:1], "dark", LINE)
-    if craft.engine_first:
+    if craft.engine_first and not craft.ENGINES_LAST:
         _engine(e, craft, engine)
     if craft.split:
         e.shape(craft.split, "white")
@@ -74,27 +74,35 @@ def _paint(e, livery, tail_paint):
         if craft.split:
             e.shape(craft.split, e.tip)
     e.hairline(craft.wing + craft.wing[:1])
-    if not craft.engine_first:
+    if not craft.engine_first or craft.ENGINES_LAST:
         _engine(e, craft, engine)
+    if e.late:
+        e.late()
     return e
 
 
 def _engine(e, craft, paint):
-    if craft.core:
-        e.shape(craft.core, "metal")
-        e.line(craft.core, "dark", LINE)
-    if craft.pylon:
-        e.shape(craft.pylon, "white")
-    e.shape(craft.nacelle, paint)
-    e.shape(craft.lip, "metal" if paint in ("silver", "white", "royal") else "white")
-    e.line(craft.nacelle + craft.nacelle[:1], "dark", LINE)
+    inner = {part: getattr(craft, part) for part in ("nacelle", "lip", "core", "pylon")}
+    for engine in (inner, craft.OUTER):
+        if not engine:
+            continue
+        if engine["core"]:
+            e.shape(engine["core"], "metal")
+            e.line(engine["core"], "dark", LINE)
+        if engine["pylon"] and not craft.ENGINES_LAST:
+            e.shape(engine["pylon"], "white")
+        e.shape(engine["nacelle"], paint)
+        e.shape(engine["lip"], "metal" if paint in ("silver", "white", "royal") else "white")
+        e.line(list(engine["nacelle"]) + list(engine["nacelle"][:1]), "dark", LINE)
 
 
 def _openings(e, craft):
     # Whole windows only: none half hidden by the wing or a tail engine.
     cover = Image.new("L", e.img.size, 0)
     pen = ImageDraw.Draw(cover)
-    for part in (craft.wing, craft.nacelle):
+    for part in (craft.wing, craft.nacelle, craft.OUTER["nacelle"] if craft.OUTER else []):
+        if not part:
+            continue
         outline = [e.at(*p) for p in part + part[:1]]
         pen.polygon(outline, fill=255)
         pen.line(outline, fill=255, width=round(3.4 * BIG), joint="curve")
