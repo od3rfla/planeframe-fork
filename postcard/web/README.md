@@ -5,7 +5,8 @@ run a program. It is separate from the Pi version, which needs none of this.
 
 - **The browser** draws the postcards and keeps everything personal: the exact
   location, the name on the postcard, and what has flown over.
-- **One Cloudflare Worker** checks the invite and fetches flights.
+- **One Cloudflare Worker** checks the invite and passes flights along.
+- **A friend's own computer** can fetch the flights, with one pasted command.
 
 ## Put it online
 
@@ -58,10 +59,26 @@ done, `npx wrangler logout` removes the access from your computer.
 
 ## Flight data
 
-[adsb.fi](https://adsb.fi/) allows **personal, non-commercial use** and one request
-a second. All visitors share one queue that stays under that, and people near
-each other share one answer. Ask adsb.fi before sharing this beyond a few friends,
-and keep the credits on the page. Airline names and logos belong to their owners.
+Some free flight sources turn away requests from cloud servers like Cloudflare's.
+So a visitor's own computer can fetch the planes instead. The page shows one
+command to paste into Terminal or PowerShell. Every 20 seconds it asks
+[adsb.fi](https://adsb.fi/) for nearby planes and passes the list to the page.
+There is nothing to install, and closing the window stops it.
+
+- One feed covers everyone within about 10 miles, phones included.
+- The command holds a key that can only send planes for that one rounded spot. It
+  cannot open the page, and it lasts 180 days. Changing the invite ends it.
+- The command must keep running while people watch.
+- On your own domain, Cloudflare's **Bot Fight Mode** can block the command. If
+  its window shows a page of HTML, turn that off for this domain.
+
+When nobody nearby is running a feed, the Worker tries [adsb.lol](https://adsb.lol/)
+(open data, ODbL) and then [FlightPortrait](https://flightportrait.com/network)
+(non-commercial use, thinner coverage). If those fail, the page offers the command.
+
+adsb.fi is for personal, non-commercial use. Keep this among friends, ask them
+before going further, and keep the credits on the page. Airline names and logos
+belong to their owners.
 
 ## Working on it
 
