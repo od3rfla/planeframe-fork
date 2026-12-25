@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f0e3">
+<title>Flight postcard</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<script type="module" src="/app.js"></script>
+<main>
+  <header><h1>Flight postcard</h1><button id="place-button" class="quiet" hidden></button></header>
+
+  <section id="setup" class="card" hidden>
+    <h2>Where are you?</h2>
+    <p>Your exact spot stays on this device. Only a rough area, about 7 miles across, is used to look up planes.</p>
+    <button id="locate">Use my location</button>
+    <form id="airport-form">
+      <label>Or a nearby airport's code <input id="airport" maxlength="4" placeholder="JFK" autocapitalize="characters" autocomplete="off" required></label>
+      <button class="second">Go</button>
+    </form>
+    <div class="two">
+      <label>Name on the postcard <input id="place" maxlength="18" autocomplete="off"></label>
+      <label>How far to look
+        <select id="radius"><option value="5">5 miles, right overhead</option><option value="10">10 miles</option><option value="20">20 miles</option><option value="30">30 miles, a busy sky</option></select>
+      </label>
+    </div>
+    <p id="setup-note" class="note bad" role="alert" hidden></p>
+    <button id="setup-done" class="quiet" hidden>Done</button>
+  </section>
+
+  <div id="live" class="cols" hidden>
+    <section class="now">
+      <canvas id="card" role="img" aria-label="Waiting for a plane"></canvas>
+      <div class="row">
+        <button id="full">Full screen</button>
+        <button id="save" class="second" disabled>Share picture</button>
+        <button id="turn" class="quiet">Turn</button>
+      </div>
+      <p id="status" class="soft" role="status"></p>
+    </section>
+    <section>
+      <h2>In the sky now: <span id="count">0</span></h2>
+      <p class="soft">Most special first. Pick one to see its postcard.</p>
+      <ul id="sky" class="sky"></ul>
+    </section>
+  </div>
+  <footer>
+    <a href="https://adsb.fi/" rel="noreferrer">Live flight data: adsb.fi, for personal non-commercial use</a><br>
+    <a href="https://flightportrait.com/network" rel="noreferrer">Routes: (c) FlightPortrait network feeders and credited sources, ODbL 1.0</a><br>
+    Airline names and logos belong to their owners.
+  </footer>
+</main>
+</html>

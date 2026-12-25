@@ -1,5 +1,6 @@
 """Run from the postcard folder: python3 -m unittest"""
 import http.client
+import importlib.util
 import json
 import os
 import sqlite3
@@ -138,6 +139,21 @@ class PosterTests(unittest.TestCase):
                            "CRJ9": "rear", "AT76": "prop", "C172": "light",
                            "EC35": "helicopter", "": "narrow", "BCS3": "narrow"}.items():
             self.assertEqual(poster.kind_of(code), kind, code)
+
+
+class WebVersionTests(unittest.TestCase):
+    WEB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
+
+    def test_it_has_the_latest_rules_and_shapes(self):
+        """If this fails, run: python web/make_data.py"""
+        spec = importlib.util.spec_from_file_location("make_data", os.path.join(self.WEB, "make_data.py"))
+        make = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(make)
+        with open(os.path.join(self.WEB, "src", "data.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), json.loads(json.dumps(make.data())))
+        for kind, name in aircraft.FILE_NAMES.items():
+            with open(os.path.join(self.WEB, "public", "plain", name + ".svg"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), aircraft.svg(kind, "", "accent"), kind)
 
 
 class AircraftTests(unittest.TestCase):
