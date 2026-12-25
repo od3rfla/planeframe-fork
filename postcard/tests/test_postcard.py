@@ -206,6 +206,8 @@ class AircraftTests(unittest.TestCase):
                 ("CAL1", "B77L", "china-airlines"), ("JAL1", "B789", "japan-airlines"),
                 ("CPA1", "A359", "cathay-pacific"), ("CPA1", "B748", "cathay-pacific"),
                 ("QXE1", "E75L", "alaska"), ("ASA1", "E75L", "alaska"),
+                ("AVA1", "A20N", "avianca"), ("CMP1", "B39M", "copa"), ("PAL1", "A35K", "philippine-airlines"),
+                ("SJX1", "A359", "starlux"), ("QFA1", "B789", "qantas"), ("TZP1", "B788", "zipair"),
                 ("WJA1", "B738", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
@@ -263,7 +265,8 @@ class AircraftTests(unittest.TestCase):
     def test_wordmarks_are_crisp(self):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:
-            if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei"):
+            if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei",
+                        "copa-globe", "pal-sun", "kangaroo"):
                 continue                 # pictures, never drawn as lettering
             dots = hinted(name, 12)
             self.assertGreater(len(dots), 20, name)

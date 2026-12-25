@@ -8,9 +8,11 @@
 "ANA": "ana",
 "ANZ": "air-new-zealand",
 "ASA": "alaska",
+"AVA": "avianca",
 "BAW": "british-airways",
 "CAL": "china-airlines",
 "CCA": "air-china",
+"CMP": "copa",
 "CPA": "cathay-pacific",
 "DAL": "delta",
 "DLH": "lufthansa",
@@ -33,14 +35,18 @@
 "KLM": "klm",
 "MXY": "breeze",
 "OCN": "discover",
+"PAL": "philippine-airlines",
 "PDT": "american-eagle",
+"QFA": "qantas",
 "QTR": "qatar",
 "QXE": "alaska",
 "SCX": "sun-country",
 "SIA": "singapore",
+"SJX": "starlux",
 "SWA": "southwest",
 "SWR": "swiss",
 "THY": "turkish",
+"TZP": "zipair",
 "UAE": "emirates",
 "UAL": "united",
 "UCA": "united-express",
@@ -61,12 +67,14 @@
 "A19N": {
 "allegiant": "allegiant-a319",
 "american": "american-a319",
+"avianca": "avianca-a319",
 "delta": "delta-a319",
 "united": "united-a319",
 "volaris": "volaris-a319"
 },
 "A20N": {
 "aer-lingus": "aer-lingus-a320neo",
+"avianca": "avianca-a320neo",
 "delta": "delta-a320neo",
 "frontier": "frontier-a320neo",
 "lufthansa": "lufthansa-a320neo",
@@ -83,6 +91,8 @@
 "icelandair": "icelandair-a321neo",
 "jetblue": "jetblue-a321neo",
 "lufthansa": "lufthansa-a321neo",
+"philippine-airlines": "philippine-airlines-a321neo",
+"starlux": "starlux-a321neo",
 "turkish": "turkish-a321neo",
 "united": "united-a321neo",
 "volaris": "volaris-a321neo"
@@ -97,6 +107,8 @@
 "icelandair": "icelandair-a321neo",
 "jetblue": "jetblue-a321neo",
 "lufthansa": "lufthansa-a321neo",
+"philippine-airlines": "philippine-airlines-a321neo",
+"starlux": "starlux-a321neo",
 "turkish": "turkish-a321neo",
 "united": "united-a321neo",
 "volaris": "volaris-a321neo"
@@ -107,6 +119,7 @@
 "A319": {
 "allegiant": "allegiant-a319",
 "american": "american-a319",
+"avianca": "avianca-a319",
 "delta": "delta-a319",
 "united": "united-a319",
 "volaris": "volaris-a319"
@@ -116,6 +129,7 @@
 "air-canada": "air-canada-a320",
 "allegiant": "allegiant-a320",
 "american": "american-a320",
+"avianca": "avianca-a320",
 "delta": "delta-a320",
 "discover": "discover-a320",
 "frontier": "frontier-a320",
@@ -139,6 +153,7 @@
 "discover": "discover-a330-200",
 "hawaiian": "hawaiian-a330-200",
 "klm": "klm-a330-200",
+"qantas": "qantas-a330-200",
 "turkish": "turkish-a330-200"
 },
 "A333": {
@@ -152,12 +167,15 @@
 "eva-air": "eva-air-a330-300",
 "klm": "klm-a330-300",
 "lufthansa": "lufthansa-a330-300",
+"philippine-airlines": "philippine-airlines-a330-300",
+"qantas": "qantas-a330-300",
 "swiss": "swiss-a330-300",
 "turkish": "turkish-a330-300",
 "virgin-atlantic": "virgin-atlantic-a330-300"
 },
 "A339": {
 "delta": "delta-a330-900neo",
+"starlux": "starlux-a330-900neo",
 "virgin-atlantic": "virgin-atlantic-a330-900neo"
 },
 "A359": {
@@ -168,8 +186,10 @@
 "delta": "delta-a350-900",
 "emirates": "emirates-a350-900",
 "lufthansa": "lufthansa-a350-900",
+"philippine-airlines": "philippine-airlines-a350-900",
 "qatar": "qatar-a350-900",
 "singapore": "singapore-a350-900",
+"starlux": "starlux-a350-900",
 "swiss": "swiss-a350-900",
 "turkish": "turkish-a350-900"
 },
@@ -177,16 +197,20 @@
 "british-airways": "british-airways-a350-1000",
 "cathay-pacific": "cathay-pacific-a350-1000",
 "japan-airlines": "japan-airlines-a350-1000",
+"philippine-airlines": "philippine-airlines-a350-1000",
 "qatar": "qatar-a350-1000",
+"starlux": "starlux-a350-1000",
 "virgin-atlantic": "virgin-atlantic-a350-1000"
 },
 "A388": {
 "emirates": "emirates-a380",
 "korean": "korean-a380",
+"qantas": "qantas-a380",
 "singapore": "singapore-a380"
 },
 "B37M": {
 "alaska": "alaska-737-700",
+"copa": "copa-737-700",
 "southwest": "southwest-737-700",
 "united": "united-737-700"
 },
@@ -203,6 +227,7 @@
 "B39M": {
 "aeromexico": "aeromexico-737-max9",
 "alaska": "alaska-737-max9",
+"copa": "copa-737-max9",
 "icelandair": "icelandair-737-max9",
 "united": "united-737-max9"
 },
@@ -212,6 +237,7 @@
 },
 "B737": {
 "alaska": "alaska-737-700",
+"copa": "copa-737-700",
 "southwest": "southwest-737-700",
 "united": "united-737-700"
 },
@@ -219,6 +245,7 @@
 "aeromexico": "aeromexico-737-800",
 "alaska": "alaska-737-800",
 "american": "american-737-800",
+"copa": "copa-737-800",
 "delta": "delta-737-800",
 "japan-airlines": "japan-airlines-737-800",
 "southwest": "southwest-737-800",
@@ -304,6 +331,7 @@
 "japan-airlines": "japan-airlines-777-300er",
 "klm": "klm-777-300er",
 "korean": "korean-777-300er",
+"philippine-airlines": "philippine-airlines-777-300er",
 "qatar": "qatar-777-300er",
 "singapore": "singapore-777-300er",
 "swiss": "swiss-777-300er",
@@ -315,9 +343,11 @@
 "air-canada": "air-canada-787-8",
 "american": "american-787-8",
 "ana": "ana-787-8",
+"avianca": "avianca-787-8",
 "british-airways": "british-airways-787-8",
 "japan-airlines": "japan-airlines-787-8",
-"united": "united-787-8"
+"united": "united-787-8",
+"zipair": "zipair-787-8"
 },
 "B789": {
 "aeromexico": "aeromexico-787-9",
@@ -334,10 +364,12 @@
 "klm": "klm-787-9",
 "korean": "korean-787-9",
 "lufthansa": "lufthansa-787-9",
+"qantas": "qantas-787-9",
 "qatar": "qatar-787-9",
 "turkish": "turkish-787-9",
 "united": "united-787-9",
-"virgin-atlantic": "virgin-atlantic-787-9"
+"virgin-atlantic": "virgin-atlantic-787-9",
+"zipair": "zipair-787-9"
 },
 "B78X": {
 "ana": "ana-787-10",
