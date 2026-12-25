@@ -1391,10 +1391,10 @@ def porter(e, craft):
         for low in (.125, .09, .055):    # fine lines along the belly
             e.only_on(craft.body, lambda: e.line(
                 _along(craft, ((-.1, low), (.95, low))), "metal", max(1.0, .035 * e.k), fixed=True))
-    e.mark("porter", 7.4, craft.keel + (.31 if not small else .27) * rise, .62 if not small else .72,
+    e.mark("porter", 8.0, craft.keel + (.31 if not small else .27) * rise, .62 if not small else .72,
            {"ink": "blue" if small else "midnight"}, lift=False)
     if e.k >= 22:
-        e.mark("porter", 1.95, .43, .15, {"ink": "midnight"}, lift=False)
+        e.mark("porter", 2.45, .43, .15, {"ink": "midnight"}, lift=False)
     return "white"
 
 
