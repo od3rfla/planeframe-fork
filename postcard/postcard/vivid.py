@@ -137,7 +137,7 @@ def _aircraft(art, plane, details, accent, edge, k, layout):
     shape = aircraft.shape_for(plane["type"])
     if shape:
         livery = aircraft.livery_for(plane["callsign"], aircraft.SHAPES[shape],
-                                     details.get("sold_by", ""))
+                                     details.get("sold_by", ""), shape)
         picture, mask = aircraft.draw_color(shape, livery, round(wide * k), poster.CLIMB, accent, edge)
         box = mask.getbbox()
         picture, mask = picture.crop(box), mask.crop(box)

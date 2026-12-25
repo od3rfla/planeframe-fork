@@ -249,7 +249,7 @@ export async function draw(canvas, rules, flight, {wide, place, wideAt = 2}) {
   let left = x0;
   for (const [text, back, front] of [
     [flight.catch ? "TODAY'S BEST CATCH" : ("Seen over " + place).toUpperCase(), flight.catch ? GOLD : INK, flight.catch ? INK : PAPER],
-    [badge(plane, details).toUpperCase(), RED, PAPER]]) {
+    [badge(plane, details, rules).toUpperCase(), RED, PAPER]]) {
     if (!text) { continue; }
     const set = fit(d, text, "Bebas", 22, left === x0 ? 330 : x1 - left - 20, 12);
     d.fillStyle = back;

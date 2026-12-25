@@ -36,23 +36,27 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Regional:** Embraer E145, E170 and E175; CRJ200, CRJ700 and CRJ900.
 - **Private:** a Cessna Citation X, which also stands in for similar jets.
 
-**Real liveries:** 33 airlines, plus four regional brands and a generic
+**Real liveries:** 39 airlines, plus four regional brands and a generic
 private jet.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
-  Alaska, Allegiant, Breeze, Sun Country and JSX, with American Eagle, Delta
-  Connection and United Express.
+  Alaska, Hawaiian, Allegiant, Breeze, Sun Country and JSX, with American Eagle,
+  Delta Connection and United Express.
 - **Everywhere else:** British Airways, Virgin Atlantic, Aer Lingus, Air France,
   KLM, Lufthansa, Discover, SWISS, Icelandair, Turkish Airlines, Emirates, Qatar
-  Airways, Singapore Airlines, ANA, Korean Air, Air China, Air New Zealand,
-  Aeromexico, Air Canada and Air Canada Express.
+  Airways, Singapore Airlines, ANA, Japan Airlines, Korean Air, Air China,
+  China Airlines, EVA Air, Cathay Pacific, Air New Zealand, Aeromexico,
+  Volaris, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
 
 Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
 whoever sold the ticket. Every Frontier tail has a different animal; ours all
 carry Grizwald the Bear. JetBlue and Icelandair planes come in several paint
-schemes; ours all wear one. Alaska's 787s wear their own aurora paint. Sun Country and Atlas also fly planes painted for
-Amazon and DHL, which are drawn in Sun Country's and Atlas's own colors. Other
+schemes; ours all wear one. Horizon wears Alaska's colors, as does SkyWest when
+Alaska sold the ticket. Hawaiian flies under Alaska's callsign, so it is known by
+its aircraft: the A330, A321neo and 717. Alaska's 787s wear their own aurora
+paint. Sun Country and Atlas also fly planes painted for Amazon
+and DHL, which are drawn in Sun Country's and Atlas's own colors. Other
 airlines get the right shape with a plain colored tail, and other aircraft get
 a simpler drawing.
 
@@ -321,4 +325,5 @@ FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). JSX, Discov
 Country were traced from their published logos. A few plain
 words are set in Open Sans (SIL Open Font License). Alaska's tail was traced
 from the paint of a flight simulator model, so check its terms before reusing
-that one elsewhere.
+that one elsewhere. Hawaiian's tail, flowers and lei were traced from a
+photograph; the photograph itself is not included.

@@ -61,6 +61,25 @@ PAINTS = {
     "deep blue": (BLUE, BLUE, 0),
     "ba blue": (BLUE, BLUE, 0),
     "flag green": (GREEN, GREEN, 0),
+    "leaf": (GREEN, YELLOW, 6),
+    "pale leaf": (YELLOW, WHITE, 6),
+    "violet": (RED, BLUE, 7),
+    "pale violet": (WHITE, RED, 4, BLUE, 3),
+    "pale sky": (BLUE, WHITE, 8),
+    "grape": (BLUE, RED, 4, BLACK, 5),
+    "mauve": (BLUE, RED, 7, BLACK, 2),
+    "dusky pink": (RED, BLUE, 6),
+    "petal": (RED, WHITE, 6, BLUE, 3),
+    "rose": (RED, BLUE, 2),
+    "hibiscus": (YELLOW, RED, 5),
+    "lei": (WHITE, BLACK, 2),
+    "celadon": (WHITE, BLUE, 4, GREEN, 2),
+    "jade": (GREEN, GREEN, 0),
+    "pine": (GREEN, BLACK, 9),
+    "pine teal": (GREEN, BLACK, 5, BLUE, 5),
+    "crimson": (RED, BLACK, 4),
+    "lilac": (WHITE, BLUE, 6),
+    "pale lilac": (WHITE, BLUE, 3),
     "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
 FADE = 10                                # steps in Alaska's green and blue fades
@@ -68,6 +87,10 @@ PAINTS.update({"aurora %d" % n: (BLACK, GREEN, 5 + n) if n < 4 else (GREEN, BLAC
                (GREEN, WHITE, (n - 7) * 2) for n in range(FADE)})
 PAINTS.update({"dusk %d" % n: (BLUE, GREEN, 1 + n) if n < 7 else (GREEN, BLUE, 9 - n)
                for n in range(FADE)})
+PAINTS.update({"hula %d" % n: (RED, BLUE, 2 + n) if n < 6 else (BLUE, RED, 13 - n, BLACK, n - 4)
+               for n in range(FADE)})
+PAINTS.update({"blush %d" % n: (RED, WHITE, (0, 3, 6, 9, 12, 16)[n]) for n in range(6)})
+PAINTS.update({"twilight %d" % n: (WHITE, BLUE, max(0, 5 - n // 2)) for n in range(FADE)})
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 LINE = 1.15                              # outline, in screen pixels
@@ -260,9 +283,16 @@ class VectorEasel(Easel):
               "green": "#2e7d4f", "yellow": "#f2c230",
               "cyan": "#35b2e8", "sand": "#cba052", "plum": "#3b1a4d", "flag red": "#dd1f2d", "flag green": "#0a8f3d",
               "ice": "#6fd0f2", "vivid": "#0b62c6", "deep blue": "#10297c", "ba blue": "#0f4ea0",
-              "lagoon": "#0a7fb0"}
+              "lagoon": "#0a7fb0", "leaf": "#7ac20c", "pale leaf": "#cbe07f",
+              "violet": "#a23f9c", "pale violet": "#dca7d6", "pale sky": "#79bdea", "grape": "#46216f",
+              "mauve": "#7d2a8a", "dusky pink": "#a63a86", "petal": "#b8588f", "rose": "#c8125c",
+              "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da", "jade": "#00a14b", "pine": "#06331f",
+              "pine teal": "#00505a", "crimson": "#a5122b", "lilac": "#a3a9db", "pale lilac": "#cdd2f0",
+              "blush 0": "#d23a55", "blush 1": "#e2566f", "blush 2": "#ea7f93", "blush 3": "#f2a8b5",
+              "blush 4": "#f8cdd5", "blush 5": "#fffafa"}
     COLORS.update({"%s %d" % (name, n): _between(low, high, n / (FADE - 1)) for name, low, high in (
-        ("aurora", "#04231f", "#0aa696"), ("dusk", "#062f57", "#0aa696")) for n in range(FADE)})
+        ("aurora", "#04231f", "#0aa696"), ("dusk", "#062f57", "#0aa696"),
+        ("hula", "#b8125f", "#46216f"), ("twilight", "#b3b8e2", "#ffffff")) for n in range(FADE)})
 
     def __init__(self, craft, wide, tilt):
         super().__init__(craft, wide, tilt)

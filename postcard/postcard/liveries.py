@@ -368,22 +368,32 @@ def allegiant(e, craft):
 # -- Alaska ------------------------------------------------------------------
 # The portrait and the bands around it are traced outlines, already placed in
 # 737-800 meters.
+B737_FIN = ((39.4, 9.93), (37.7, 2.35), (32.7, 4.2))
+
+
 def alaska(e, craft):
     navy = "blue" if e.k < CLOSE else "navy"
 
     def bands():
         for color, edge in ASA_BANDS:
             line = _from_photo(craft, MAX_HOME, curve(edge, 4))
+            if not hasattr(craft, "HEART"):      # a slimmer body: still sweep right to the belly
+                low = min(y for _, y in line)
+                deep = (craft.crown - craft.keel) / (craft.crown - low)
+                line = [(s, y if y > craft.crown else craft.crown - (craft.crown - y) * deep) for s, y in line]
             e.shape(line + [(199, line[-1][1]), (199, line[0][1])], color or navy, fixed=True)
+
+    def place(points):                   # the same spot on the E175's fin
+        return _fit([(craft.place(s), y) for s, y in craft.FIN_FRAME], points, B737_FIN)
 
     def portrait():
         for role, loops in MARKS["alaska-tail"]["parts"]:
             if role != "face":
                 for loop in loops:
-                    e.shape(loop, role)
+                    e.shape(place(loop), role, fixed=True)
         for role, loops in MARKS["alaska-tail"]["parts"]:
             if role == "face":
-                e.loops(loops, "white", fixed=False)
+                e.loops([place(loop) for loop in loops], "white")
     _over_tail(e, craft, bands)
     e.only_on(craft.fin, portrait)
     e.tip = navy
@@ -1045,6 +1055,167 @@ def air_new_zealand(e, craft):
     return "white"
 
 
+# -- seen around San Francisco -------------------------------------------------
+# Volaris' cross of pixels, as squares counted forward from the back one and up
+# from the lowest. It sits where the photograph has it.
+VOLARIS_FIN = ((95, 36), (212, 545), (555, 403))
+VOLARIS_CROSS = ((3, 5, "pale sky"), (2, 4, "pale sky"), (3, 4, "silver"), (4, 4, "pale sky"),
+                 (0, 3, "slate"), (1, 3, "leaf"), (2, 3, "pale leaf"), (3, 3, "white"),
+                 (4, 3, "pale violet"), (5, 3, "violet"), (2, 2, "leaf"), (3, 2, "pale violet"),
+                 (4, 2, "violet"), (3, 1, "violet"), (3, 0, "slate"))
+
+
+def volaris(e, craft):
+    e.tip = "black"
+
+    def cross():
+        e.shape(craft.fin, "black")
+        for along, up, color in VOLARIS_CROSS:
+            left, low = 122 + 68.6 * along, 557 - 68.3 * up
+            e.shape(_fit(craft.FIN_FRAME, [(left, low), (left + 68.6, low), (left + 68.6, low - 68.3),
+                                           (left, low - 68.3)], VOLARIS_FIN), color)
+    e.only_on(craft.fin, cross)
+    cap = 1.20                           # one size on every length, as in life
+    aft = e.mark("volaris", 6.1, craft.keel + .45 * (craft.crown - craft.keel), cap, {"ink": "black"})
+    e.hidden.append((5.8, aft + .3))
+    return "violet"
+
+
+HAWAIIAN_FIN = ((76, 227), (158, 446), (307, 387.5))
+
+
+def hawaiian(e, craft):
+    grape = "grape"
+    (tip, high), base, lead = craft.FIN_FRAME
+    high = max(y for _, y in craft.fin)  # the A330-200's fin is taller than its family's
+    frame = [(craft.place(s), y) for s, y in ((tip, high), base, lead)]
+
+    def place(points):
+        return _fit(frame, points, HAWAIIAN_FIN)
+
+    def flowers(skip=()):
+        for role, loops in MARKS["hawaiian-flowers"]["parts"]:
+            if role not in skip:
+                paint = {"dusk": "dusky pink"}.get(role, role)
+                for loop in loops:
+                    e.shape(_along(craft, loop), paint, fixed=True)
+
+    def sunset():
+        e.shape(craft.fin, "hula 0")
+        for n in range(1, FADE):         # deepest at the root, and leaning with the fin
+            y = 268 + 14 * n
+            e.shape(place([(-200, y - 60), (600, y + 70), (600, 700), (-200, 700)]), "hula %d" % n,
+                    fixed=True)
+        # her hair: over the crown of her head, then down behind her neck
+        e.shape(place(curve([(140, 276), (158, 274), (176, 279), (193, 289), (205, 302), (211, 318)], 5)
+                      + [(190, 330), (165, 350), (165, 500), (60, 500), (60, 290)]), grape, fixed=True)
+
+    def portrait():
+        for role, loops in MARKS["hawaiian-tail"]["parts"]:
+            paint = {"flower": "hibiscus", "stamen": grape, "face": "white"}[role]
+            if role == "face":           # her features show the color behind
+                e.shape(place(max(loops, key=len)), grape, fixed=True)
+            elif role == "flower":       # and the flower runs off the fin
+                e.shape(place([(102, 288), (123, 347), (100, 347), (80, 288)]), paint, fixed=True)
+            e.loops([place(loop) for loop in loops], paint)
+    e.only_on(craft.body, lambda: [e.loops([_along(craft, loop) for loop in loops], "lei")
+                                   for _, loops in MARKS["hawaiian-lei"]["parts"]])
+    e.only_on(craft.body, flowers)
+    e.only_on(craft.fin, sunset)
+    e.only_on(craft.fin, lambda: flowers(skip=("grape",)))
+    _over_tail(e, craft, portrait)
+    _title(e, craft, "hawaiian", grape, .119, .235)
+    return "white"
+
+
+def _freighter(craft):
+    """777s of this length and four-engined jets carry only cargo for the
+    airlines below."""
+    return craft.UPPER is not None or abs(craft.length - 63.73) < .01
+
+
+def eva(e, craft):
+    e.tip = "jade"
+    if _freighter(craft):
+        e.hidden.append((0, 99))
+    line = ((.03, -.10), (.06, .07), (.10, .19), (.20, .28), (.30, .35), (.40, .40), (.50, .43),
+            (.60, .44), (.70, .43), (.80, .40), (.87, .40), (.95, .50), (1.02, .66))
+
+    def body():
+        _sweep(e, craft, ((.70, .30), (.73, .44), (.765, .53), (.788, .66), (.808, .87), (.815, 1.05)), "jade")
+        edge = curve(_along(craft, line), 5)
+        e.shape(edge + [(99, -9), (0, -9)], "pine", fixed=True)
+        e.line(edge, "ember", max(1.3, .13 * e.k), fixed=True)
+    e.only_on(craft.body, body)
+    e.shape(craft.fin, "jade")
+    _emblem(e, craft, "eva-globe", .56, (.60, .52), {"disc": "white", "line": "ember", "star": "jade"},
+            whole=True)
+    _title(e, craft, "eva-air", "jade", .168, .19 if e.k >= CLOSE else .25)
+    return "white"
+
+
+def china_airlines(e, craft):
+    navy = "blue" if e.k < CLOSE else "cobalt"
+    if _freighter(craft):
+        e.hidden.append((0, 99))
+    top = ((-.02, .52), (.05, .54), (.10, .51), (.15, .46), (.20, .37), (.27, .335), (.60, .335),
+           (.80, .31), (1.02, .31))
+
+    def body():
+        edge = curve(_along(craft, top), 5)
+        e.shape(edge + [(99, -9), (-9, -9)], "pale lilac", fixed=True)
+        e.shape([(s, y - .07 * (craft.crown - craft.keel)) for s, y in edge]
+                + [(99, -9), (-9, -9)], "lilac", fixed=True)
+        e.shape(curve(_along(craft, ((-.02, .32), (.05, .33), (.10, .29), (.14, .20), (.17, .08),
+                                     (.185, -.1))), 5) + [(-9, -9)], "white", fixed=True)
+        e.shape(_along(craft, ((-.02, .50), (.03, .465), (.07, .415), (.115, .335), (.07, .345),
+                               (.03, .355), (-.02, .36))), navy, fixed=True)
+
+    def fin():                           # a breath of lilac rising from the root
+        for n in range(FADE):
+            up = .44 * (1 - n / FADE)
+            e.shape(_fin(craft, [(-.2, up * .3), (1.6, up * 1.3), (1.6, -.4), (-.2, -.4)]),
+                    "twilight %d" % (FADE - 1 - n))
+    e.only_on(craft.body, body)
+    e.only_on(craft.fin, fin)
+    blossom = {"edge": "blush 0", "tone0": "blush 1", "tone1": "blush 2", "tone2": "blush 3",
+               "tone3": "blush 4", "tone4": "blush 5", "stamen": "crimson"}
+    _emblem(e, craft, "plum-blossom", .55, (.50, .38), blossom, whole=True)
+    _title(e, craft, "china-airlines", navy, .250, .155)
+    return "silver"
+
+
+def japan_airlines(e, craft):
+    _emblem(e, craft, "tsurumaru", .45, (.46, .37), {"ink": "flag red"})
+    aft = _title(e, craft, "japan-airlines", "black", .131, .172 if e.k >= CLOSE else .205)
+    spot = craft.WINDOWS[4] + .55, .19   # the rising sun after the name
+    e.shape([(aft + .9 + spot[1] * math.cos(math.radians(a)), spot[0] + spot[1] * math.sin(math.radians(a)))
+             for a in range(0, 360, 20)], "flag red", fixed=True)
+    return "white"
+
+
+def cathay(e, craft):
+    teal = "pine teal"
+    e.tip = teal
+    if craft.UPPER is not None:
+        e.hidden.append((0, 99))
+
+    rise = craft.crown - craft.keel      # a straight stripe, just under the windows
+    top = (craft.WINDOWS[3] - craft.keel) / rise - .035
+    e.only_on(craft.body, lambda: e.shape(
+        _along(craft, ((-.1, top), (1.1, top), (1.1, top - .31), (-.1, top - .31))), "celadon", fixed=True))
+    e.shape(craft.fin, teal)
+    e.only_on(craft.fin, lambda: e.shape(
+        _fin(craft, [(.955, .40), (.955, .93), (1.5, .93), (1.5, .40)]), "silver"))
+    _emblem(e, craft, "brushwing", .80, (.47, .46), {"ink": "white"}, whole=True)
+    if e.k >= CLOSE:
+        # just behind the cockpit, or below it on a 747
+        window = 3.5 if craft.UPPER else max(x for pane in craft.panes for x, _ in pane)
+        e.mark("brushwing", window + .12, craft.keel + (top - .165) * rise, .31 * rise, {"ink": teal})
+    _title(e, craft, "cathay-pacific", teal, .107, .165)
+    return "celadon"
+
+
 def plain(tail_paint):
     """The right shape in made-up paint: white, with a tail in the airline's color."""
     def dress(e, craft):
@@ -1065,7 +1236,7 @@ LIVERIES = {
     "frontier": (frontier, "BEAR", "A320 A321 A20N A21N"),
     "jetblue": (jetblue, "BILLBOARD", "A320 A321 A21N BCS3"),
     "allegiant": (allegiant, "BILLBOARD", "A319 A320 B38M"),
-    "alaska": (alaska, "HEART", "B737 B738 B739 B38M B39M"),
+    "alaska": (alaska, "ALASKA", "B737 B738 B739 B38M B39M E75L"),
     "alaska-787": (alaska_787, "AURORA", "B789"),
     "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
@@ -1094,9 +1265,15 @@ LIVERIES = {
     "ana": (ana, "FIN_FRAME", "B77W B789 B788 B78X"),
     "korean": (korean, "FIN_FRAME", "B789 B78X B77W B748 A388"),
     "air-new-zealand": (air_new_zealand, "FIN_FRAME", "B789 B77W"),
+    "volaris": (volaris, "BILLBOARD", "A319 A320 A321 A20N A21N"),
+    "hawaiian": (hawaiian, "FIN_FRAME", "A332 A21N B712"),
+    "eva-air": (eva, "FIN_FRAME", "B77W B772 B789 B78X A333"),
+    "china-airlines": (china_airlines, "FIN_FRAME", "B77W B772 A359 A333 A21N B744"),
+    "japan-airlines": (japan_airlines, "FIN_FRAME", "B77W B789 B788 A35K B763 B738"),
+    "cathay-pacific": (cathay, "FIN_FRAME", "A359 A35K B77W A333 B748"),
 }
 # Airlines whose 747-8s carry freight.
-FREIGHT = ("ups", "atlas")
+FREIGHT = ("ups", "atlas", "cathay-pacific")
 
 AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwest",
             "FFT": "frontier", "JBU": "jetblue", "AAY": "allegiant", "ASA": "alaska",
@@ -1107,20 +1284,26 @@ AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwes
             "JSX": "jsx",
             "UAE": "emirates", "CCA": "air-china", "VIR": "virgin-atlantic", "AFR": "air-france",
             "KLM": "klm", "SWR": "swiss", "THY": "turkish", "SIA": "singapore", "ANA": "ana",
-            "KAL": "korean", "ANZ": "air-new-zealand",
+            "KAL": "korean", "ANZ": "air-new-zealand", "HAL": "hawaiian",
+            "VOI": "volaris", "EVA": "eva-air", "CAL": "china-airlines", "JAL": "japan-airlines",
+            "CPA": "cathay-pacific",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
-            "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express"}
+            "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express",
+            "QXE": "alaska"}
 # Republic, SkyWest and others fly for several; the ticket says which.
-SOLD_BY = {"AA": "american-eagle", "DL": "delta-connection", "UA": "united-express"}
-BRANDS = {"american-eagle": "American Eagle", "delta-connection": "Delta Connection",
+SOLD_BY = {"AA": "american-eagle", "DL": "delta-connection", "UA": "united-express", "AS": "alaska"}
+# Hawaiian flies under Alaska's callsign. Alaska has none of these types itself.
+FLOWN_AS = {"ASA": {"A21N": "hawaiian", "A332": "hawaiian", "B712": "hawaiian"}}
+BRANDS = {"alaska": "Alaska Airlines", "hawaiian": "Hawaiian Airlines",
+          "american-eagle": "American Eagle", "delta-connection": "Delta Connection",
           "united-express": "United Express",
           "air-canada-express": "Air Canada Express"}
 
 
-def brand_for(callsign, sold_by=""):
-    """Livery name for a flight, or ""."""
-    known = AIRLINES.get(callsign[:3], "")
+def brand_for(callsign, sold_by="", kind=""):
+    """Livery name for a flight, or "". `kind` is the aircraft type."""
+    known = FLOWN_AS.get(callsign[:3], {}).get(kind) or AIRLINES.get(callsign[:3], "")
     if known or callsign[:3] not in ("RPA", "SKW", "ASH"):
         return known
     return SOLD_BY.get(sold_by, "")
@@ -1133,12 +1316,12 @@ def sold_as(callsign, sold_by=""):
     return codes.get(brand_for(callsign, sold_by), "")
 
 
-def livery_for(callsign, craft, sold_by=""):
+def livery_for(callsign, craft, sold_by="", kind=""):
     if hasattr(craft, "PRIVATE"):
         return "private"
-    name = brand_for(callsign, sold_by)
+    name = brand_for(callsign, sold_by, kind)
     if name == "delta-connection" and not (hasattr(craft, "DELTA") or hasattr(craft, "TINY")):
         return ""
     if name == "alaska" and hasattr(craft, "AURORA"):
         name = "alaska-787"
-    return name if name and hasattr(craft, LIVERIES[name][1]) else ""
+    return name if name in LIVERIES and hasattr(craft, LIVERIES[name][1]) else ""
