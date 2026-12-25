@@ -645,6 +645,28 @@ def bonanza(e, craft):
     return _small(e, craft, paint, "metal")
 
 
+def bonanza_36(e, craft):
+    def paint():
+        e.shape([(0, .6), (0, -.01), (.5, .0), (1.2, .09), (1.9, .20), (2.12, .29), (2.0, .34), (1.60, .36), (1.4, .8)], "red")
+        # red below, black above, crossing over on the way to the tail
+        e.shape(curve([(.42, -.36), (.9, -.29), (1.6, -.14), (2.5, .02), (3.4, .08), (4.5, .06)], 5)
+                + curve([(3.4, .03), (2.5, -.05), (1.6, -.24), (.9, -.43), (.42, -.50)], 5), "red")
+        e.shape(curve([(.95, -.13), (1.7, .02), (2.6, .12), (3.6, .15), (4.8, .12), (5.9, .12), (6.8, .20), (7.8, .42)], 5)
+                + curve([(7.8, .28), (6.8, .11), (5.9, .06), (4.8, .07), (3.6, .10), (2.6, .07), (1.7, -.02), (.95, -.13)], 5), "dark")
+        e.shape(curve([(4.6, .17), (5.6, .22), (6.4, .32), (7.1, .52), (7.8, .86)], 5)
+                + curve([(7.8, .66), (7.1, .38), (6.4, .23), (5.6, .17), (4.6, .17)], 5), "red")
+        e.shape(curve([(5.0, .01), (6.0, -.01), (7.0, .06), (8.4, .22)], 5) + curve([(8.4, .12), (7.0, -.02), (6.0, -.05), (5.0, .01)], 5),
+                "red")
+
+    def tail():
+        e.shape([(6.6, .34), (7.15, .52), (8.6, 1.10), (8.6, .84), (7.3, .42)], "red")
+        e.shape([(6.9, .55), (7.3, .70), (8.6, 1.32), (8.6, 1.20), (7.3, .63)], "dark")
+        e.shape([(7.2, .20), (7.6, .36), (8.6, .72), (8.6, .40), (7.6, .20)], "dark")
+    e.only_on(craft.fin, tail)
+    e.late = lambda: _wing_in(e, craft, "white", "metal")
+    return _small(e, craft, paint, "metal")
+
+
 def king_air(e, craft):                  # Wheels Up's sweep of blue
     top = curve([(.9, .27), (1.8, .42), (2.78, .59), (4.31, .82), (5.84, 1.07), (7.38, 1.27)], 5)
     low = curve([(.9, .25), (2.79, .42), (4.63, .50), (6.37, .47), (8.94, .41), (10.98, .50), (13.0, .77)], 5)
@@ -1641,6 +1663,12 @@ def _curved(craft, *points):
     return curve(_along(craft, points), 5)
 
 
+def _past_door(craft, share):
+    """`share` of the length, or a little more if the front door is in the way."""
+    door, across = craft.doors[0][:2]
+    return max(share, ((door if craft.DOORS_AS_BUILT else craft.place(door)) + across + .25) / craft.length)
+
+
 def _on_nacelles(e, craft, paint):
     """Runs paint(place) on each engine; `place` takes shares of the engine:
     back from its lip, and up from its lowest point."""
@@ -2060,6 +2088,272 @@ def fiji(e, craft):
     return "white"
 
 
+CARIBBEAN_FIN = ((103, 62), (228, 512), (520.9, 402.2))
+
+
+def caribbean(e, craft):
+    place = _pinned(craft, CARIBBEAN_FIN)
+    e.tip = "calypso"
+
+    def carnival():
+        e.shape(place([(236, 560), (262, 545), (330, 560), (290, 650), (240, 625)]), "carnival purple", fixed=True)
+        e.shape(place([(284, 545), (400, 540), (412, 560), (385, 600), (340, 650), (296, 636)]), "carnival red", fixed=True)
+        e.shape(place([(412, 560), (424, 553), (384, 612), (372, 606)]), "carnival sky", fixed=True)
+        e.shape(place([(282, 560), (296, 560), (340, 660), (322, 660)]), "carnival lime", fixed=True)
+        for color, loops in MARKS["carnival"]["parts"]:
+            e.loops([place(loop) for loop in loops], "carnival " + color)
+    _over_tail(e, craft, carnival)
+    _title(e, craft, "caribbean", "calypso", .165, .165 if e.k >= CLOSE else .20)
+    return "calypso"
+
+
+LATAM_FIN = ((113, 45), (224, 340), (367.2, 247.9))
+
+
+def latam(e, craft):
+    place = _pinned(craft, LATAM_FIN)
+
+    def ribbon():
+        e.shape(place([(100, 80), (133, 91), (225, 129)] + curve([(225, 129), (245, 137), (270, 152), (294, 174)], 4)
+                      + [(378, 275), (325, 254), (229, 215)] + curve([(229, 215), (200, 203), (180, 190), (161, 168)], 4)),
+                "latam navy", fixed=True)
+        e.shape(place([(131, 88), (203, 75), (245, 125), (225, 129)]), "latam red", fixed=True)
+        e.shape(place([(181, 227), (275, 264), (405, 320), (445, 364), (492, 415), (540, 468), (440, 426), (350, 390),
+                       (290, 366), (243, 342)] + curve([(243, 342), (228, 331), (217, 318), (208, 303)], 4)),
+                "latam navy", fixed=True)
+        e.shape(place([(180, 225), (229, 215), (325, 253), (275, 264)]), "latam red", fixed=True)
+    _over_tail(e, craft, ribbon)
+    rise = craft.crown - craft.keel
+    size = .43 * rise
+    front = _past_door(craft, .117) * craft.length
+    base = craft.keel + .46 * rise
+    e.hidden.append((front - .3, front + MARKS["latam-mark"]["wide"] * size + .2))
+    aft = e.mark("latam-mark", front, base, size, {"red": "latam red", "navy": "latam navy"}, script=True)
+    e.mark("latam", aft + .07 * rise, max(craft.WINDOWS[4] + .06 * rise, base + .23 * rise),
+           (.16 if e.k >= CLOSE else .18) * rise, {"ink": "latam navy"}, lift=True)
+    return "white"
+
+
+ETIHAD_FIN = ((52, 56), (258, 415), (501.5, 313.9))
+# The facets, in the photograph's pixels: fin first, then the cabin behind the wing.
+ETIHAD_FIN_FACETS = (
+    ("desert brown", ((52, 56), (60, 20), (180, 20), (260, 80), (222, 96), (218, 150))),
+    ("desert gold", ((30, 40), (52, 56), (218, 150), (135, 202), (90, 200))),
+    ("desert dark", ((222, 96), (290, 110), (330, 160), (300, 162), (218, 150))),
+    ("desert dark", ((218, 150), (204, 260), (163, 250), (120, 250), (135, 202))),
+    ("desert pale", ((218, 150), (300, 162), (280, 208))), ("desert mist", ((218, 150), (280, 208), (250, 270), (204, 260))),
+    ("desert sand", ((300, 162), (360, 190), (343, 200), (321, 236), (280, 208))),
+    ("desert dark", ((280, 208), (321, 236), (250, 270))), ("desert brown", ((321, 236), (276, 320), (250, 270))),
+    ("desert brown", ((163, 250), (204, 260), (198, 312), (170, 320), (130, 250))),
+    ("desert gold", ((204, 260), (248, 271), (208, 327), (190, 340), (198, 312))),
+    ("desert mist", ((248, 271), (276, 320), (208, 327))),
+    ("desert pale", ((343, 200), (400, 200), (386, 240), (321, 236))), ("desert mist", ((321, 236), (386, 240), (354, 298))),
+    ("desert dark", ((386, 240), (430, 230), (470, 290), (446, 292), (354, 298))),
+    ("desert sand", ((321, 236), (354, 298), (276, 320))), ("desert pale", ((354, 298), (386, 373), (276, 320))),
+    ("desert sand", ((354, 298), (446, 292), (386, 373))),
+    ("desert pale", ((446, 292), (480, 290), (560, 350), (500, 352), (386, 373))),
+    ("desert sand", ((208, 327), (276, 320), (230, 367), (200, 370), (180, 330))),
+    ("desert mist", ((276, 320), (386, 373), (230, 367))),
+    ("desert gold", ((200, 367), (230, 367), (386, 373), (276, 420), (230, 430))))
+ETIHAD_CABIN_FACETS = (
+    ("desert mist", ((250, 430), (276, 420), (388, 373), (402, 412), (403, 487), (225, 480))),
+    ("desert brown", ((120, 420), (250, 430), (200, 480), (120, 500))),
+    ("desert dark", ((250, 430), (225, 482), (403, 487), (470, 560), (150, 560), (200, 480))),
+    ("desert pale", ((388, 373), (528, 433), (402, 412))), ("desert mist", ((530, 352), (560, 320), (670, 320), (660, 365), (614, 392))),
+    ("desert pale", ((528, 433), (614, 392), (650, 485))), ("desert mist", ((528, 433), (403, 487), (440, 560), (470, 540))),
+    ("desert brown", ((528, 433), (650, 485), (690, 580), (490, 580), (500, 525))),
+    ("desert gold", ((650, 485), (695, 580), (500, 580), (560, 520))),
+    ("desert brown", ((745, 560), (800, 505), (806, 560))), ("desert brown", ((730, 310), (735, 331), (845, 338), (830, 310))),
+    ("desert pale", ((845, 338), (1130, 292), (1130, 270), (900, 290), (830, 318))))
+
+
+def etihad(e, craft):
+    place = _pinned(craft, ETIHAD_FIN)
+    e.tip = "desert gold"
+
+    def cabin():
+        for n, high in enumerate((1.2, .93, .80, .64, .49, .35, .22, .10)):       # light rolling off metal
+            e.shape(_along(craft, ((-.1, high), (1.1, high), (1.1, -.5), (-.1, -.5))), "champagne %d" % n, fixed=True)
+        for color, points in ETIHAD_CABIN_FACETS:
+            e.shape(_along(craft, [((1963 - x) / 1815, 1 - (y - 350 + .11 * (x - 600)) / 200) for x, y in points]),
+                    color, fixed=True)
+
+    def tail():
+        e.shape(craft.fin, "desert pale")
+        for color, points in ETIHAD_FIN_FACETS:
+            e.shape(place(points), color, fixed=True)
+    e.only_on(craft.body, cabin)
+    e.only_on(craft.fin, tail)
+    rise = craft.crown - craft.keel
+    cap = (.15 if craft.UPPER else .185) * rise
+    if craft.UPPER:                      # between the two decks
+        base = craft.WINDOWS[4] + .06 * rise
+    else:
+        base = craft.WINDOWS[4] + .07 * rise
+    ink = {"ink": "desert bronze" if e.k >= CLOSE else "desert dark"}
+    aft = e.mark("etihad-arabic", .112 * craft.length, base, cap * 1.25, ink, script=True)
+    e.mark("etihad", aft + .13 * rise, base, cap, ink, lift=True)
+    return "white"
+
+
+AIR_INDIA_FIN = ((66, 23), (186, 264), (318.5, 195.8))
+
+
+def air_india(e, craft):
+    place = _pinned(craft, AIR_INDIA_FIN)
+    e.tip = "vista bronze"
+
+    def flower(x, y):
+        for n in range(12):
+            a, near, far = math.radians(30 * n + 12), 3.4, 11.5 if n % 2 else 9.5
+            e.line(place([(x + near * math.cos(a), y + near * math.sin(a)), (x + far * math.cos(a), y + far * math.sin(a))]),
+                   "vista shade", .75 * math.dist(*place([(0, 0), (0, 1)])) * e.k * 1.2, fixed=True)
+
+    def tail():
+        for color, points in (
+                ("vista red", ((60, 36), (196, 79), (210, 118), (175, 109), (80, 78))),
+                ("vista shade", ((196, 79), (210, 118), (175, 109))),
+                ("vista gold", ((80, 78), (232, 125), (283, 262), (290, 300), (262, 300), (211, 150), (95, 113))),
+                ("vista bronze", ((232, 125), (283, 262), (290, 300), (262, 300), (211, 150))),
+                ("vista red", ((95, 113), (211, 150), (262, 300), (180, 300))),
+                ("vista purple", ((245, 162), (280, 172), (316, 262), (322, 300), (292, 300), (283, 262))),
+                ("vista violet", ((262, 195), (280, 172), (300, 222), (285, 262)))):
+            e.shape(place(points), color, fixed=True)
+        if e.k >= CLOSE:                 # the woven stars
+            for spot in ((150, 154), (168, 178), (186, 201), (203, 224), (220, 247), (157, 202), (175, 227), (193, 251),
+                         (194, 174)):
+                flower(*spot)
+
+    def body():
+        rear = ((1.1, 1.1), (1.1, -.4))
+        for color, line in (("vista purple", ((.890, 1.1), (.878, .97), (.869, .80), (.867, .60), (.870, .42), (.878, .25))),
+                            ("vista gold", ((.905, 1.1), (.897, .97), (.891, .80), (.890, .60), (.893, .42), (.900, .25))),
+                            ("vista red", ((.925, 1.1), (.918, .97), (.913, .80), (.912, .60), (.915, .42), (.922, .25)))):
+            e.shape(_curved(craft, *line) + _along(craft, rear[::-1]), color, fixed=True)
+        # a red keel, edged in gold
+        e.shape(_curved(craft, (.72, -.3), (.705, .02), (.692, .09), (.677, .14), (.655, .155))
+                + _curved(craft, (.25, .155), (.238, .145), (.231, .11), (.227, .02), (.225, -.3)), "vista red", fixed=True)
+        e.line(_curved(craft, (.80, -.02), (.775, .07), (.755, .15), (.74, .18), (.715, .195))
+               + _curved(craft, (.205, .195), (.188, .18), (.175, .13), (.167, .05), (.162, -.05)),
+               "vista gold", max(1.6, .15 * e.k), fixed=True)
+    e.only_on(craft.body, body)
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "air-india", "vista red", .118, .30, .50)
+    _on_nacelles(e, craft, lambda at: e.shape(at(((.10, -.1), (.17, -.1), (.17, 1.1), (.10, 1.1))), "vista gold", fixed=True))
+    return "vista red"
+
+
+TAP_FIN = ((50, 23), (116, 312), (308.1, 231.7))
+
+
+def tap(e, craft):
+    place = _pinned(craft, TAP_FIN)
+    e.tip = "tap lime"
+
+    def tail():
+        e.shape(place([(30, 0), (119, 0), (117, 330), (100, 330)]), "tap lime", fixed=True)
+        e.shape(place([(119, 0), (140, 28), (198, 103), (198, 148), (236, 148), (297, 221)]
+                      + curve([(297, 221), (285, 226), (265, 229), (240, 229)], 4) + [(198, 229), (197, 330), (117, 330)]),
+                "tap red", fixed=True)
+        if e.k >= CLOSE:                 # reads up the tail
+            wide = MARKS["air-portugal"]["wide"]
+            for _, loops in MARKS["air-portugal"]["parts"]:
+                e.loops([place([(168 - 24 * y, 303 - 200 * x / wide) for x, y in loop]) for loop in loops], "white")
+    e.only_on(craft.fin, tail)
+    rise = craft.crown - craft.keel
+    front, size = .128 * craft.length, .90 * rise
+
+    def letters():
+        aft = front + MARKS["tap"]["wide"] * size
+        at = lambda loop: [(aft - x * size, craft.keel + .05 * rise + y * size) for x, y in loop]
+        for role, loops in MARKS["tap"]["parts"]:
+            e.loops([at(loop) for loop in loops], {"lime": "tap lime", "green": "tap lime", "red": "tap red",
+                                                   "dark": "tap red"}[role])
+        # the bent ribbons that shade the T and the P
+        e.shape(at(curve([(.50, 1), (.475, .66), (.39, .32), (.21, 0)], 5) + curve([(.49, 0), (.63, .32), (.70, .66), (.71, 1)], 5)),
+                "tap green", fixed=True)
+        e.shape(at(curve([(.95, 1), (1.03, .66), (1.12, .32), (1.21, 0)], 5) + [(.935, 0), (.935, 1)]), "tap shade", fixed=True)
+    e.only_on(craft.body, letters)
+    aft = front + MARKS["tap"]["wide"] * size
+    if e.k < CLOSE:
+        e.hidden.append((front, aft))
+    room = max(.10, (craft.crown - craft.WINDOWS[4] - .165 * rise) * .35)
+    e.mark("air-portugal", aft + .25 * rise, craft.WINDOWS[4] + room, .165 * rise, {"ink": "dark"}, lift=True)
+    return "white"
+
+
+PREMIA_FIN = ((53, 40), (185, 325), (343.6, 236.0))
+
+
+def premia(e, craft):
+    place = _pinned(craft, PREMIA_FIN)
+
+    def pill(x, top, low, half=34):
+        ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(180, 361, 15)]
+        return [(x - 1 + half * a, top + half * b) for a, b in ring] + [(x + 2 - half * a, low - half * b) for a, b in ring]
+
+    def tail():
+        e.shape(craft.fin, "premia navy")
+        for x, top, low in ((127, 206, 244), (220, 200, 239), (312, 194, 234)):
+            e.shape(place(pill(x, top, low)), "premia red", fixed=True)
+        e.shape(place([(135, 38), (152, 38), (400, 270), (375, 275), (355, 262)]), "silver", fixed=True)
+    e.only_on(craft.body, lambda: _sweep(e, craft, (
+        (.58, -.09), (.612, -.02), (.655, .09), (.690, .22), (.722, .38), (.752, .58), (.778, .78), (.806, .97), (.830, 1.10)),
+        "premia navy"))
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "air-premia", "premia navy", .125, .19 if e.k >= CLOSE else .21)
+    return "premia navy"
+
+
+AUSTRIAN_FIN = ((81, 27), (200, 320), (353.1, 228.5))
+
+
+def austrian(e, craft):
+    place = _pinned(craft, AUSTRIAN_FIN)
+
+    def tail():
+        e.shape(place([(60, 0), (145, 20), (245, 131)] + curve([(245, 131), (205, 137), (170, 144), (110, 158)], 4)), "scarlet",
+                fixed=True)
+        e.shape(place(curve([(160, 306), (230, 275), (300, 254), (351, 244)], 4) + [(395, 285), (425, 300), (420, 340), (180, 340)]),
+                "scarlet", fixed=True)
+        wide = MARKS["austrian-arrow"]["wide"]
+        for _, loops in MARKS["austrian-arrow"]["parts"]:
+            e.loops([place([(176 + 109 * x / wide, 242 - 60 * y) for x, y in loop]) for loop in loops], "scarlet")
+    e.only_on(craft.body, lambda: _sweep(e, craft, (
+        (.85, -.08), (.838, .08), (.825, .25), (.808, .47), (.785, .72), (.758, .90), (.728, 1.0), (.69, 1.10)), "scarlet"))
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "austrian", "scarlet", _past_door(craft, .130), .37, .53)
+    return "white"
+
+
+IBERIA_FIN = ((66, 38), (187, 308), (335.2, 231.6))
+
+
+def iberia(e, craft):
+    place = _pinned(craft, IBERIA_FIN)
+    e.tip = "scarlet"
+    ahead = place([(385, 290)])[0][0] / craft.length - 0.8193      # meet the fin, whatever the shape
+
+    def tail():
+        e.shape(place([(40, 20), (160, 40), (229, 128)] + curve([(229, 128), (200, 116), (160, 101), (120, 89), (70, 80)], 4)),
+                "sunshine", fixed=True)
+        e.shape(place(curve([(80, 115), (150, 121), (200, 134), (240, 150), (265, 168), (290, 196)], 4)
+                      + [(385, 290), (400, 340), (180, 340)]), "scarlet", fixed=True)
+    e.only_on(craft.body, lambda: e.shape(
+        _curved(craft, *[(s + ahead, h) for s, h in (
+            (.832, 1.08), (.815, .93), (.792, .60), (.768, .30), (.750, .10), (.735, -.08))])
+        + _curved(craft, (.86, -.08), (.885, .38), (.905, .52), (.925, .75), (.955, 1.08)), "scarlet", fixed=True))
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "iberia", "scarlet", .178, .185 if e.k >= CLOSE else .20)
+
+    def badge(at):
+        for role, loops in MARKS["iberia-flag"]["parts"]:
+            e.loops([at([(.56 - x * .15, .33 + y * .26) for x, y in loop]) for loop in loops],
+                    {"red": "scarlet", "yellow": "sunshine"}[role])
+    _on_nacelles(e, craft, badge)
+    return "white"
+
+
 def plain(tail_paint):
     """The right shape in made-up paint: white, with a tail in the airline's color."""
     def dress(e, craft):
@@ -2087,6 +2381,7 @@ LIVERIES = {
     "private": (private, "PRIVATE", "C750"), "skyhawk": (skyhawk, "PRIVATE", "C172"),
     "cirrus": (cirrus, "PRIVATE", "SR22"), "caravan": (caravan, "PRIVATE", "C208"),
     "cherokee": (cherokee, "PRIVATE", "P28A"), "bonanza": (bonanza, "PRIVATE", "BE35"),
+    "bonanza-36": (bonanza_36, "PRIVATE", "BE36"),
     "king-air": (king_air, "PRIVATE", "B350"), "robinson": (robinson, "PRIVATE", "R44"), "bell": (bell, "PRIVATE", "B407"),
     "pilatus": (pilatus, "PRIVATE", "PC12"),
     "british-airways": (british, "BILLBOARD", "B772 B77W B788 B789 B78X A35K"),
@@ -2134,6 +2429,14 @@ LIVERIES = {
     "china-eastern": (china_eastern, "FIN_FRAME", "B77W B772 A359 A333"),
     "china-southern": (china_southern, "FIN_FRAME", "B77W B772 B789 A359"),
     "french-bee": (french_bee, "FIN_FRAME", "A359 A35K"),
+    "caribbean": (caribbean, "HEART", "B38M B738"),
+    "latam": (latam, "FIN_FRAME", "B788 B789 B763 B77W A319 A320 A321 A20N A21N"),
+    "etihad": (etihad, "FIN_FRAME", "A35K A388 B789 B78X B77W"),
+    "air-india": (air_india, "FIN_FRAME", "A359 A35K B788 B789 B77W B772 A20N A21N A320"),
+    "tap": (tap, "FIN_FRAME", "A21N A20N A339 A332 A321 A320 A319"),
+    "air-premia": (premia, "AURORA", "B789"),
+    "austrian": (austrian, "FIN_FRAME", "B789 B788 B772 B763 A320 A321 A20N"),
+    "iberia": (iberia, "FIN_FRAME", "A359 A333 A332 A319 A320 A321 A20N A21N"),
     "fiji-airways": (fiji, "FIN_FRAME", "A359 A333 A332"),
 }
 # Airlines whose 747-8s carry freight.
@@ -2155,6 +2458,10 @@ AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwes
             "SAS": "sas", "ITY": "ita-airways", "ELY": "el-al", "WJA": "westjet", "HVN": "vietnam-airlines",
             "CES": "china-eastern", "CKK": "china-eastern", "CSN": "china-southern", "CSG": "china-southern",
             "FBU": "french-bee", "FJI": "fiji-airways",
+            "BWA": "caribbean", "ETD": "etihad", "AIC": "air-india", "TAP": "tap", "APZ": "air-premia", "AUA": "austrian",
+            "IBE": "iberia", "IBS": "iberia",
+            # LATAM's Chile, Brazil, Peru, Ecuador, Colombia and Paraguay arms
+            "LAN": "latam", "TAM": "latam", "LPE": "latam", "LNE": "latam", "ARE": "latam", "LAP": "latam",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
             "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express",

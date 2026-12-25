@@ -162,7 +162,7 @@ class AircraftTests(unittest.TestCase):
                "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68, "E295": 41.50,
                "B712": 37.81, "B788": 56.72, "B789": 62.81,
                "BCS1": 35.00, "BCS3": 38.71, "B752": 47.32, "B763": 54.94, "A306": 54.08,
-               "C750": 22.05, "C172": 8.28, "SR22": 7.92, "PC12": 14.40, "C208": 12.68, "P28A": 7.16, "BE35": 8.05, "B350": 14.22,
+               "C750": 22.05, "C172": 8.28, "SR22": 7.92, "PC12": 14.40, "C208": 12.68, "P28A": 7.16, "BE35": 8.05, "BE36": 8.38, "B350": 14.22,
                "R44": 11.66 - .73, "B407": 12.70 - .82,      # to the hub of the tail rotor "B753": 54.47, "B764": 61.37, "B78X": 68.28, "B772": 63.73,
                "B77W": 73.86, "A332": 58.82, "A333": 63.66, "A339": 63.66, "A359": 66.80,
                "A35K": 73.79, "B744": 70.66, "CRJ2": 26.77, "MD11": 61.21}
@@ -206,7 +206,7 @@ class AircraftTests(unittest.TestCase):
                 ("ANZ1", "B789", "air-new-zealand"),
                 ("EJA1", "C750", "private"), ("N137ME", "C172", "skyhawk"),
                 ("N7SA", "SR22", "cirrus"), ("CNS128", "PC12", "pilatus"),
-                ("N728MV", "C208", "caravan"), ("N6848J", "P28A", "cherokee"), ("N1", "BE35", "bonanza"),
+                ("N728MV", "C208", "caravan"), ("N6848J", "P28A", "cherokee"), ("N1", "BE35", "bonanza"), ("N2BH", "BE36", "bonanza-36"),
                 ("N826UP", "B350", "king-air"), ("N944SA", "R44", "robinson"), ("N407NY", "B407", "bell"), ("VOI1", "A20N", "volaris"), ("EVA1", "B77W", "eva-air"),
                 ("CAL1", "B77L", "china-airlines"), ("JAL1", "B789", "japan-airlines"),
                 ("CPA1", "A359", "cathay-pacific"), ("CPA1", "B748", "cathay-pacific"),
@@ -218,6 +218,9 @@ class AircraftTests(unittest.TestCase):
                 ("WJA1", "B38M", "westjet"), ("HVN1", "A359", "vietnam-airlines"),
                 ("CES1", "B77W", "china-eastern"), ("CSN1", "B77W", "china-southern"),
                 ("FBU1", "A359", "french-bee"), ("FJI1", "A359", "fiji-airways"),
+                ("BWA1", "B38M", "caribbean"), ("LAN1", "B788", "latam"), ("TAM1", "B789", "latam"), ("ETD1", "A35K", "etihad"),
+                ("AIC1", "A359", "air-india"), ("TAP1", "A21N", "tap"), ("APZ1", "B789", "air-premia"),
+                ("AUA1", "B789", "austrian"), ("IBE1", "A359", "iberia"),
                 ("ROU1", "B38M", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
@@ -276,7 +279,7 @@ class AircraftTests(unittest.TestCase):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:
             if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei",
-                        "copa-globe", "pal-sun", "kangaroo"):
+                        "copa-globe", "pal-sun", "kangaroo", "carnival"):
                 continue                 # pictures, never drawn as lettering
             dots = hinted(name, 12)
             self.assertGreater(len(dots), 20, name)
@@ -295,11 +298,11 @@ class AircraftTests(unittest.TestCase):
 
     def test_small_planes_share_shapes(self):
         for code, same in (("C152", "C172"), ("C182", "C172"), ("S22T", "SR22"), ("SR20", "SR22"), ("P28B", "P28A"),
-                           ("BE20", "B350"), ("R66", "R44"), ("B06", "B407")):
+                           ("BE20", "B350"), ("BE33", "BE36"), ("R66", "R44"), ("B06", "B407")):
             self.assertIs(aircraft.SHAPES[aircraft.shape_for(code)], aircraft.SHAPES[same])
         for code in ("C172", "S22T", "PC12"):
             self.assertEqual(poster.kind_of(code), "light")
-        self.assertEqual(aircraft.shape_for("BE36"), "")
+        self.assertEqual(aircraft.shape_for("M20P"), "")
 
     def test_regionals_wear_the_colors_of_whoever_sold_the_ticket(self):
         jet = aircraft.SHAPES["E75L"]
