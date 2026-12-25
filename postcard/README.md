@@ -128,8 +128,9 @@ command with `demo` in place of `laptop`.
 - One screen that plugs onto the Pi:
   - **E-ink:** Waveshare 4inch or 3.6inch e-Paper HAT+ (E), 400x600, Spectra 6,
     *with* its driver board. Waveshare drives both with the same code.
-  - **LCD:** Waveshare 3.5inch RPi LCD (A) or (B), 320x480, or a copy that says
-    it works with the (A). It must be the SPI kind, not HDMI.
+  - **LCD:** a 3.5 inch, 320x480 screen with the ILI9486 chip: the generic kind
+    (Hosyond and others) or Waveshare's 3.5inch RPi LCD (A) or (B). It must be
+    the SPI kind, not HDMI.
 - microSD card and a 5 V micro USB supply
 
 ## Set up the Pi
