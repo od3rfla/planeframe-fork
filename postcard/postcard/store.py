@@ -26,6 +26,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS seen_last ON seen(last_at);
             CREATE INDEX IF NOT EXISTS seen_hex ON seen(hex, last_at);
             CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE IF NOT EXISTS firsts (key TEXT PRIMARY KEY, id INTEGER, at INTEGER);
         """)
         # Added later: files from older versions gain these columns here.
         have = {row[1] for row in self.db.execute("PRAGMA table_info(seen)")}
@@ -95,6 +96,22 @@ class Store:
             self.db.execute("UPDATE seen SET org=?, dst=?, details=? WHERE id=?", (
                 details.get("org", ""), details.get("dst", ""), json.dumps(details), row_id))
 
+    def note_firsts(self, keys):
+        """Remember who was first. `keys` holds (key, sighting id, when), oldest
+        first; a key already taken stays as it is. Kept for good, unlike
+        sightings, or a yearly visitor would be "first" every year."""
+        with self.lock, self.db:
+            self.db.executemany("INSERT OR IGNORE INTO firsts VALUES(?,?,?)", keys)
+
+    def firsts(self):
+        """({sighting id: [keys it was first with]}, when the first one was)."""
+        with self.lock:
+            rows = self.db.execute("SELECT key, id, at FROM firsts ORDER BY key").fetchall()
+        found = {}
+        for key, row_id, _ in rows:
+            found.setdefault(row_id, []).append(key)
+        return found, min((r[2] for r in rows), default=None)
+
     def tally(self):
         """(callsign, type, how many) for everything on record, with callsigns
         cut down to the airline and one digit."""
@@ -105,13 +122,13 @@ class Store:
     def count(self, show="all", since=None, keep=None):
         return len(self.recent(show, since, 5000, keep))
 
-    def pick(self, show, now, keep, rarity):
-        """The best plane of the last day not drawn yet: rare ones first, then
-        fresh ones and close passes."""
+    def pick(self, show, now, keep, special):
+        """The best plane of the last day not drawn yet: `special` ones first,
+        then fresh ones and close passes."""
         rows = [r for r in self.recent(show, now - 86400, 1000, keep) if not r["drawn"]]
 
         def score(r):
-            return rarity.score(r) + 1 - (now - r["closest_at"]) / 86400 - r["dist"] / 10
+            return special(r) + 1 - (now - r["closest_at"]) / 86400 - r["dist"] / 10
         return max(rows, key=score) if rows else None
 
     def mark_drawn(self, row_id):

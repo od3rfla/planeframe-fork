@@ -4,26 +4,31 @@ import re
 from PIL import Image, ImageDraw
 
 from .drawing import CLOSE, LINE, ColorEasel, Easel, VectorEasel
-from .liveries import BRANDS, LIVERIES, brand_for, livery_for, plain, sold_as
+from .liveries import BRANDS, FREIGHT, LIVERIES, brand_for, livery_for, plain, sold_as
 from .shapes import FILE_NAMES, SHAPES
 
 __all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",
            "draw_color",           "livery_for", "shape_for", "sold_as", "svg"]
 
 
+def shape_worn(kind, livery):
+    """The 747-8 freighter shares a type code with the passenger one."""
+    return SHAPES["B74F" if kind == "B748" and livery in FREIGHT else kind]
+
+
 def draw(kind, livery, wide, tilt, tail_paint="blue", edge=0):
     """Panel inks and a mask, `wide` pixels from nose to tail."""
-    return _paint(Easel(SHAPES[kind], wide, tilt), livery, tail_paint).finish(edge)
+    return _paint(Easel(shape_worn(kind, livery), wide, tilt), livery, tail_paint).finish(edge)
 
 
 def draw_color(kind, livery, wide, tilt, accent, edge):
     """Full color and a mask, for a screen that has it."""
-    return _paint(ColorEasel(SHAPES[kind], wide, tilt, accent), livery, "accent").finish(edge)
+    return _paint(ColorEasel(shape_worn(kind, livery), wide, tilt, accent), livery, "accent").finish(edge)
 
 
 def svg(kind, livery, tail_paint="white"):
     """The same drawing as a scalable file, in full color."""
-    e = VectorEasel(SHAPES[kind], 1500, 0)
+    e = VectorEasel(shape_worn(kind, livery), 1500, 0)
     e.name = "%s-%s" % (livery or "blank", FILE_NAMES[kind])
     return _paint(e, livery, tail_paint).document()
 
@@ -120,7 +125,7 @@ def _openings(e, craft):
             e.shape(pane, "dark", fixed=True)
     if e.k > CLOSE:                      # smaller than this, doors turn to dust
         for s, across, low, high in craft.doors:
-            s = craft.place(s)
+            s = s if craft.DOORS_AS_BUILT else craft.place(s)
             e.line([(s, low), (s, high), (s + across, high), (s + across, low), (s, low)],
                    "metal", 1.2, fixed=True)
     for pane in craft.panes:

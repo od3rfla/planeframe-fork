@@ -61,6 +61,8 @@ BAYER = (0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
          3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
          15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21)
 
+CATCH = "Today's best catch"           # for a plane that has already gone
+
 FOUR_ENGINES = re.compile(r"A34|A38|B74|B70|A124|IL76|IL96|C17|B52")
 HELICOPTER = re.compile(r"EC\d|H1[2-7]\d|A109|A139|A169|A189|B06|B407|B412|B429|"
                         r"R22|R44|R66|S76|S92|AS\d|UH|H60|H47|H64|MI\d|EH10|NH90")
@@ -404,10 +406,15 @@ def draw_poster(plane, details, place="Home", theme="auto", layout=PORTRAIT):
         d.rectangle(box, fill=WHITE)
     d.rectangle((x0, y0, x1 - 1, y1 - 1), outline=BLACK, width=2)
 
-    label, f = fit(d, ("Seen over " + place).upper(), TITLE, 22, 330)
+    label, f = fit(d, tag(plane, place), TITLE, 22, 330)
     wide = d.textlength(label, font=f)
     d.rectangle((x0, y0, x0 + wide + 20, y0 + 28), fill=BLACK)
     d.text((x0 + 10, y0 + 15), label, font=f, fill=WHITE, anchor="lm")
+    if plane.get("badge"):
+        left = x0 + wide + 20
+        label, f = fit(d, plane["badge"].upper(), TITLE, 22, x1 - left - 20)
+        d.rectangle((left, y0, left + d.textlength(label, font=f) + 20, y0 + 28), fill=RED)
+        d.text((left + 10, y0 + 15), label, font=f, fill=WHITE, anchor="lm")
 
     _words(d, plane, details, accent, layout)
     return img
@@ -420,15 +427,21 @@ def flight_number(plane, details):
     return line + match.group(1) if match and line else plane["callsign"]
 
 
+def tag(plane, place):
+    """The label in the corner of the picture."""
+    return (CATCH if plane.get("catch") else "Seen over " + place).upper()
+
+
 def stamp(plane):
     """When the plane was where the postcard shows it, in local time."""
+    start = "Seen: " if plane.get("catch") else "Live as of: "
     if plane.get("stamp"):
-        return "Live as of: " + plane["stamp"]
+        return start + plane["stamp"]
     when = time.localtime(plane.get("closest_at") or time.time())
     zone = time.strftime("%Z", when)
     if " " in zone:                      # Windows spells it out
         zone = "".join(word[0] for word in zone.split())
-    return time.strftime("Live as of: %A %m.%d at %H:%M:%S ", when) + zone
+    return start + time.strftime("%A %m.%d at %H:%M:%S ", when) + zone
 
 
 def words(plane, details):
@@ -508,9 +521,10 @@ def _words(d, plane, details, accent, layout):
         d.text((round(x), round(y)), text, font=f, fill=ink, anchor=anchor)
 
 
-def export_designs(folder):
-    """Every true-to-scale aircraft, for use in other projects."""
-    for kind, livery in aircraft.designs():
+def export_designs(folder, part=0, parts=1):
+    """Every true-to-scale aircraft, for use in other projects. Several can
+    share the work: each takes one of the `parts`."""
+    for kind, livery in list(aircraft.designs())[part::parts]:
         stem = os.path.join(folder, "%s-%s" % (livery or "blank", aircraft.FILE_NAMES[kind]))
         with open(stem + ".svg", "w", encoding="utf-8") as fh:
             fh.write(aircraft.svg(kind, livery))

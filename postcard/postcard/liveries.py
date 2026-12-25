@@ -721,6 +721,237 @@ def jsx(e, craft):
 
 
 # -- everyone else, for now ----------------------------------------------------
+# Measured from photographs, as shares of the fin: (from its rear edge, height).
+UAE_RED = ((.70, .67), (.79, .61), (.88, .52), (.95, .41), (.97, .29), (.98, .13), (1.03, -.06),
+           (1.14, -.22), (.90, -.22), (.77, -.06), (.63, .06), (.63, .14), (.64, .29), (.67, .44),
+           (.67, .56))
+UAE_GREEN = ((-.20, 1.02), (-.04, .94), (.17, .85), (.42, .76), (.69, .67), (.67, .56), (.62, .43),
+             (.53, .50), (.29, .57), (.08, .61), (-.04, .72), (-.22, .79))
+UAE_BLACK = ((-.09, .52), (-.01, .50), (.13, .43), (.37, .38), (.49, .31), (.57, .22), (.65, .12),
+             (.64, .05), (.52, .08), (.37, .14), (.16, .19), (.01, .25), (-.03, .33), (-.13, .38))
+AF_STRIPES = (
+    ("", ((1.06, .94), (.85, 1.01), (.36, 1.01), (.84, .16), (.87, .12), (1.06, .12), (1.01, .15))),
+    ("", ((.14, 1.01), (-.15, 1.01), (.57, .16), (.63, .12), (.79, .12), (.73, .15))),
+    ("", ((-.02, .88), (-.03, .84), (.52, .15), (.55, .12), (.63, .12), (.58, .15))),
+    ("red", ((-.06, .70), (-.01, .39), (.15, .16), (.26, .11), (.50, .11), (.42, .15))))
+# Shares of the body: length, height.
+TULIP = (((.660, .45), (.700, .43), (.737, .59), (.773, .88), (.742, .71), (.710, .67), (.675, .64)),
+         ((.664, .66), (.688, .84), (.742, .95), (.712, .80), (.700, .70), (.676, .65)),
+         ((.567, .64), (.603, .46), (.639, .41), (.670, .47), (.639, .37), (.599, .42)))
+
+
+def _on_fin(e, craft, *paint):
+    """(color, points) pairs that may run down from the fin onto the body."""
+    def lay():
+        for color, points in paint:
+            e.shape(_fin(craft, points), color)
+    e.only_on(craft.body, lay)
+    e.only_on(craft.fin, lay)
+
+
+def _band(e, craft, color, points):
+    e.only_on(craft.body, lambda: e.shape(_along(craft, points), color, fixed=True))
+
+
+def _on_engines(e, craft, name, share, colors):
+    """A badge on each engine, once the engines are painted."""
+    if e.k < CLOSE:                      # it would only be a smudge
+        return
+
+    def badge():
+        for engine in ({"nacelle": craft.nacelle}, craft.OUTER):
+            if engine:
+                xs, ys = zip(*engine["nacelle"])
+                cap = share * (max(ys) - min(ys))
+                middle = min(xs) + .56 * (max(xs) - min(xs))
+                e.mark(name, craft.place(middle) - MARKS[name]["wide"] * cap / 2,
+                       (max(ys) + min(ys) - cap) / 2, cap, colors)
+    e.late = badge
+
+
+def emirates(e, craft):
+    gold = "gold" if e.k < CLOSE else "sand"
+    _on_fin(e, craft,
+            ("green", UAE_GREEN), ("black", UAE_BLACK), ("red", UAE_RED))
+    aft = _title(e, craft, "emirates", gold, .155, .335, .47)
+    rise = craft.crown - craft.keel
+    e.mark("emirates-arabic", aft + .035 * craft.length, craft.keel + .575 * rise, .16 * rise,
+           {"ink": gold}, script=True)
+    e.hidden.append((aft, aft + .035 * craft.length + MARKS["emirates-arabic"]["wide"] * .16 * rise + .4))
+    _on_engines(e, craft, "emirates-seal", .52, {"ink": gold})
+    return "white"
+
+
+def air_china(e, craft):
+    row = ((craft.WINDOWS[3] + craft.WINDOWS[4]) / 2 - craft.keel) / (craft.crown - craft.keel)
+    navy = "blue" if e.k < CLOSE else "cobalt"
+    _band(e, craft, navy, ((-.1, row - .055), (1.1, row - .055), (1.1, row + .055), (-.1, row + .055)))
+    _band(e, craft, navy, ((-.1, row + .085), (1.1, row + .085), (1.1, row + .11), (-.1, row + .11)))
+    _emblem(e, craft, "phoenix", .52, (.36, .40), {"ink": "red"})
+    rise, base = craft.crown - craft.keel, craft.keel + (row + .145) * (craft.crown - craft.keel)
+    cap = .13 * rise
+    aft = e.mark("air-china", .215 * craft.length, base, cap, {"ink": "black"})
+    if e.k >= CLOSE:
+        e.mark("air-china-hanzi", aft + .035 * craft.length, base, cap * 1.05, {"ink": "black"})
+        s = .165 * craft.length
+        e.shape([(s, base), (s + 1.5 * cap, base), (s + 1.5 * cap, base + cap), (s, base + cap)],
+                "red", fixed=True)
+        star = [(s + 1.2 * cap + cap * (.2 if n % 2 == 0 else .08) * math.sin(math.radians(n * 36)),
+                 base + .7 * cap + cap * (.2 if n % 2 == 0 else .08) * math.cos(math.radians(n * 36)))
+                for n in range(10)]
+        e.shape(star, "gold", fixed=True)
+    return "white"
+
+
+def virgin(e, craft):
+    e.only_on(craft.body, lambda: _sweep(
+        e, craft, ((.895, -.1), (.885, .15), (.865, .5), (.842, 1.05)), "red"))
+    e.shape(craft.fin, "red")
+    e.tip = "red"
+    _emblem(e, craft, "virgin", .52, (.47, .30), {"ink": "white"})
+    _title(e, craft, "virgin-atlantic", "plum", .125, .44, .42)
+    return "red"
+
+
+def air_france(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    stripes = AF_STRIPES if e.k >= CLOSE else AF_STRIPES[:2] + AF_STRIPES[3:]
+    e.only_on(craft.fin, lambda: [e.shape(_fin(craft, points), color or navy)
+                                  for color, points in stripes])
+    e.tip = navy
+    rise = craft.crown - craft.keel
+    base = max(craft.keel + .67 * rise, craft.WINDOWS[4] + .12)
+    e.mark("air-france", .113 * craft.length, base, .19 * rise, {"ink": navy, "red": "red"}, lift=True)
+    return "white"
+
+
+def klm(e, craft):
+    line = .42
+    _band(e, craft, "azure", ((-.1, line), (1.1, line), (1.1, 1.2), (-.1, 1.2)))
+    _band(e, craft, "navy", ((-.1, line - .035), (1.1, line - .035), (1.1, line), (-.1, line)))
+    blue = {"ink": "blue" if e.k < CLOSE else "azure"}
+    _emblem(e, craft, "klm-crown", .30, (.50, .38), blue)
+    rise = craft.crown - craft.keel
+    if e.k < CLOSE:                      # the small words would be lost
+        e.mark("klm-crown", .150 * craft.length, craft.WINDOWS[4] + .1, .30 * rise, {"ink": "white"},
+               script=True)
+    else:
+        e.mark("klm", .131 * craft.length, max(craft.WINDOWS[4] + .15, craft.keel + .66 * rise),
+               .14 * rise, {"ink": "white"})
+    _on_engines(e, craft, "klm-crown", .20, blue)
+    return "white"
+
+
+def swiss(e, craft):
+    e.only_on(craft.fin, lambda: e.shape(
+        _fin(craft, ((-.4, .135), (1.6, .135), (1.6, .89), (-.4, .89))), "red"))
+    (s, y), = _fin(craft, ((.42, .50),))
+    half = .17 * (craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1])
+    for a, b in ((half, half / 3), (half / 3, half)):
+        e.shape([(s - a, y - b), (s + a, y - b), (s + a, y + b), (s - a, y + b)], "white")
+    _title(e, craft, "swiss", "red", .147, .43, .33)
+    return "white"
+
+
+def turkish(e, craft):
+    _belly(e, craft, .22, "haze", -.02)
+    e.shape(craft.fin, "red")
+    _emblem(e, craft, "goose", .66, (.52, .37), {"ink": "white"}, whole=True)
+    if e.k >= CLOSE:                     # the tulip, faint, behind the wing
+        for petal in TULIP:
+            _band(e, craft, "haze", curve(petal + petal[:1], 5))
+    _title(e, craft, "turkish", "blue" if e.k < CLOSE else "royal", .123, .15 if e.k >= CLOSE else .20)
+    return "white"
+
+
+def singapore(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    gold = "gold" if e.k < CLOSE else "sand"
+    row = ((craft.WINDOWS[3] + craft.WINDOWS[4]) / 2 - craft.keel) / (craft.crown - craft.keel)
+    for color, low, high in ((gold, -.23, -.09), ("gold", -.085, -.065), (navy, -.065, .075)):
+        lean = [(.142 + (.075 - v) * .06, row + v) for v in (low, high)]
+        sag = .30 if color == gold else 0    # the gold widens under the tail
+        _band(e, craft, color, [lean[1], lean[0], (.68, row + low), (.80, row + low - sag * .4),
+                                (.92, row + low - sag * .4), (1.1, row + low), (1.1, row + high)])
+    e.only_on(craft.fin, lambda: (
+        e.shape(_fin(craft, ((-.3, .04), (1.6, .15), (1.6, 1.2), (-.3, 1.2))), navy),
+        e.shape(_fin(craft, ((-.3, .04), (.09, .04), (.13, 1.1), (-.3, 1.1))), "gold")))
+    _emblem(e, craft, "silver-kris", .60, (.50, .42), {"ink": gold})
+    _title(e, craft, "singapore", navy, .149, .165 if e.k >= CLOSE else .20)
+    return "white"
+
+
+def ana(e, craft):
+    navy = "blue" if e.k < CLOSE else "cobalt"
+    _band(e, craft, "cyan", ((.27, .28), (.44, .34), (.61, .47), (.80, .63), (.95, .75), (1.1, .85),
+                             (1.1, 1.2), (.80, .86), (.61, .68), (.44, .42), (.30, .32)))
+    _band(e, craft, navy, ((-.02, .19), (.04, .22), (.30, .30), (.44, .37), (.61, .60), (.80, .77),
+                           (.93, .91), (1.0, 1.1), (.86, 1.1), (.80, .92), (.61, .75), (.44, .57),
+                           (.30, .43), (.10, .29), (-.02, .23)))
+    e.only_on(craft.fin, lambda: (
+        e.shape(craft.fin, navy),
+        e.shape(_fin(craft, ((-.4, -.1), (.14, -.1), (.16, 1.1), (-.4, 1.1))), "cyan"),
+        e.shape(_fin(craft, ((.93, .05), (1.5, .05), (1.5, 1.1), (.86, 1.1))), "white")))
+    # the name runs down the leading edge
+    (s0, y0), (s1, y1) = _fin(craft, ((.15, .635), (.50, .13)))
+    long = math.hypot(s0 - s1, y0 - y1)
+    (us, uy), size = ((s1 - s0) / long, (y1 - y0) / long), long / MARKS["ana-letters"]["wide"]
+    shift = craft.place(s0) - s0
+    for _, loops in MARKS["ana-letters"]["parts"]:
+        e.loops([[(s0 + shift + size * (x * us + y * uy), y0 + size * (x * uy - y * us))
+                  for x, y in loop] for loop in loops], "white")
+    rise = craft.crown - craft.keel
+    cap = .165 * rise if e.k >= CLOSE else .21 * rise
+    e.mark("ana", .131 * craft.length, craft.WINDOWS[4] + .15, cap,
+           {"ink": navy, "sky": "cyan"}, lift=True)
+    return "white"
+
+
+def korean(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    e.shape(craft.body, "cyan")
+    _band(e, craft, "haze", curve(((-.05, .02), (.03, .13), (.10, .20), (.50, .21), (.74, .27), (.86, .48),
+                                   (.93, .78), (.97, 1.2)), 6) + [(1.2, 1.2), (1.2, -.3), (-.05, -.3)])
+    e.shape(craft.fin, "cyan")
+    _emblem(e, craft, "taegeuk", .47, (.41, .47), {"ink": navy})
+    _title(e, craft, "korean", navy, .115, .43, .31)
+    _on_engines(e, craft, "taegeuk", .34, {"ink": navy})
+    return "white"
+
+
+def air_new_zealand(e, craft):
+    def rear():
+        _sweep(e, craft, ((.505, -.05), (.535, .15), (.58, .50), (.635, 1.05)), "black")
+        if e.k >= CLOSE or craft.length < 90:
+            e.shape(_along(craft, curve(((.785, .84), (.755, .94), (.72, .97), (.68, .93), (.655, .80),
+                                         (.640, .60), (.638, .47)), 6)
+                           + [(.735, .50), (.765, .60), (.785, .72)]), "white", fixed=True)
+        for s, top in ((.748, .88), (.730, .90), (.712, .91), (.692, .89), (.674, .84), (.657, .72)):
+            _leaf(e, craft, (s, .47), (s + .004, top), .0052, "black")
+        for s, low in ((.744, .30), (.730, .18), (.717, .12), (.705, .07)):
+            _leaf(e, craft, (s - .006, .48), (s, low), .0060, "white")
+        for a, b in (((.775, .74), (.800, .68)), ((.782, .84), (.806, .84)), ((.782, .92), (.806, 1.0))):
+            _leaf(e, craft, a, b, .0040, "white")
+    e.only_on(craft.body, rear)
+    e.shape(craft.fin, "black")
+    e.only_on(craft.fin, lambda: e.shape(
+        _fin(craft, ((.92, .10), (1.5, .10), (1.5, 1.1), (.90, 1.1))), "white"))
+    _emblem(e, craft, "koru", .56, (.40, .43), {"ink": "white"})
+    _title(e, craft, "air-new-zealand", "black", .125, .175)
+    return "white"
+
+
+def _leaf(e, craft, base, tip, half, color):
+    """A pointed leaf, `half` as wide on each side as that share of length."""
+    (a, b), (c, d) = base, tip
+    middle = [(a + (c - a) * t, b + (d - b) * t, half * math.sin(math.pi * t ** .8)) for t in
+              (0, .15, .3, .45, .6, .75, .9, 1)]
+    flat = abs(d - b) < .15              # a leaf lying down is thick upward instead
+    up = [(s, y + w * 9) if flat else (s - w, y) for s, y, w in middle]
+    down = [(s, y - w * 9) if flat else (s + w, y) for s, y, w in middle]
+    e.shape(_along(craft, up + down[::-1]), color, fixed=True)
+
+
 def plain(tail_paint):
     """The right shape in made-up paint: white, with a tail in the airline's color."""
     def dress(e, craft):
@@ -742,13 +973,13 @@ LIVERIES = {
     "jetblue": (jetblue, "BILLBOARD", "A320 A321 A21N BCS3"),
     "allegiant": (allegiant, "BEAR", "A319 A320"),
     "alaska": (alaska, "HEART", "B737 B738 B739 B38M B39M"),
-    "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744"),
+    "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
     "private": (private, "PRIVATE", "C750"),
     "british-airways": (british, "BILLBOARD", "B772 B77W B788 B789 B78X A35K"),
     "qatar": (qatar, "BILLBOARD", "A359 A35K B77W B789"),
     "aer-lingus": (aer_lingus, "FIN_FRAME", "A21N A20N A320 A332 A333"),
-    "lufthansa": (lufthansa, "FIN_FRAME", "A359 A333 B744 B789 A320 A20N A21N"),
+    "lufthansa": (lufthansa, "FIN_FRAME", "A359 A333 B744 B748 B789 A320 A20N A21N"),
     "discover": (discover, "BILLBOARD", "A333 A332 A320"),
     "icelandair": (icelandair, "BILLBOARD", "B38M B39M B752 B763 A21N"),
     "air-canada": (air_canada, "FIN_FRAME", "A320 A321 BCS3 B38M B788 B789 B77W A333"),
@@ -756,9 +987,22 @@ LIVERIES = {
     "aeromexico": (aeromexico, "FIN_FRAME", "B738 B38M B39M B788 B789"),
     "sun-country": (sun_country, "HEART", "B738 B739"),
     "breeze": (breeze, "FIN_FRAME", "BCS3"),
-    "atlas": (atlas, "FIN_FRAME", "B763 B744"),
+    "atlas": (atlas, "FIN_FRAME", "B763 B744 B748"),
     "jsx": (jsx, "SMALL", "E145"),
+    "emirates": (emirates, "FIN_FRAME", "A388 B77W A359"),
+    "air-china": (air_china, "FIN_FRAME", "B748 B77W A359 B789 A333"),
+    "virgin-atlantic": (virgin, "FIN_FRAME", "A35K A339 B789 A333"),
+    "air-france": (air_france, "FIN_FRAME", "A359 B77W B772 B789 A332"),
+    "klm": (klm, "FIN_FRAME", "B77W B772 B78X B789 A333 A332"),
+    "swiss": (swiss, "FIN_FRAME", "B77W A333 A359 A20N"),
+    "turkish": (turkish, "FIN_FRAME", "B77W A359 B789 A333 A332 A21N"),
+    "singapore": (singapore, "FIN_FRAME", "A359 B77W A388"),
+    "ana": (ana, "FIN_FRAME", "B77W B789 B788 B78X"),
+    "korean": (korean, "FIN_FRAME", "B789 B78X B77W B748 A388"),
+    "air-new-zealand": (air_new_zealand, "FIN_FRAME", "B789 B77W"),
 }
+# Airlines whose 747-8s carry freight.
+FREIGHT = ("ups", "atlas")
 
 AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwest",
             "FFT": "frontier", "JBU": "jetblue", "AAY": "allegiant", "ASA": "alaska",
@@ -767,6 +1011,9 @@ AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwes
             "ICE": "icelandair", "ACA": "air-canada", "JZA": "air-canada-express",
             "AMX": "aeromexico", "SCX": "sun-country", "MXY": "breeze", "GTI": "atlas",
             "JSX": "jsx",
+            "UAE": "emirates", "CCA": "air-china", "VIR": "virgin-atlantic", "AFR": "air-france",
+            "KLM": "klm", "SWR": "swiss", "THY": "turkish", "SIA": "singapore", "ANA": "ana",
+            "KAL": "korean", "ANZ": "air-new-zealand",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
             "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express"}
