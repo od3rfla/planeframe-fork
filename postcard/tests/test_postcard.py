@@ -175,6 +175,39 @@ class AircraftTests(unittest.TestCase):
             self.assertAlmostEqual(max(reach), length, delta=.35, msg=kind)
             self.assertAlmostEqual(min(reach), 0, places=1)
 
+    def test_a_longer_cabin_leaves_the_wing_alone(self):
+        for kind in self.LENGTHS:
+            craft = aircraft.SHAPES[kind]
+            for part in (craft.wing, craft.nacelle):
+                if part:
+                    built, drawn = ([s for s, _ in part], [craft.place(s) for s, _ in part])
+                    self.assertAlmostEqual(max(drawn) - min(drawn), max(built) - min(built), places=2, msg=kind)
+
+    def test_wings_taper_in_one_clean_sweep(self):
+        def thick(wing, s):
+            ys = [y1 + (y2 - y1) * (s - s1) / (s2 - s1)
+                  for (s1, y1), (s2, y2) in zip(wing, wing[1:] + wing[:1]) if min(s1, s2) <= s < max(s1, s2)]
+            return max(ys) - min(ys)
+        for kind in self.LENGTHS:
+            craft = aircraft.SHAPES[kind]
+            if not (craft.engine_first and craft.nacelle) or hasattr(craft, "PRIVATE"):
+                continue
+            wing = [tuple(p) for p in craft.wing]
+            cores = [craft.core] + ([craft.OUTER["core"]] if craft.OUTER else [])
+            front = max(s for core in cores for s, _ in core)
+            aft = front + .55 * (max(s for s, _ in wing) - front)
+            a, b = thick(wing, front), thick(wing, aft)
+            for share in (.25, .5, .75):       # no flap or kink bulging between the ends
+                here = thick(wing, front + share * (aft - front))
+                self.assertAlmostEqual(here, a + (b - a) * share, delta=.12 * a, msg=(kind, share))
+
+    def test_twin_jets_carry_their_engines_ahead_of_the_wing(self):
+        for kind in self.LENGTHS:
+            craft = aircraft.SHAPES[kind]
+            if craft.engine_first and craft.nacelle and not craft.OUTER and not hasattr(craft, "PRIVATE"):
+                self.assertTrue(craft.ENGINES_LAST, kind)       # and in front of it
+                self.assertLessEqual(min(s for s, _ in craft.nacelle), min(s for s, _ in craft.wing) + .1, kind)
+
     def test_every_design_fits_the_postcard_in_panel_inks(self):
         for kind, livery in aircraft.designs():
             art, mask = aircraft.draw(kind, livery, 354, 10)
@@ -220,6 +253,8 @@ class AircraftTests(unittest.TestCase):
                 ("FBU1", "A359", "french-bee"), ("FJI1", "A359", "fiji-airways"),
                 ("BWA1", "B38M", "caribbean"), ("LAN1", "B788", "latam"), ("TAM1", "B789", "latam"), ("ETD1", "A35K", "etihad"),
                 ("AIC1", "A359", "air-india"), ("TAP1", "A21N", "tap"), ("APZ1", "B789", "air-premia"),
+                ("FIN1", "A359", "finnair"), ("KQA1", "B788", "kenya-airways"), ("MSR1", "B789", "egyptair"),
+                ("ETH1", "B789", "ethiopian"), ("AEA1", "B789", "air-europa"), ("DJT1", "A21N", "la-compagnie"),
                 ("AUA1", "B789", "austrian"), ("IBE1", "A359", "iberia"),
                 ("ROU1", "B38M", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
@@ -279,7 +314,8 @@ class AircraftTests(unittest.TestCase):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:
             if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei",
-                        "copa-globe", "pal-sun", "kangaroo", "carnival"):
+                        "copa-globe", "pal-sun", "kangaroo", "carnival",
+                        "falcon", "falcon-head", "co"):
                 continue                 # pictures, never drawn as lettering
             dots = hinted(name, 12)
             self.assertGreater(len(dots), 20, name)
