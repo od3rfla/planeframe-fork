@@ -397,7 +397,19 @@ def alaska(e, craft):
     _over_tail(e, craft, bands)
     e.only_on(craft.fin, portrait)
     e.tip = navy
-    _script(e, craft, "alaska", 4.85, craft.keel + .25 * (craft.crown - craft.keel), 8.2, navy)
+    if hasattr(craft, "HEART"):
+        _script(e, craft, "alaska", 4.85, craft.keel + .25 * (craft.crown - craft.keel), 8.2, navy)
+        return "white"
+    _script(e, craft, "alaska", 3.5, craft.keel + .30 * (craft.crown - craft.keel), 6.1, navy)
+    if e.k < CLOSE:
+        return "white"
+    e.tip = "white"
+
+    def stripes():                       # across the winglet
+        for low, high, color in ((-9, 1.42, navy), (1.42, 1.58, "azure"), (1.58, 1.80, "lime")):
+            e.shape([(15.5, low), (15.5, high - .10), (19.05, high + .12), (19.05, low)], color)
+        e.hairline(craft.wing + craft.wing[:1])
+    e.late = lambda: e.only_on([p for p in craft.wing if p[1] > .95], stripes)
     return "white"
 
 
@@ -1345,6 +1357,47 @@ def starlux(e, craft):
     return "iron"
 
 
+# The name covers the tail in slanting rows, white and pale blue by turns. Each:
+# how far down the row sits, then where its words start, measured along the slant.
+PORTER_ROWS = ((113, 558), (186, 457), (257, 341, 522), (328, 403, 584), (402, 299, 480, 661),
+               (478, 186, 367, 548), (550, 261, 442, 622), (628, 161, 342, 525), (696, 236, 417, 600),
+               (764, 289, 470, 651), (834, 386, 569), (909, 466, 644), (980, 517, 698), (1052, 578, 760))
+
+
+def porter(e, craft):
+    small = e.k < CLOSE                  # fewer, larger words where there are few dots
+    size, lean = 62 if small else 30, math.radians(1.3)
+    c, n = math.cos(math.radians(43)), math.sin(math.radians(43))
+
+    def spot(x, y):                      # 120 to a meter, as laid out from the photograph
+        x, y = x - 560, y - 100
+        return 42 - (130 + x * c + y * n) / 120, 8 - (48 - x * n + y * c) / 120
+
+    def words():
+        e.shape(craft.fin, "blue" if small else "midnight")
+        for row, (down, *starts) in enumerate(PORTER_ROWS):
+            if small and row % 2:
+                continue
+            for start in starts[::2] if small else starts:
+                for _, loops in MARKS["porter"]["parts"]:
+                    e.loops([[spot(start + size * (x * math.cos(lean) - y * math.sin(lean)),
+                                   down - .023 * (start - starts[0])
+                                   - size * (x * math.sin(lean) + y * math.cos(lean))) for x, y in loop]
+                             for loop in loops], "pale denim" if row % 2 else "white")
+    e.only_on(craft.fin, words)
+    rise = craft.crown - craft.keel
+    e.only_on(craft.body, lambda: e.shape([(39.7, 9), (99, 9), (99, -9), (39.5, -9)], "metal", fixed=True))
+    if not small:
+        for low in (.125, .09, .055):    # fine lines along the belly
+            e.only_on(craft.body, lambda: e.line(
+                _along(craft, ((-.1, low), (.95, low))), "metal", max(1.0, .035 * e.k), fixed=True))
+    e.mark("porter", 7.4, craft.keel + (.31 if not small else .27) * rise, .62 if not small else .72,
+           {"ink": "blue" if small else "midnight"}, lift=False)
+    if e.k >= 22:
+        e.mark("porter", 1.95, .43, .15, {"ink": "midnight"}, lift=False)
+    return "white"
+
+
 QANTAS_FIN = ((138, 237), (217, 455), (326, 387))
 
 
@@ -1484,6 +1537,7 @@ LIVERIES = {
     "starlux": (starlux, "FIN_FRAME", "A359 A35K A339 A21N"),
     "qantas": (qantas, "FIN_FRAME", "B789 A388 A333 A332"),
     "zipair": (zipair, "AURORA", "B788 B789"),
+    "porter": (porter, "SMALL", "E295"),
 }
 # Airlines whose 747-8s carry freight.
 FREIGHT = ("ups", "atlas", "cathay-pacific")
@@ -1500,7 +1554,7 @@ AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwes
             "KAL": "korean", "ANZ": "air-new-zealand", "HAL": "hawaiian",
             "VOI": "volaris", "EVA": "eva-air", "CAL": "china-airlines", "JAL": "japan-airlines",
             "CPA": "cathay-pacific", "AVA": "avianca", "CMP": "copa", "PAL": "philippine-airlines",
-            "SJX": "starlux", "QFA": "qantas", "TZP": "zipair",
+            "SJX": "starlux", "QFA": "qantas", "TZP": "zipair", "POE": "porter",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
             "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express",

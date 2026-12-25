@@ -37,6 +37,7 @@
 "OCN": "discover",
 "PAL": "philippine-airlines",
 "PDT": "american-eagle",
+"POE": "porter",
 "QFA": "qantas",
 "QTR": "qatar",
 "QXE": "alaska",
@@ -415,6 +416,9 @@
 "delta-connection": "delta-connection-e170",
 "united-express": "united-express-e170"
 },
+"E295": {
+"porter": "porter-e195-e2"
+},
 "E45X": {
 "american-eagle": "american-eagle-e145",
 "jsx": "jsx-e145",
@@ -508,6 +512,7 @@
 "CRJ9": "crj900",
 "E145": "e145",
 "E170": "e170",
+"E295": "e195-e2",
 "E45X": "e145",
 "E75L": "e175",
 "E75S": "e175",

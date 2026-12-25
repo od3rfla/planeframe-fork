@@ -26,17 +26,17 @@ Each one works without the others.
 The project stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-**True to scale:** 40 aircraft.
+**True to scale:** 41 aircraft.
 
 - **Airbus:** A220-100 and -300; A300-600; A319, A320, A321 and neos; A330-200,
   -300 and -900neo; A350-900 and -1000; A380.
 - **Boeing:** 717; 737-700, -800, -900ER, MAX 8 and MAX 9; 747-400, 747-8 and
   its freighter; 757-200 and -300; 767-300 and -400ER; 777-200 and -300ER; 787-8,
   -9 and -10; MD-11.
-- **Regional:** Embraer E145, E170 and E175; CRJ200, CRJ700 and CRJ900.
+- **Regional:** Embraer E145, E170, E175 and E195-E2; CRJ200, CRJ700 and CRJ900.
 - **Private:** a Cessna Citation X, which also stands in for similar jets.
 
-**Real liveries:** 45 airlines, plus four regional brands and a generic
+**Real liveries:** 46 airlines, plus four regional brands and a generic
 private jet.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
@@ -47,7 +47,7 @@ private jet.
   Airways, Singapore Airlines, ANA, Japan Airlines, Korean Air, Air China,
   China Airlines, EVA Air, Cathay Pacific, Air New Zealand, Aeromexico,
   Volaris, Avianca, Copa, Philippine Airlines, STARLUX, Qantas, ZIPAIR,
-  Air Canada and Air Canada Express.
+  Porter, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
 
 Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
@@ -327,5 +327,5 @@ Country were traced from their published logos. A few plain
 words are set in Open Sans (SIL Open Font License). Alaska's tail was traced
 from the paint of a flight simulator model, so check its terms before reusing
 that one elsewhere. Hawaiian's tail, flowers and lei, Copa's globe, the Philippine
-sun, the Qantas kangaroo and ZIPAIR's name were traced from photographs, which
+sun, the Qantas kangaroo, and ZIPAIR's and Porter's names were traced from photographs, which
 are not included. "Philippines" is set in Liberation Sans (SIL Open Font License).
