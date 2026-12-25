@@ -5,7 +5,7 @@ import test from "node:test";
 import {Memory, Rules, badge, choose, follow, overhead} from "../public/brain.js";
 import {nearestInk, pictureName} from "../public/ink.js";
 import {LIVE, clean, details, distance, knownRoutes, planes, soldBy} from "../src/flights.js";
-import {COOKIE, admitted, feedKey, feedSpot, opens, pass, ready} from "../src/gate.js";
+import {COOKIE, admitted, feedKey, feedSite, feedSpot, opens, pass, ready} from "../src/gate.js";
 
 const data = JSON.parse(readFileSync(new URL("../src/data.json", import.meta.url)));
 const rules = new Rules(data), INVITE = "a-long-enough-invite";
@@ -151,6 +151,13 @@ test("nothing is a first on a new device", () => {
 
 test("only a rounded spot is ever asked about", () => {
   for (const {url} of LIVE) { assert.match(url(1.4, 103.8, 35), /^https:\/\/[a-z.]+\/[a-z0-9/]+\/1\.4\/(lon\/)?103\.8\/(dist\/)?35$/); }
+});
+
+test("feeds can use another address than the page", () => {
+  const page = "https://planes.example.com", other = "https://postcard.example.workers.dev";
+  assert.equal(feedSite({}, page), page);
+  for (const given of [other, other + "/", ` ${other}/#an-invite `, "postcard.example.workers.dev"]) { assert.equal(feedSite({FEED_SITE: given}, page), other); }
+  for (const bad of ["http://postcard.example.workers.dev", "https://", "not an address"]) { assert.equal(feedSite({FEED_SITE: bad}, page), page); }
 });
 
 test("a feed key works for its own spot only", async () => {

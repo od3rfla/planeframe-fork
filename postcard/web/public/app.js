@@ -114,7 +114,7 @@ async function openFeed(windows = WINDOWS) {
     const reply = await fetch(`/api/feed-key?lat=${settings.lat.toFixed(1)}&lon=${settings.lon.toFixed(1)}`);
     if (!reply.ok) { throw new Error(); }
     const got = await reply.json();
-    $("feed-command").textContent = command(windows, location.origin, got);
+    $("feed-command").textContent = command(windows, got.site || location.origin, got);
     $("feed-spot").textContent = here();
   } catch { feedSays("The command could not be made. Reload the page to try again."); }
 }
