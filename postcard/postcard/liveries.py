@@ -544,6 +544,29 @@ def lufthansa(e, craft):
     return "silver"
 
 
+def discover(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    e.only_on(craft.body, lambda: _sweep(
+        e, craft, ((.655, -.05), (.680, .25), (.712, .65), (.745, 1.05)), navy))
+
+    def horizon():                       # sun, sky and sea, with a pale disc behind
+        e.shape(craft.fin, navy)
+        for low, high, color in ((.24, .60, "azure"), (.60, .87, "sky"), (.87, 1.1, "gold")):
+            e.shape(_fin(craft, ((-.4, low), (1.6, low), (1.6, high), (-.4, high))), color)
+        (s, y), = _fin(craft, ((.40, .40),))
+        reach = .36 * (craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1])
+        for low, high, color in ((.24, .60, "breeze" if e.k >= CLOSE else "sky"), (.60, .87, "mist")):
+            floor, roof = (_fin(craft, ((.4, v),))[0][1] for v in (low, high))
+            e.shape([(s + reach * math.cos(a), min(max(y + reach * math.sin(a), floor), roof))
+                     for a in (math.radians(d) for d in range(0, 360, 6))], color)
+    e.only_on(craft.fin, horizon)
+    rise = craft.crown - craft.keel
+    aft = e.mark("discover", .080 * craft.length, craft.keel + .47 * rise, .42 * rise,
+                 {"ink": "azure", "dot": "gold"})
+    e.hidden.append((0, aft + .4))
+    return "white"
+
+
 def icelandair(e, craft):
     e.tip = "blue"
 
@@ -726,6 +749,7 @@ LIVERIES = {
     "qatar": (qatar, "BILLBOARD", "A359 A35K B77W B789"),
     "aer-lingus": (aer_lingus, "FIN_FRAME", "A21N A20N A320 A332 A333"),
     "lufthansa": (lufthansa, "FIN_FRAME", "A359 A333 B744 B789 A320 A20N A21N"),
+    "discover": (discover, "BILLBOARD", "A333 A332 A320"),
     "icelandair": (icelandair, "BILLBOARD", "B38M B39M B752 B763 A21N"),
     "air-canada": (air_canada, "FIN_FRAME", "A320 A321 BCS3 B38M B788 B789 B77W A333"),
     "air-canada-express": (air_canada_express, "FIN_FRAME", "CRJ9 E75L"),
@@ -739,7 +763,7 @@ LIVERIES = {
 AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwest",
             "FFT": "frontier", "JBU": "jetblue", "AAY": "allegiant", "ASA": "alaska",
             "UPS": "ups", "FDX": "fedex",
-            "BAW": "british-airways", "QTR": "qatar", "EIN": "aer-lingus", "DLH": "lufthansa",
+            "BAW": "british-airways", "QTR": "qatar", "EIN": "aer-lingus", "DLH": "lufthansa", "OCN": "discover",
             "ICE": "icelandair", "ACA": "air-canada", "JZA": "air-canada-express",
             "AMX": "aeromexico", "SCX": "sun-country", "MXY": "breeze", "GTI": "atlas",
             "JSX": "jsx",

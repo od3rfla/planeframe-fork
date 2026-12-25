@@ -18,14 +18,14 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Regional:** Embraer E145, E170 and E175; CRJ200, CRJ700 and CRJ900.
 - **Private:** a Cessna Citation X, which also stands in for similar jets.
 
-**Real liveries:** 21 airlines, plus four regional brands and a generic
+**Real liveries:** 22 airlines, plus four regional brands and a generic
 private jet.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
   Alaska, Allegiant, Breeze, Sun Country and JSX, with American Eagle, Delta
   Connection and United Express.
 - **Everywhere else:** British Airways, Qatar Airways, Aer Lingus, Lufthansa,
-  Icelandair, Aeromexico, Air Canada and Air Canada Express.
+  Discover, Icelandair, Aeromexico, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
 
 Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
@@ -230,7 +230,7 @@ Airline names, logos and liveries are trademarks of their owners. They are here
 only to identify real aircraft, are not covered by the Apache license, and imply
 no endorsement. `postcard/marks.json` holds simplified outlines taken from
 [Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols) and, for
-FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). JSX and Sun
+FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). JSX, Discover and Sun
 Country were traced from their published logos. A few plain
 words are set in Open Sans (SIL Open Font License). Alaska's tail was traced
 from the paint of a flight simulator model, so check its terms before reusing

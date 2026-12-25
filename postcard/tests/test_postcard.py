@@ -113,7 +113,7 @@ class AircraftTests(unittest.TestCase):
                 ("ASA1", "B739", "alaska"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
                 ("BAW1", "B77W", "british-airways"), ("QTR1", "A359", "qatar"),
                 ("EIN1", "A21N", "aer-lingus"), ("DLH1", "A359", "lufthansa"),
-                ("ICE1", "B38M", "icelandair"), ("ACA1", "B789", "air-canada"),
+                ("OCN1", "A333", "discover"), ("ICE1", "B38M", "icelandair"), ("ACA1", "B789", "air-canada"),
                 ("JZA1", "CRJ9", "air-canada-express"), ("AMX1", "B38M", "aeromexico"),
                 ("SCX1", "B738", "sun-country"), ("MXY1", "BCS3", "breeze"),
                 ("GTI1", "B744", "atlas"), ("JSX1", "E145", "jsx"), ("FDX1", "MD11", "fedex"),
