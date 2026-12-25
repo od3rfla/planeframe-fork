@@ -197,7 +197,7 @@ def _sky(app, s):
     rows = []
     for r in app.overhead():
         fits = match(r) and (s["show"] == "all" or airline_of(r["callsign"]) != "")
-        rows.append((not fits, -rarity.score(r), r))
+        rows.append((not fits, -app.special(r), r))
     rows.sort(key=lambda x: x[:2])
     out = []
     for filtered, _, r in rows:
@@ -205,7 +205,7 @@ def _sky(app, s):
         # with a route, the route says it all; without one, name and aircraft
         title = line if " to " in line and r["org"] else headline
         about = facts if title == line else " \u2022 ".join((line, facts))
-        reason = rarity.reason(r)
+        reason = app.first(r) or rarity.reason(r)
         tag = ("<em class='tag on'>On screen</em>" if r["id"] == shown else
                "<em class=tag>%s</em>" % esc(reason) if reason else "")
         out.append("<li%s><div><b>%s%s</b><span>%s</span><span>%s nm away%s</span></div>"

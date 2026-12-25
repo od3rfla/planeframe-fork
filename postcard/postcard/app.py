@@ -10,7 +10,7 @@ from collections import deque
 from PIL import Image
 
 from . import lcd, poster, vivid
-from .rarity import Rarity
+from .rarity import Rarity, airline_of
 from .settings import Settings, write_private
 from .source import FlightSource, Unavailable, uses_airport
 from .store import Store
@@ -28,6 +28,9 @@ LOOKUPS = 6                     # new flight numbers looked up at a time
 HOLD_S = 300                    # a flight picked by hand stays up this long
 RARE_AFTER_S = 30               # an LCD may cut a plane short this soon...
 RARE_BY = 2                     # ...for one this much more special
+CATCH_AFTER_S = 600             # nothing new for this long: show the day's best again
+LEARN_S = 3 * 86400             # everything is a first at first, so say so only later
+FIRST = 2                       # how much being the first of its kind is worth
 RETRY_S = 600
 
 
@@ -69,6 +72,8 @@ class App:
         self.chosen, self.hold_until = None, 0       # a flight picked by hand
         self.shown_score = 1e9               # unknown after a restart: leave it be
         self.counted = 0, Rarity()
+        self.firsts, self.began = self.store.firsts()
+        self._find_firsts(self.store.recent("all", 0, 100000)[::-1])
 
     def note(self, what):
         """Add a line to the recent activity, once if it repeats."""
@@ -123,6 +128,45 @@ class App:
             self.counted = now, Rarity(self.store.tally())
         return self.counted[1]
 
+    # -- first of its kind ---------------------------------------------------
+    def _find_firsts(self, rows):
+        """Note any airline or aircraft type that has not flown over before."""
+        keys = []
+        for r in rows:
+            name = airline_of(r["callsign"], r["type"])
+            keys += [("airline " + name, r["id"], r["closest_at"])] if name else []
+            keys += [("type " + r["type"], r["id"], r["closest_at"])] if r["type"] else []
+        if keys:
+            self.store.note_firsts(keys)
+            self.firsts, self.began = self.store.firsts()
+
+    def first(self, plane, details=None):
+        """What this flight was the first of, in words, or ""."""
+        kinds = self.firsts.get(plane["id"])
+        if not kinds or plane["closest_at"] - self.began < LEARN_S:
+            return ""
+        if details is None:
+            details = json.loads(plane.get("details") or "{}")
+        if kinds[0].startswith("airline") and details.get("airline"):
+            return "First %s" % details["airline"]
+        if kinds[-1].startswith("type"):
+            return "First %s" % (details.get("type_name") or plane["type"])
+        return ""
+
+    def special(self, plane):
+        """How much this plane deserves the screen."""
+        return self.rarity().score(plane) + (FIRST if self.first(plane) else 0)
+
+    def best_catch(self, s, now):
+        """The most special flight since midnight that fits the settings, if
+        any stood out."""
+        t = time.localtime(now)
+        midnight = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1))
+        match, rarity = self.wanted_flight(s), self.rarity()
+        rows = [r for r in self.store.recent(s["show"], midnight, 5000, match)
+                if r["closest_at"] >= midnight and (rarity.reason(r) or self.first(r))]
+        return max(rows, key=lambda r: (self.special(r), -r["dist"])) if rows else None
+
     def shown_id(self):
         """Which sighting is on the screen."""
         shown = json.loads(self.store.get("last_shown", "[{}]"))
@@ -168,7 +212,7 @@ class App:
             rows = [r for r in self.overhead() if not r["drawn"] and match(r)
                     and (s["show"] == "all" or rarity.has_airline(r))
                     and r["now_dist"] <= r["dist"] + .2]        # still getting closer
-            plane = max(rows, key=rarity.score) if rows else None
+            plane = max(rows, key=self.special) if rows else None
         if plane is None:
             return "Nothing on its way that fits your settings"
         return "%s, %s nm away" % (self._name(plane), plane["now_dist"])
@@ -191,6 +235,8 @@ class App:
         if shown:
             screen = "%s, for %s" % (self._name(dict(shown[0], details=json.dumps(shown[1]))),
                                      span(self._since("last_refresh")))
+            if shown[0].get("catch"):
+                screen += " (today's best catch)"
         if self.dark:
             screen = "Black for quiet hours"
         looking = "Airline flights" if s["show"] == "airliners" else "All flights"
@@ -203,6 +249,10 @@ class App:
         looking += ", within %d nm" % s["radius_nm"]
         lines = [("Listening", listening), ("On screen", screen), ("Next", self._next(s, now)),
                  ("Coming up", self._coming_up(s, now)), ("Looking for", looking)]
+        best = self.best_catch(s, now) if s["lat"] is not None else None
+        if best:
+            lines.insert(-1, ("Best today", "%s, at %s" % (self._name(best), time.strftime(
+                "%H:%M", time.localtime(best["closest_at"])))))
         if self.trouble:
             lines.insert(0, ("Trouble", self.trouble))
         return [line for line in lines if line[1]]
@@ -226,6 +276,7 @@ class App:
         now = self.clock()
         self.store.record(planes, now)
         self.heard_at, more, self.trouble = int(now), False, ""
+        self._find_firsts(self.overhead())
         self.busy = "Looking up routes"
         said = ["%d overhead at %s." % (
             len(planes), time.strftime("%H:%M", time.localtime(now)))]
@@ -341,15 +392,14 @@ class App:
             return not row["drawn"] and (gone or near) and match(row)
         match = self.wanted_flight(s)
         rows = self.store.recent(s["show"], now - LIVE_REDRAW_S - 60, 1000, ready)
-        rarity = self.rarity()
-        return max(rows, key=lambda r: (rarity.score(r), r["closest_at"])) if rows else None
+        return max(rows, key=lambda r: (self.special(r), r["closest_at"])) if rows else None
 
     def _worth_cutting_in(self, s, now):
         """An LCD can change at once, so a special plane need not wait its turn."""
         if s["screen"] != "lcd" or self._since("last_refresh") < RARE_AFTER_S:
             return False
         plane = self._passing(s, now)
-        return plane and self.rarity().score(plane) >= self.shown_score + RARE_BY
+        return plane and self.special(plane) >= self.shown_score + RARE_BY
 
     def draw_if_due(self):
         """Draw when asked or when it is time. True if the screen changed."""
@@ -382,8 +432,16 @@ class App:
             plane = self._as_of_now(plane)
         elif live:
             plane = self._passing(s, now)
+            if plane is None and not asked and self.store.get("last_refresh") \
+                    and self._since("last_refresh") >= CATCH_AFTER_S:
+                plane = self.best_catch(s, now)
+                gone = plane and plane["last_at"] < now - LIVE_REDRAW_S
+                if gone and plane["id"] != self.shown_id():
+                    plane["catch"] = True
+                else:
+                    plane = None
         if plane is None and (asked or not live):
-            plane = self.store.pick(s["show"], now, match, self.rarity())
+            plane = self.store.pick(s["show"], now, match, self.special)
         if plane is None:
             if asked:
                 self.status = "No new flights that match your settings yet."
@@ -398,16 +456,19 @@ class App:
         self.not_before = now + RETRY_S
         self.busy = "Drawing"
         try:
-            self._paint(dict(plane, details=None), details, s)
+            badge = self.first(plane, details)
+            self._paint(dict(plane, details=None, badge=badge), details, s)
         finally:
             self.busy = ""
         self.hold_until = now + HOLD_S if chosen else 0
-        self.shown_score = self.rarity().score(plane)
+        catch = plane.get("catch")       # anything live may replace an old one
+        self.shown_score = -99 if catch else self.special(plane)
         self.store.mark_drawn(plane["id"])
         self.store.put("last_draw", now)
         self.status = "Drew %s." % (plane["callsign"] or plane["reg"] or "a flight")
-        reason = "you picked it" if chosen else self.rarity().reason(plane).lower()
-        self.note("Drew %s%s" % (self._name(dict(plane, details=json.dumps(details))),
+        reason = ("you picked it" if chosen else "today's best catch" if catch else
+                  badge or self.rarity().reason(plane).lower())
+        self.note("%s %s%s" % ("Brought back" if catch else "Drew", self._name(dict(plane, details=json.dumps(details))),
                                  " (%s)" % reason if reason else ""))
         return True
 

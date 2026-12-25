@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageColor, ImageDraw
 
 from postcard import aircraft, cities, lcd, poster, source, vivid, web
 from postcard.app import App, in_quiet_hours
@@ -141,7 +141,7 @@ class PosterTests(unittest.TestCase):
 
 
 class AircraftTests(unittest.TestCase):
-    LENGTHS = {"A319": 33.84, "A320": 37.57, "A321": 44.51, "A20N": 37.57, "A21N": 44.51,
+    LENGTHS = {"B748": 76.3, "A388": 72.7, "A319": 33.84, "A320": 37.57, "A321": 44.51, "A20N": 37.57, "A21N": 44.51,
                "B737": 33.63, "B738": 39.47, "B739": 42.11, "B38M": 39.47, "B39M": 42.11,
                "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68,
                "B712": 37.81, "B788": 56.72, "B789": 62.81,
@@ -173,17 +173,72 @@ class AircraftTests(unittest.TestCase):
                 ("FFT1", "A21N", "frontier"), ("AAL1", "B788", "american"),
                 ("DAL1", "B712", "delta"), ("EDV1", "CRJ9", "delta-connection"),
                 ("AAL1", "E145", ""), ("SWA1", "A320", ""), ("RPA1", "E75L", ""),
-                ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"),
-                ("ASA1", "B739", "alaska"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
+                ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"), ("AAY1", "B38M", "allegiant"),
+                ("ASA1", "B739", "alaska"), ("ASA1", "B789", "alaska-787"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
                 ("BAW1", "B77W", "british-airways"), ("QTR1", "A359", "qatar"),
                 ("EIN1", "A21N", "aer-lingus"), ("DLH1", "A359", "lufthansa"),
                 ("OCN1", "A333", "discover"), ("ICE1", "B38M", "icelandair"), ("ACA1", "B789", "air-canada"),
                 ("JZA1", "CRJ9", "air-canada-express"), ("AMX1", "B38M", "aeromexico"),
                 ("SCX1", "B738", "sun-country"), ("MXY1", "BCS3", "breeze"),
                 ("GTI1", "B744", "atlas"), ("JSX1", "E145", "jsx"), ("FDX1", "MD11", "fedex"),
+                ("UAE1", "A388", "emirates"), ("CCA1", "B748", "air-china"),
+                ("VIR1", "A35K", "virgin-atlantic"), ("AFR1", "A359", "air-france"),
+                ("KLM1", "B78X", "klm"), ("SWR1", "B77W", "swiss"), ("THY1", "B77W", "turkish"),
+                ("SIA1", "A359", "singapore"), ("ANA1", "B77W", "ana"), ("KAL1", "B77W", "korean"),
+                ("ANZ1", "B789", "air-new-zealand"),
                 ("EJA1", "C750", "private"), ("VOI1", "A320", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
+
+    def test_freight_747_8s_have_the_short_upper_deck(self):
+        for livery, high in (("korean", 5.1), ("ups", 4.4)):
+            craft = aircraft.shape_worn("B748", livery)
+            self.assertAlmostEqual(max(y for s, y in craft.body if s > 21), high, delta=.25)
+        self.assertGreater(len(list(aircraft.SHAPES["B748"].window_spots())), 100)
+        self.assertLess(len(list(aircraft.shape_worn("B748", "ups").window_spots())), 10)
+
+    def test_a_postcard_can_wear_two_tags(self):
+        p, d = plane(type="A388", callsign="UAE1", stamp="now", closest_at=1), {}
+        for draw in (poster.draw_poster, vivid.draw):
+            for layout in poster.LAYOUTS.values():
+                plain = draw(p, d, "A very long place", layout=layout)
+                both = draw(dict(p, badge="First Airbus A380-800 Superjumbo"), d, "A very long place",
+                            layout=layout)
+                box = ImageChops.difference(plain.convert("RGB"), both.convert("RGB")).getbbox()
+                self.assertLess(box[3], plain.height * .12)
+                self.assertLessEqual(box[2], layout.art[2] * plain.width / layout.width)
+
+    def test_tail_paint_meets_the_fin_without_a_step(self):
+        for kind, livery, color in (("A359", "lufthansa", "#003366"), ("A320", "lufthansa", "#003366"),
+                                    ("B752", "fedex", "#4d148c"), ("B744", "atlas", "#003366")):
+            img, _ = aircraft.draw_color(kind, livery, 1400, 0, "#003a70", "#1c1b1e")
+            img, want = img.convert("RGB"), ImageColor.getrgb(color)
+            craft, k = aircraft.SHAPES[kind], 1400 / aircraft.SHAPES[kind].length
+            rows = [max((x for x in range(0, 560) if img.getpixel((x, y)) == want), default=None)
+                    for y in range(8, img.height - 8)]
+            rows = [r for r in rows if r is not None][:int((craft.crown - craft.keel + 6) * k)]
+            steps = [b - a for a, b in zip(rows, rows[1:])]
+            self.assertLess(max(steps), 14, kind + livery)      # never jumps ahead...
+            self.assertGreater(min(steps), -14, kind + livery)  # ...or cuts back
+
+    def test_shortened_bodies_do_not_fold_back(self):
+        for kind in ("A319", "B737", "CRJ7", "BCS1", "A332"):
+            craft = aircraft.SHAPES[kind]
+            placed = [(craft.place(s), s) for s, _ in craft.body]
+            for (at, s), (nxt, t) in zip(placed, placed[1:]):
+                self.assertGreaterEqual((nxt - at) * (t - s), -1e-6, kind)
+
+    def test_the_best_catch_tag_is_gold(self):
+        p = plane(type="A388", callsign="UAE1", stamp="now", closest_at=1)
+        for draw, gold in ((poster.draw_poster, None), (vivid.draw, (245, 189, 53))):
+            for layout in poster.LAYOUTS.values():
+                usual, catch = (draw(q, {}, layout=layout).convert("RGB") for q in (p, dict(p, catch=True)))
+                at = (round((layout.art[0] + 5) * usual.width / layout.width),
+                      round((layout.art[1] + 5) * usual.height / layout.height))
+                self.assertLess(max(usual.getpixel(at)), 60)
+                red, green, blue = catch.getpixel(at)
+                self.assertTrue(red > 180 and green > 150 and blue < 90)
+                self.assertIn(catch.getpixel(at), (gold or catch.getpixel(at),))
 
     def test_wordmarks_are_crisp(self):
         from postcard.drawing import MARKS, hinted
@@ -369,7 +424,7 @@ class StoreTests(unittest.TestCase):
         now = int(time.time())
         self.s.record([plane(), plane("abc123", "N123AB", 0.1)], now)
         def pick():
-            return self.s.pick("airliners", now, None, Rarity(self.s.tally()))
+            return self.s.pick("airliners", now, None, Rarity(self.s.tally()).score)
         self.assertEqual(pick()["callsign"], "SIA123")
         self.s.mark_drawn(pick()["id"])
         self.assertIsNone(pick())
@@ -558,6 +613,61 @@ class AppTests(unittest.TestCase):
         app.source.error = None
         app.listen_once()
         self.assertNotIn("Trouble", said())
+
+    def test_best_catch_comes_back_when_it_is_quiet(self):
+        app = self.live(screen="lcd")
+        start = self.now
+        app.store.record([plane("aaaaaa", "BAW6", 1, type="A35K")], self.now)
+        self.assertTrue(app.draw_if_due())
+        self.now += 200
+        app.store.record([plane("bbbbbb", "AAL9", 1, type="A321")], self.now)
+        self.assertTrue(app.draw_if_due())
+        self.now += 500
+        self.assertFalse(app.draw_if_due())             # not quiet for long enough
+        self.now += 101
+        self.assertTrue(app.draw_if_due())
+        shown = json.loads(app.store.get("last_shown"))[0]
+        self.assertEqual((shown["callsign"], shown["closest_at"]), ("BAW6", int(start)))
+        self.assertEqual(shown["badge"], "")
+        self.assertTrue(poster.stamp(shown).startswith("Seen: "))
+        self.assertEqual(poster.tag(shown, "Home"), "TODAY'S BEST CATCH")
+        self.assertIn("(today's best catch)", dict(app.doing())["On screen"])
+        self.assertIn("BAW6", dict(app.doing())["Best today"])
+        self.now += 5000
+        self.assertFalse(app.draw_if_due())             # once is enough
+        app.store.record([plane("cccccc", "AAL8", 1, type="A321")], self.now)
+        self.assertTrue(app.draw_if_due())              # and any live plane beats it
+        self.assertEqual(app.status, "Drew AAL8.")
+
+    def test_no_best_catch_on_an_ordinary_day_or_the_day_after(self):
+        app = self.live(screen="lcd")
+        app.store.record([plane("bbbbbb", "AAL9", 1, type="A321")], self.now)
+        self.assertIsNone(app.best_catch(app.settings.load(), self.now))
+        app.store.record([plane("aaaaaa", "BAW6", 1, type="A35K")], self.now)
+        self.assertEqual(app.best_catch(app.settings.load(), self.now)["callsign"], "BAW6")
+        self.assertIsNone(app.best_catch(app.settings.load(), self.now + 86400))
+
+    def test_firsts_are_noted_once_and_only_after_learning(self):
+        app = self.live(screen="lcd")
+        details = lambda row, *_: {"airline": "Airline " + row["callsign"][:3], "type_name": "Type " + row["type"]}
+        app.source.details = details
+
+        def hear(hex_, callsign, kind):
+            self.now += 1
+            app.source.planes = [plane(hex_, callsign, 1, type=kind)]
+            app.listen_once()
+            return app.first(app.overhead()[0])
+        self.assertEqual(hear("aaaaaa", "AAL9", "A321"), "")        # everything is new today
+        self.now += 4 * 86400
+        self.assertEqual(hear("bbbbbb", "AAL8", "A321"), "")
+        self.assertEqual(hear("cccccc", "ENY8", "A321"), "")        # a regional is not a new airline
+        self.assertEqual(hear("dddddd", "BAW6", "A35K"), "First Airline BAW")
+        self.assertGreater(app.special(app.overhead()[0]), app.rarity().score(app.overhead()[0]) + 1)
+        self.assertTrue(app.draw_if_due())
+        self.assertEqual(json.loads(app.store.get("last_shown"))[0]["badge"], "First Airline BAW")
+        self.assertEqual(hear("eeeeee", "AAL7", "B789"), "First Type B789")
+        self.now += 40 * 86400                          # long after sightings are deleted
+        self.assertEqual(hear("ffffff", "BAW7", "A35K"), "")
 
     def test_live_never_beats_screen_rest(self):
         app = self.live()

@@ -155,9 +155,17 @@ def _aircraft(art, plane, details, accent, edge, k, layout):
 
 
 def _words(d, plane, details, place, accent, left, top, layout):
-    label, chosen = poster.fit(d, ("Seen over " + place).upper(), poster.TITLE, round(22 * F), 330 * F)
-    d.rectangle((left, top, left + d.textlength(label, font=chosen) + 20 * F, top + 28 * F), fill=INK)
-    d.text((left + 10 * F, top + 15 * F), label, font=chosen, fill=PAPER, anchor="lm")
+    room = 330 * F
+    first = ("#f5bd35", INK) if plane.get("catch") else (INK, PAPER)     # gold for the best catch
+    for text, (color, ink) in ((poster.tag(plane, place), first),
+                               (plane.get("badge", "").upper(), ("#aa2a24", PAPER))):
+        if text:
+            label, chosen = poster.fit(d, text, poster.TITLE, round(22 * F), room)
+            wide = d.textlength(label, font=chosen) + 20 * F
+            d.rectangle((left, top, left + wide, top + 28 * F), fill=color)
+            d.text((left + 10 * F, top + 15 * F), label, font=chosen, fill=ink, anchor="lm")
+            left += wide
+            room = layout.art[2] * F - left - 20 * F
     colors = {"line": accent, "stamp": "#6b665c"}
     for role, text, chosen, x, y, anchor in poster.set_words(d, plane, details, layout, F):
         d.text((x, y), text, font=chosen, fill=colors.get(role, INK), anchor=anchor)

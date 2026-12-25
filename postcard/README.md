@@ -13,29 +13,32 @@ The same postcards on an LCD:
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-**True to scale:** 37 aircraft.
+**True to scale:** 40 aircraft.
 
 - **Airbus:** A220-100 and -300; A300-600; A319, A320, A321 and neos; A330-200,
-  -300 and -900neo; A350-900 and -1000.
-- **Boeing:** 717; 737-700, -800, -900ER, MAX 8 and MAX 9; 747-400; 757-200 and
-  -300; 767-300 and -400ER; 777-200 and -300ER; 787-8, -9 and -10; MD-11.
+  -300 and -900neo; A350-900 and -1000; A380.
+- **Boeing:** 717; 737-700, -800, -900ER, MAX 8 and MAX 9; 747-400, 747-8 and
+  its freighter; 757-200 and -300; 767-300 and -400ER; 777-200 and -300ER; 787-8,
+  -9 and -10; MD-11.
 - **Regional:** Embraer E145, E170 and E175; CRJ200, CRJ700 and CRJ900.
 - **Private:** a Cessna Citation X, which also stands in for similar jets.
 
-**Real liveries:** 22 airlines, plus four regional brands and a generic
+**Real liveries:** 33 airlines, plus four regional brands and a generic
 private jet.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
   Alaska, Allegiant, Breeze, Sun Country and JSX, with American Eagle, Delta
   Connection and United Express.
-- **Everywhere else:** British Airways, Qatar Airways, Aer Lingus, Lufthansa,
-  Discover, Icelandair, Aeromexico, Air Canada and Air Canada Express.
+- **Everywhere else:** British Airways, Virgin Atlantic, Aer Lingus, Air France,
+  KLM, Lufthansa, Discover, SWISS, Icelandair, Turkish Airlines, Emirates, Qatar
+  Airways, Singapore Airlines, ANA, Korean Air, Air China, Air New Zealand,
+  Aeromexico, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
 
 Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
 whoever sold the ticket. Every Frontier tail has a different animal; ours all
 carry Grizwald the Bear. JetBlue and Icelandair planes come in several paint
-schemes; ours all wear one. Sun Country and Atlas also fly planes painted for
+schemes; ours all wear one. Alaska's 787s wear their own aurora paint. Sun Country and Atlas also fly planes painted for
 Amazon and DHL, which are drawn in Sun Country's and Atlas's own colors. Other
 airlines get the right shape with a plain colored tail, and other aircraft get
 a simpler drawing.
@@ -204,6 +207,13 @@ switched off, so a faint glow remains. Touch is not used.
   aircraft types that rarely fly over you. It learns what is common from its own
   last 30 days, so give it a few days to settle. On an LCD, a much more special
   plane can cut in after 30 seconds.
+- **First time seen.** The first time an airline or aircraft type ever flies
+  over, its postcard gets a red tag, such as "First Emirates". These start after
+  three days, once it knows your regulars.
+- **Today's best catch.** In Live mode, after ten minutes with nothing new, it
+  brings back the most special flight since midnight. It gets a gold tag, and says when
+  you saw it. The next live plane replaces it. On an ordinary day with no big
+  jets, rare airlines or firsts, the last plane stays up.
 - **Or pick one yourself.** The **Now** page lists every flight overhead, most
   special first. **Show** puts one on the screen for five minutes.
 - **Airport and direction** keep only flights arriving at, departing from, or
