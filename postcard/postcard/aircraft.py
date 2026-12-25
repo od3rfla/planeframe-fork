@@ -130,3 +130,6 @@ def _openings(e, craft):
                    "metal", 1.2, fixed=True)
     for pane in craft.panes:
         e.shape(pane, "dark")
+    if e.k > CLOSE:
+        for post in craft.POSTS:
+            e.line(post, "metal", 1.2)

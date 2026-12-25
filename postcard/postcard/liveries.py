@@ -1209,8 +1209,9 @@ def cathay(e, craft):
         _fin(craft, [(.955, .40), (.955, .93), (1.5, .93), (1.5, .40)]), "silver"))
     _emblem(e, craft, "brushwing", .80, (.47, .46), {"ink": "white"}, whole=True)
     if e.k >= CLOSE:
-        window = max(x for pane in craft.panes for x, _ in pane)     # just behind the cockpit
-        e.mark("brushwing", window + .25, craft.keel + (top - .13) * rise, .26 * rise, {"ink": teal})
+        # just behind the cockpit, or below it on a 747
+        window = 3.5 if craft.UPPER else max(x for pane in craft.panes for x, _ in pane)
+        e.mark("brushwing", window + .12, craft.keel + (top - .165) * rise, .31 * rise, {"ink": teal})
     _title(e, craft, "cathay-pacific", teal, .107, .165)
     return "celadon"
 
