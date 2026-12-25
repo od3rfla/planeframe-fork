@@ -117,7 +117,7 @@ def _openings(e, craft):
         pen.polygon(outline, fill=255)
         pen.line(outline, fill=255, width=round(3.4 * e.big), joint="curve")
     for s, low, high, wide in craft.window_spots():
-        if any(a < s < b for a, b in e.hidden):
+        if any(a < s < b and low >= min(above, default=-99) for a, b, *above in e.hidden):
             continue
         half = wide / 2
         pane = [(s - half, low), (s + half, low), (s + half, high), (s - half, high)]

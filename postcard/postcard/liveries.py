@@ -6,6 +6,7 @@ depict the real aircraft, for personal use.
 import math
 
 from .drawing import BLACK, BLUE, CLOSE, MARKS, curve, small_print
+from .traced import FERN, TULIP, UAE, UAE_FIN
 
 
 def _fit(frame, points, home):
@@ -370,22 +371,25 @@ def ups(e, craft):
 
     def swoosh():
         for edge, color in ((UPS_LOW, "gold"), (UPS_TOP, "umber")):
+            if craft.UPPER:              # on over the hump, nearly to the cockpit
+                edge = ((.095, edge[0][1] + .06),) + edge
             line = curve(_along(craft, edge), 6)
             e.shape(line + [(99, -9), (99, 20), (line[0][0], 20)], color, fixed=True)
 
     e.only_on(craft.body, swoosh)
     e.shape(craft.fin, "umber")
-    # the shield keeps its shape on every tail; only its place and size move
-    (s, y), (_, top), (_, low) = _fit(craft.FIN_FRAME, [(49.5, 6.6), (49.5, 8.62), (49.5, 4.65)],
-                                      A300_FIN)
-    s, size = craft.place(s), top - low
-    e.mark("ups", s - .42 * size, y - size / 2, size,
+    # as large as fits between the leading edge and the trailing edge
+    size, low = .47 * (craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1]), .24
+    (front, _), (rear, y) = _fin(craft, ((1, low + .50), (0, low + .10)))
+    size = min(size, .86 * abs(rear - front) / MARKS["ups"]["wide"])
+    s = craft.place((front + rear) / 2)
+    e.mark("ups", s - MARKS["ups"]["wide"] * size / 2, y, size,
            {"brown": "dark" if e.k < CLOSE else "umber", "gold": "gold"}, script=True)
     middle = craft.keel + .60 * (craft.crown - craft.keel)
     if e.k < CLOSE:
-        small_print(e, "Worldwide Services", 7.4, middle, BLACK)
+        small_print(e, "Worldwide Services", .145 * craft.length, middle, BLACK)
     else:
-        e.mark("worldwide", 7.2, middle, .72, {"ink": "umber"})
+        e.mark("worldwide", .145 * craft.length, middle, .0145 * craft.length, {"ink": "umber"})
     return "white"
 
 
@@ -722,31 +726,11 @@ def jsx(e, craft):
 
 # -- everyone else, for now ----------------------------------------------------
 # Measured from photographs, as shares of the fin: (from its rear edge, height).
-UAE_RED = ((.70, .67), (.79, .61), (.88, .52), (.95, .41), (.97, .29), (.98, .13), (1.03, -.06),
-           (1.14, -.22), (.90, -.22), (.77, -.06), (.63, .06), (.63, .14), (.64, .29), (.67, .44),
-           (.67, .56))
-UAE_GREEN = ((-.20, 1.02), (-.04, .94), (.17, .85), (.42, .76), (.69, .67), (.67, .56), (.62, .43),
-             (.53, .50), (.29, .57), (.08, .61), (-.04, .72), (-.22, .79))
-UAE_BLACK = ((-.09, .52), (-.01, .50), (.13, .43), (.37, .38), (.49, .31), (.57, .22), (.65, .12),
-             (.64, .05), (.52, .08), (.37, .14), (.16, .19), (.01, .25), (-.03, .33), (-.13, .38))
 AF_STRIPES = (
     ("", ((1.06, .94), (.85, 1.01), (.36, 1.01), (.84, .16), (.87, .12), (1.06, .12), (1.01, .15))),
     ("", ((.14, 1.01), (-.15, 1.01), (.57, .16), (.63, .12), (.79, .12), (.73, .15))),
     ("", ((-.02, .88), (-.03, .84), (.52, .15), (.55, .12), (.63, .12), (.58, .15))),
     ("red", ((-.06, .70), (-.01, .39), (.15, .16), (.26, .11), (.50, .11), (.42, .15))))
-# Shares of the body: length, height.
-TULIP = (((.660, .45), (.700, .43), (.737, .59), (.773, .88), (.742, .71), (.710, .67), (.675, .64)),
-         ((.664, .66), (.688, .84), (.742, .95), (.712, .80), (.700, .70), (.676, .65)),
-         ((.567, .64), (.603, .46), (.639, .41), (.670, .47), (.639, .37), (.599, .42)))
-
-
-def _on_fin(e, craft, *paint):
-    """(color, points) pairs that may run down from the fin onto the body."""
-    def lay():
-        for color, points in paint:
-            e.shape(_fin(craft, points), color)
-    e.only_on(craft.body, lay)
-    e.only_on(craft.fin, lay)
 
 
 def _band(e, craft, color, points):
@@ -771,13 +755,25 @@ def _on_engines(e, craft, name, share, colors):
 
 def emirates(e, craft):
     gold = "gold" if e.k < CLOSE else "sand"
-    _on_fin(e, craft,
-            ("green", UAE_GREEN), ("black", UAE_BLACK), ("red", UAE_RED))
-    aft = _title(e, craft, "emirates", gold, .155, .335, .47)
-    rise = craft.crown - craft.keel
-    e.mark("emirates-arabic", aft + .035 * craft.length, craft.keel + .575 * rise, .16 * rise,
-           {"ink": gold}, script=True)
-    e.hidden.append((aft, aft + .035 * craft.length + MARKS["emirates-arabic"]["wide"] * .16 * rise + .4))
+    def flag():                          # it runs on down over the body
+        for color, points in UAE:
+            e.shape(_fit(craft.FIN_FRAME, points, UAE_FIN), color)
+    e.only_on(craft.body, flag)
+    e.only_on(craft.fin, flag)
+    rise, cap = craft.crown - craft.keel, .335
+    if craft.UPPER:                      # just above the lower windows, in place of upper ones
+        base = .478
+        aft = e.mark("emirates", .150 * craft.length, craft.keel + base * rise, cap * rise, {"ink": gold})
+        e.hidden.append((0, aft + .4, craft.UPPER[3]))
+    else:
+        base = .47
+        aft = _title(e, craft, "emirates", gold, .155, cap, base)
+    arabic = MARKS["emirates-arabic"]["wide"] * .16 * rise
+    front = aft + .025 * craft.length
+    e.mark("emirates-arabic", front, craft.keel + (base + .10) * rise, .16 * rise, {"ink": gold},
+           script=True)
+    if not craft.UPPER:
+        e.hidden.append((aft, front + arabic + .4))
     _on_engines(e, craft, "emirates-seal", .52, {"ink": gold})
     return "white"
 
@@ -844,23 +840,23 @@ def klm(e, craft):
 
 def swiss(e, craft):
     e.only_on(craft.fin, lambda: e.shape(
-        _fin(craft, ((-.4, .135), (1.6, .135), (1.6, .89), (-.4, .89))), "red"))
+        _fin(craft, ((-.4, .135), (1.6, .135), (1.6, .89), (-.4, .89))), "flag red"))
     (s, y), = _fin(craft, ((.42, .50),))
     half = .17 * (craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1])
     for a, b in ((half, half / 3), (half / 3, half)):
         e.shape([(s - a, y - b), (s + a, y - b), (s + a, y + b), (s - a, y + b)], "white")
-    _title(e, craft, "swiss", "red", .147, .43, .33)
+    _title(e, craft, "swiss", "flag red", .147, .43, .33)
     return "white"
 
 
 def turkish(e, craft):
     _belly(e, craft, .22, "haze", -.02)
-    e.shape(craft.fin, "red")
-    _emblem(e, craft, "goose", .66, (.52, .37), {"ink": "white"}, whole=True)
+    e.shape(craft.fin, "flag red")
+    _emblem(e, craft, "goose", .52, (.46, .31), {"ink": "white"})
     if e.k >= CLOSE:                     # the tulip, faint, behind the wing
         for petal in TULIP:
-            _band(e, craft, "haze", curve(petal + petal[:1], 5))
-    _title(e, craft, "turkish", "blue" if e.k < CLOSE else "royal", .123, .15 if e.k >= CLOSE else .20)
+            _band(e, craft, "haze", petal)
+    _title(e, craft, "turkish", "blue" if e.k < CLOSE else "royal", .123, .165)
     return "white"
 
 
@@ -922,34 +918,17 @@ def korean(e, craft):
 def air_new_zealand(e, craft):
     def rear():
         _sweep(e, craft, ((.505, -.05), (.535, .15), (.58, .50), (.635, 1.05)), "black")
-        if e.k >= CLOSE or craft.length < 90:
-            e.shape(_along(craft, curve(((.785, .84), (.755, .94), (.72, .97), (.68, .93), (.655, .80),
-                                         (.640, .60), (.638, .47)), 6)
-                           + [(.735, .50), (.765, .60), (.785, .72)]), "white", fixed=True)
-        for s, top in ((.748, .88), (.730, .90), (.712, .91), (.692, .89), (.674, .84), (.657, .72)):
-            _leaf(e, craft, (s, .47), (s + .004, top), .0052, "black")
-        for s, low in ((.744, .30), (.730, .18), (.717, .12), (.705, .07)):
-            _leaf(e, craft, (s - .006, .48), (s, low), .0060, "white")
-        for a, b in (((.775, .74), (.800, .68)), ((.782, .84), (.806, .84)), ((.782, .92), (.806, 1.0))):
-            _leaf(e, craft, a, b, .0040, "white")
+        for color, points in FERN:
+            e.shape(_along(craft, points), color, fixed=True)
     e.only_on(craft.body, rear)
     e.shape(craft.fin, "black")
-    e.only_on(craft.fin, lambda: e.shape(
-        _fin(craft, ((.92, .10), (1.5, .10), (1.5, 1.1), (.90, 1.1))), "white"))
-    _emblem(e, craft, "koru", .56, (.40, .43), {"ink": "white"})
-    _title(e, craft, "air-new-zealand", "black", .125, .175)
+    if e.k >= CLOSE:                     # the leading edge is a thin white line
+        edge = [n / 12 for n in range(13)]
+        e.only_on(craft.fin, lambda: e.shape(
+            _fin(craft, [(.92, up) for up in edge] + [(1.5, up) for up in edge[::-1]]), "white"))
+    _emblem(e, craft, "koru", .54, (.42, .44), {"ink": "white"})
+    _title(e, craft, "air-new-zealand", "black", .125, .225 if e.k >= CLOSE else .20)
     return "white"
-
-
-def _leaf(e, craft, base, tip, half, color):
-    """A pointed leaf, `half` as wide on each side as that share of length."""
-    (a, b), (c, d) = base, tip
-    middle = [(a + (c - a) * t, b + (d - b) * t, half * math.sin(math.pi * t ** .8)) for t in
-              (0, .15, .3, .45, .6, .75, .9, 1)]
-    flat = abs(d - b) < .15              # a leaf lying down is thick upward instead
-    up = [(s, y + w * 9) if flat else (s - w, y) for s, y, w in middle]
-    down = [(s, y - w * 9) if flat else (s + w, y) for s, y, w in middle]
-    e.shape(_along(craft, up + down[::-1]), color, fixed=True)
 
 
 def plain(tail_paint):

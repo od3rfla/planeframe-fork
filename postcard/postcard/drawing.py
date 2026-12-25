@@ -54,6 +54,8 @@ PAINTS = {
     "cyan": (BLUE, WHITE, 6),
     "sand": (YELLOW, WHITE, 4),
     "plum": (BLACK, BLACK, 0),
+    "flag red": (RED, RED, 0),
+    "flag green": (GREEN, GREEN, 0),
     "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
 NAMES = list(PAINTS)
@@ -241,7 +243,7 @@ class VectorEasel(Easel):
               "umber": "#351c15", "fur": "#9a5a2c", "tan": "#cf9355", "bark": "#4a2a18",
               "red": "#c01933", "deep red": "#8a1428", "blue": "#003a70", "navy": "#003366",
               "green": "#2e7d4f", "yellow": "#f2c230",
-              "cyan": "#35b2e8", "sand": "#cba052", "plum": "#3b1a4d"}
+              "cyan": "#35b2e8", "sand": "#cba052", "plum": "#3b1a4d", "flag red": "#dd1f2d", "flag green": "#0a8f3d"}
 
     def __init__(self, craft, wide, tilt):
         super().__init__(craft, wide, tilt)
