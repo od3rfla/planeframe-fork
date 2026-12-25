@@ -1,4 +1,5 @@
 """What flew over, kept on the Pi for 30 days and then deleted."""
+import json
 import sqlite3
 import threading
 import time
@@ -30,7 +31,8 @@ class Store:
         have = {row[1] for row in self.db.execute("PRAGMA table_info(seen)")}
         for name, kind in (("climb", "INTEGER"), ("track", "INTEGER"), ("lat", "REAL"),
                            ("lon", "REAL"), ("now_dist", "REAL"),
-                           ("org", "TEXT"), ("dst", "TEXT")):
+                           ("org", "TEXT"), ("dst", "TEXT"),
+                           ("now_alt", "INTEGER"), ("details", "TEXT")):
             if name not in have:
                 self.db.execute("ALTER TABLE seen ADD COLUMN %s %s" % (name, kind))
         self.db.commit()
@@ -47,25 +49,25 @@ class Store:
                                    and row["callsign"] != p["callsign"]):
                     self.db.execute(
                         "INSERT INTO seen(hex,callsign,type,reg,alt,speed,dist,"
-                        "closest_at,last_at,climb,track,lat,lon,now_dist) "
-                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        "closest_at,last_at,climb,track,lat,lon,now_dist,now_alt) "
+                        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                         (p["hex"], p["callsign"], p["type"], p["reg"], p["alt"],
                          p["speed"], p["dist"], now, now, p.get("climb"),
-                         p.get("track"), p.get("lat"), p.get("lon"), p["dist"]))
+                         p.get("track"), p.get("lat"), p.get("lon"), p["dist"], p["alt"]))
                 elif p["dist"] < row["dist"]:
                     self.db.execute(
                         "UPDATE seen SET callsign=?,type=?,reg=?,alt=?,speed=?,"
                         "dist=?,closest_at=?,last_at=?,climb=?,track=?,lat=?,lon=?,"
-                        "now_dist=? WHERE id=?",
+                        "now_dist=?,now_alt=? WHERE id=?",
                         (p["callsign"] or row["callsign"], p["type"] or row["type"],
                          p["reg"] or row["reg"], p["alt"], p["speed"], p["dist"],
                          now, now, p.get("climb"), p.get("track"), p.get("lat"),
-                         p.get("lon"), p["dist"], row["id"]))
+                         p.get("lon"), p["dist"], p["alt"], row["id"]))
                 else:
                     self.db.execute(
-                        "UPDATE seen SET last_at=?, now_dist=?, callsign=CASE WHEN callsign='' "
+                        "UPDATE seen SET last_at=?, now_dist=?, now_alt=?, callsign=CASE WHEN callsign='' "
                         "THEN ? ELSE callsign END WHERE id=?",
-                        (now, p["dist"], p["callsign"], row["id"]))
+                        (now, p["dist"], p["alt"], p["callsign"], row["id"]))
             self.db.execute("DELETE FROM seen WHERE last_at<?", (now - KEEP_S,))
 
     def _where(self, show):
@@ -82,30 +84,35 @@ class Store:
         found = [r for r in map(dict, rows) if keep is None or keep(r)]
         return found[:limit]
 
-    def set_trip(self, row_id, org, dst):
-        """Airport codes for a flight; blank when looked up but not known."""
+    def get_flight(self, row_id):
+        with self.lock:
+            row = self.db.execute("SELECT * FROM seen WHERE id=?", (row_id,)).fetchone()
+        return dict(row) if row else None
+
+    def set_details(self, row_id, details):
+        """What was looked up about a flight. Codes are blank if not known."""
         with self.lock, self.db:
-            self.db.execute("UPDATE seen SET org=?, dst=? WHERE id=?", (org, dst, row_id))
+            self.db.execute("UPDATE seen SET org=?, dst=?, details=? WHERE id=?", (
+                details.get("org", ""), details.get("dst", ""), json.dumps(details), row_id))
+
+    def tally(self):
+        """(callsign, type, how many) for everything on record, with callsigns
+        cut down to the airline and one digit."""
+        with self.lock:
+            return [tuple(r) for r in self.db.execute(
+                "SELECT substr(callsign,1,4), type, COUNT(*) FROM seen GROUP BY 1, 2")]
 
     def count(self, show="all", since=None, keep=None):
         return len(self.recent(show, since, 5000, keep))
 
-    def pick(self, show, now=None, keep=None):
-        """The best plane not drawn yet. Close passes win, and so do aircraft
-        types this sky rarely sees."""
-        now = int(now or time.time())
+    def pick(self, show, now, keep, rarity):
+        """The best plane of the last day not drawn yet: rare ones first, then
+        fresh ones and close passes."""
         rows = [r for r in self.recent(show, now - 86400, 1000, keep) if not r["drawn"]]
-        if not rows:
-            return None
-        with self.lock:
-            common = dict(self.db.execute(
-                "SELECT type, COUNT(*) FROM seen GROUP BY type").fetchall())
 
         def score(r):
-            rarity = 3.0 / (common.get(r["type"], 1) ** 0.5)
-            fresh = 1.0 - (now - r["closest_at"]) / 86400
-            return rarity + fresh - r["dist"] / 10.0 + (0.5 if r["type"] else 0)
-        return max(rows, key=score)
+            return rarity.score(r) + 1 - (now - r["closest_at"]) / 86400 - r["dist"] / 10
+        return max(rows, key=score) if rows else None
 
     def mark_drawn(self, row_id):
         with self.lock, self.db:

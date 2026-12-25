@@ -9,6 +9,7 @@ import time
 from PIL import Image
 
 from . import lcd, poster, vivid
+from .rarity import Rarity
 from .settings import Settings, write_private
 from .source import FlightSource, Unavailable, uses_airport
 from .store import Store
@@ -22,7 +23,10 @@ MIN_REDRAW_S = 180              # what Waveshare asks for; holds whoever is aski
 LCD_REST_S = 3                  # an LCD does not mind being redrawn
 AWAKE_S = 600                   # how long an LCD stays lit when asked in quiet hours
 OVERHEAD_NM = 2.5
-LOOKUPS = 4                     # new flight numbers looked up at a time
+LOOKUPS = 6                     # new flight numbers looked up at a time
+HOLD_S = 300                    # a flight picked by hand stays up this long
+RARE_AFTER_S = 30               # an LCD may cut a plane short this soon...
+RARE_BY = 2                     # ...for one this much more special
 RETRY_S = 600
 
 
@@ -48,6 +52,10 @@ class App:
         self.dark, self.awake_until = False, 0       # an LCD goes black in quiet hours
         self.stale, self.repaint_after = True, 0     # an LCD forgets when power is lost
         self.port = None                     # (as typed, usual code, position)
+        self.heard_at = 0                    # when planes were last heard from
+        self.chosen, self.hold_until = None, 0       # a flight picked by hand
+        self.shown_score = 1e9               # unknown after a restart: leave it be
+        self.counted = 0, Rarity()
 
     def has_picture(self):
         return os.path.exists(self.picture_path)
@@ -68,15 +76,39 @@ class App:
                         and uses_airport(row, port[1], port[2], s["way"]))
         return test
 
-    def _look_up(self, s, now):
-        """Find the airport, then the routes of planes overhead now."""
-        if not self.port or self.port[0] != s["airport"]:
+    def _look_up(self, s):
+        """Find the airport, then details of planes overhead now, airlines
+        first. True if some are left for next time."""
+        if s["airport"] and (not self.port or self.port[0] != s["airport"]):
             _, spot, code = self.source.airport(s["airport"])
             self.port = s["airport"], code, spot
-        fresh = [r for r in self.store.recent(s["show"], now - 120, 1000)
-                 if r["org"] is None]
-        for row in sorted(fresh, key=lambda r: r["dist"])[:LOOKUPS]:
-            self.store.set_trip(row["id"], *self.source.trip(row, s["lat"], s["lon"]))
+        fresh = [r for r in self.overhead() if r["details"] is None]
+        fresh.sort(key=lambda r: (not r["callsign"][:3].isalpha(), r["now_dist"]))
+        for row in fresh[:LOOKUPS]:
+            self.store.set_details(row["id"], self.source.details(row, s["lat"], s["lon"]))
+        return len(fresh) > LOOKUPS
+
+    def overhead(self):
+        """Every flight heard in the latest look at the sky, as it is now."""
+        rows = [r for r in self.store.recent("all", self.heard_at, 1000)
+                if r["last_at"] == self.heard_at] if self.heard_at else []
+        return [self._as_of_now(r) for r in rows]
+
+    @staticmethod
+    def _as_of_now(row):
+        return dict(row, alt=row["alt"] if row["now_alt"] is None else row["now_alt"],
+                    closest_at=row["last_at"])
+
+    def rarity(self):
+        now = self.clock()
+        if not 0 <= now - self.counted[0] < 300:
+            self.counted = now, Rarity(self.store.tally())
+        return self.counted[1]
+
+    def shown_id(self):
+        """Which sighting is on the screen."""
+        shown = json.loads(self.store.get("last_shown", "[{}]"))
+        return shown[0].get("id")
 
     # -- listening ---------------------------------------------------------
     def listen_once(self):
@@ -93,24 +125,21 @@ class App:
             return max(LISTEN_EVERY_S, err.retry)
         now = self.clock()
         self.store.record(planes, now)
+        self.heard_at, more = int(now), False
         said = ["%d overhead at %s." % (
             len(planes), time.strftime("%H:%M", time.localtime(now)))]
-        if s["airport"]:
-            try:
-                self._look_up(s, now)
-            except Unavailable as err:
-                log.warning("routes unavailable: %s", err)
-                said.append("Routes are unavailable for now, so the airport filter may miss some.")
-            else:
-                if not self.port[2]:
-                    said.append("No airport called %s was found." % s["airport"])
-        if s["airport"] or s["min_ft"] is not None or s["max_ft"] is not None:
-            said.append("%d in the last 24 hours match your filters." % self.store.count(
-                s["show"], now - 86400, self.wanted_flight(s)))
+        try:
+            more = self._look_up(s)
+        except Unavailable as err:
+            log.warning("routes unavailable: %s", err)
+            said.append("Routes are unavailable for now.")
+        else:
+            if s["airport"] and not self.port[2]:
+                said.append("No airport called %s was found." % s["airport"])
         if in_quiet_hours(time.localtime(now).tm_hour, s["quiet_from"], s["quiet_to"]):
             said.append("Quiet until %02d:00, so nothing draws unless you ask." % s["quiet_to"])
         self.status = "Listening. " + " ".join(said)
-        return LISTEN_EVERY_S if s["hours_between"] else LIVE_LISTEN_S
+        return LISTEN_EVERY_S if s["hours_between"] and not more else LIVE_LISTEN_S
 
     # -- drawing -----------------------------------------------------------
     def _since(self, what):
@@ -129,6 +158,14 @@ class App:
             return "Will draw in about %d seconds, to be gentle on the screen." % (wait + 1)
         return "Drawing now." if s["screen"] == "lcd" else \
             "Drawing now. A real screen takes about half a minute."
+
+    def request_flight(self, row_id):
+        """Show one flight, picked from the list."""
+        row = self.store.get_flight(row_id)
+        if row is None:
+            return "That flight is no longer on record."
+        self.chosen = row_id
+        return self.request_draw()
 
     def _panel(self, s):
         select = getattr(self.panel, "select", None)
@@ -187,8 +224,8 @@ class App:
         return True
 
     def _passing(self, s, now):
-        """Live mode: the latest matching plane that is overhead, or has just
-        been as close as it will get. One still on its way in is left to come."""
+        """Live mode: the most special matching plane that is overhead, or has
+        just been as close as it will get. One on its way in is left to come."""
         def ready(row):
             gone = row["last_at"] < now - 2 * LIVE_LISTEN_S
             near = row["now_dist"] is not None and (
@@ -196,7 +233,15 @@ class App:
             return not row["drawn"] and (gone or near) and match(row)
         match = self.wanted_flight(s)
         rows = self.store.recent(s["show"], now - LIVE_REDRAW_S - 60, 1000, ready)
-        return max(rows, key=lambda r: (r["closest_at"], -r["dist"])) if rows else None
+        rarity = self.rarity()
+        return max(rows, key=lambda r: (rarity.score(r), r["closest_at"])) if rows else None
+
+    def _worth_cutting_in(self, s, now):
+        """An LCD can change at once, so a special plane need not wait its turn."""
+        if s["screen"] != "lcd" or self._since("last_refresh") < RARE_AFTER_S:
+            return False
+        plane = self._passing(s, now)
+        return plane and self.rarity().score(plane) >= self.shown_score + RARE_BY
 
     def draw_if_due(self):
         """Draw when asked or when it is time. True if the screen changed."""
@@ -213,7 +258,8 @@ class App:
             if in_quiet_hours(hour, s["quiet_from"], s["quiet_to"]):
                 return False
             if live:
-                if self._since("last_refresh") < LIVE_REDRAW_S:
+                if now < self.hold_until or (self._since("last_refresh") < LIVE_REDRAW_S
+                                             and not self._worth_cutting_in(s, now)):
                     return False
             elif (self._since("last_draw") < s["hours_between"] * 3600
                     or now < self.not_before):
@@ -222,9 +268,14 @@ class App:
         if s["lat"] is None:
             return False
         match = self.wanted_flight(s)
-        plane = self._passing(s, now) if live else None
+        chosen, self.chosen = self.chosen if asked else None, None
+        plane = self.store.get_flight(chosen) if chosen else None
+        if plane:                        # as it is now, not at its closest
+            plane = self._as_of_now(plane)
+        elif live:
+            plane = self._passing(s, now)
         if plane is None and (asked or not live):
-            plane = self.store.pick(s["show"], now, match)
+            plane = self.store.pick(s["show"], now, match, self.rarity())
         if plane is None:
             if asked:
                 self.status = "No new flights that match your settings yet."
@@ -235,9 +286,11 @@ class App:
             if not asked and not live:   # no rush: wait for the full story
                 self.not_before = now + max(RETRY_S, err.retry)
                 return False
-            details = {}
+            details = json.loads(plane.get("details") or "{}")
         self.not_before = now + RETRY_S
-        self._paint(plane, details, s)
+        self._paint(dict(plane, details=None), details, s)
+        self.hold_until = now + HOLD_S if chosen else 0
+        self.shown_score = self.rarity().score(plane)
         self.store.mark_drawn(plane["id"])
         self.store.put("last_draw", now)
         self.status = "Drew %s." % (plane["callsign"] or plane["reg"] or "a flight")

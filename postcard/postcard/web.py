@@ -5,7 +5,9 @@ public addresses are refused even if a router port is opened by mistake.
 """
 import html
 import ipaddress
+import json
 import logging
+import re
 import secrets
 import threading
 import time
@@ -13,7 +15,9 @@ from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
-from .settings import HOURS, Invalid
+from .poster import words
+from .rarity import airline_of
+from .settings import DEFAULTS, HOURS, Invalid
 from .source import CREDITS
 
 log = logging.getLogger("postcard.web")
@@ -26,28 +30,47 @@ TRIES, LOCK_S = 5, 300
 TAILSCALE = ipaddress.ip_network("100.64.0.0/10")
 
 STYLE = """
-:root{--paper:#f4f0e3;--ink:#1c1b1e;--red:#aa2a24;--blue:#2a4e8e;--line:#cfc8b4}
+:root{--paper:#f4f0e3;--card:#fffdf7;--ink:#1c1b1e;--soft:#5b5645;--red:#aa2a24;--blue:#2a4e8e;
+--line:#d9d2be}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);
-font:17px/1.45 system-ui,sans-serif}main{max-width:960px;margin:auto;padding:20px 16px 48px}
-h1{font-size:30px;margin:4px 0 18px;letter-spacing:.02em}h2{font-size:19px;margin:0 0 12px}
+font:17px/1.45 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:16px 16px 48px}
+a{color:var(--blue)}h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:0 0 12px}
+nav{display:flex;gap:4px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+nav a{padding:10px 14px;color:var(--soft);text-decoration:none;font-weight:600;
+border-bottom:3px solid transparent;margin-bottom:-1px}
+nav a[aria-current]{color:var(--ink);border-color:var(--red)}
 .cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:760px){.cols{grid-template-columns:340px minmax(0,1fr)}}
-img{width:100%;max-width:400px;height:auto;display:block;border:1px solid var(--line);
-box-shadow:0 6px 18px #0002}label{display:block;margin:0 0 14px;font-weight:600}
-input,select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;color:inherit;
-background:#fff;border:1px solid #8d8775;border-radius:6px}.two{display:grid;gap:0 14px;
-grid-template-columns:1fr 1fr}button{font:inherit;font-weight:700;padding:11px 18px;border:0;
+@media(min-width:760px){.cols{grid-template-columns:360px minmax(0,1fr)}}
+img{width:100%;height:auto;display:block;border:1px solid var(--line);box-shadow:0 6px 18px #0002}
+.now{align-self:start}.soft{color:var(--soft);font-size:15px;margin:0 0 16px}
+label{display:block;margin:0 0 14px;font-weight:600}
+input,select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;font-weight:400;
+color:inherit;background:#fff;border:1px solid #8d8775;border-radius:6px}
+fieldset{border:1px solid var(--line);background:var(--card);border-radius:10px;margin:0 0 18px;
+padding:16px 16px 4px}legend{font-weight:700;font-size:18px;padding:0 6px}
+.two{display:grid;gap:0 14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
+details{margin:0 0 14px}summary{cursor:pointer;color:var(--blue);font-weight:600;margin:0 0 12px}
+button{font:inherit;font-weight:700;padding:11px 18px;border:1px solid var(--red);
 border-radius:6px;background:var(--red);color:#fff;cursor:pointer}
-button.quiet{background:none;color:var(--blue);padding:11px 4px;text-decoration:underline}
+button.quiet{background:none;border-color:transparent;color:var(--blue);padding:11px 4px;
+text-decoration:underline}
+button.pick{background:none;color:var(--blue);border-color:var(--blue);padding:7px 14px;font-size:15px}
+.button{display:inline-block;padding:11px 18px;border:1px solid var(--blue);border-radius:6px;
+font-weight:700;text-decoration:none}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .row{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0}.note{padding:11px 14px;margin:0 0 18px;
 background:#fff;border-left:4px solid var(--blue)}.bad{border-color:var(--red)}
-small{font-weight:400;color:#55513f}.scroll{overflow-x:auto}table{border-collapse:collapse;
-width:100%;font-size:15px}td,th{text-align:left;padding:7px 10px 7px 0;white-space:nowrap;
-border-bottom:1px solid var(--line)}section{margin:0 0 34px}.button{display:inline-block;padding:11px 18px;border:1px solid var(--blue);border-radius:6px;
-color:var(--blue);font-weight:700;text-decoration:none}.watch{max-width:400px;margin:auto}
-.wide{max-width:900px}.wide img{max-width:none}
-footer{font-size:13px;color:#55513f}
+small{font-weight:400;color:var(--soft)}
+.sky{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.sky li{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:11px 4px;
+border-bottom:1px solid var(--line)}.sky div{min-width:0}.sky b,.sky span{display:block}
+.sky b{overflow-wrap:anywhere}.sky span{color:var(--soft);font-size:15px}.sky form{flex:none}
+.sky .out b{font-weight:400;color:var(--soft)}
+.tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:12px;
+font-style:normal;font-weight:700;background:#f3d98a;color:#4a3800;vertical-align:1px}
+.tag.on{background:var(--red);color:#fff}
+.watch{max-width:420px;margin:auto}.wide{max-width:900px}
+footer{font-size:13px;color:var(--soft);margin-top:32px}
 """
 
 
@@ -113,7 +136,7 @@ def _page(title, body, reload=""):
 
 def _options(pairs, chosen):
     return "".join("<option value='%s'%s>%s</option>" % (
-        esc(v), " selected" if v == chosen else "", esc(t)) for v, t in pairs)
+        esc(v), " selected" if str(v) == str(chosen) else "", esc(t)) for v, t in pairs)
 
 
 def login_page(note=""):
@@ -130,6 +153,12 @@ def _picture(app):
             % esc(app.store.get("last_refresh", "0")))
 
 
+def _nav(here):
+    return "<nav>%s</nav>" % "".join(
+        "<a href='%s'%s>%s</a>" % (path, " aria-current=page" if path == here else "", name)
+        for path, name in (("/", "Now"), ("/settings", "Settings"), ("/watch", "Full screen")))
+
+
 def _credits():
     return "<br>".join("<a href='%s' rel=noreferrer>%s</a>" % (esc(url), esc(text))
                        for text, url in CREDITS)
@@ -137,82 +166,109 @@ def _credits():
 
 def watch_page(app):
     """Just the picture. It reloads itself, so it suits a spare screen."""
-    return _page("Flight postcard", "<div class='watch%s'>%s<p>%s</p><p><a href=/>Settings</a></p>"
+    return _page("Flight postcard", "<div class='watch%s'>%s<p><a href=/>Back</a></p>"
                  "<footer>%s</footer></div>" % (
                      " wide" if app.settings.load()["orientation"] == "landscape" else "",
-                     _picture(app), esc(app.status), _credits()), "10")
+                     _picture(app), _credits()), "10")
 
 
-def home_page(app, note="", bad=False, reload=""):
+def _sky(app, s):
+    """Every flight overhead, with the words its postcard would have."""
+    rarity, match, shown = app.rarity(), app.wanted_flight(s), app.shown_id()
+    rows = []
+    for r in app.overhead():
+        fits = match(r) and (s["show"] == "all" or airline_of(r["callsign"]) != "")
+        rows.append((not fits, -rarity.score(r), r))
+    rows.sort(key=lambda x: x[:2])
+    out = []
+    for filtered, _, r in rows:
+        headline, line, facts = words(r, json.loads(r["details"] or "{}"))
+        # with a route, the route says it all; without one, name and aircraft
+        title = line if " to " in line and r["org"] else headline
+        about = facts if title == line else " \u2022 ".join((line, facts))
+        reason = rarity.reason(r)
+        tag = ("<em class='tag on'>On screen</em>" if r["id"] == shown else
+               "<em class=tag>%s</em>" % esc(reason) if reason else "")
+        out.append("<li%s><div><b>%s%s</b><span>%s</span><span>%s nm away%s</span></div>"
+                   "<form method=post action=/show><input type=hidden name=id value=%d>"
+                   "<button class=pick aria-label='Show %s'>Show</button></form></li>" % (
+                       " class=out" if filtered else "", esc(title), tag, esc(about),
+                       r["now_dist"], ", outside your filters" if filtered else "", r["id"],
+                       esc(r["callsign"] or r["reg"] or "this plane")))
+    return len(out), "".join(out)
+
+
+def home_page(app, signed=True):
+    """What is on the screen and in the sky. Reloads itself; no form to lose."""
     s = app.settings.load()
-    match = app.wanted_flight(s)
+    if s["lat"] is None:
+        body = "<p class=note>To begin, <a href=/settings>set where you are</a>.</p>"
+        return _page("Flight postcard", "<h1>Flight postcard</h1>" + _nav("/") + body)
+    count, sky = _sky(app, s)
+    return _page("Flight postcard", """<h1>Flight postcard</h1>%s
+<div class=cols><section class=now>%s
+<div class=row><form method=post action=/draw><button>Draw another</button></form></div>
+<p class=soft role=status>%s</p></section>
+<section><h2>In the sky now: %d</h2>
+<p class=soft>Most special first. Pick one to put it on the screen for five minutes.</p>
+%s</section></div>
+%s<footer>%s</footer>""" % (
+        _nav("/"), _picture(app), esc(app.status), count,
+        "<ul class=sky>%s</ul>" % sky if sky else "<p>Nothing overhead at the moment.</p>",
+        "<form method=post action=/logout><button class=quiet>Sign out</button></form>"
+        if signed else "", _credits()), "15;url=/")
+
+
+def settings_page(app, note="", bad=False, typed=None):
+    """`typed` is what the owner entered, kept when something needs fixing."""
+    s = dict(app.settings.load(), **(typed or {}))
     clock = [(h, "%02d:00" % h) for h in range(24)]
-    rows = "".join(
-        "<tr><td>%s<td>%s<td>%s<td>%s<td>%s<td>%s ft<td>%s nm" % (
-            time.strftime("%a %H:%M", time.localtime(r["closest_at"])),
-            esc(r["callsign"] or "-"), esc(r["type"] or "-"), esc(r["reg"] or "-"),
-            esc("%s to %s" % (r["org"], r["dst"]) if r["org"] else "-"),
-            "{:,}".format(r["alt"]), r["dist"]) for r in app.store.recent(s["show"], limit=40, keep=match))
-    where = lambda v: "" if v is None else esc(v)
-    return _page("Flight postcard", """
-<h1>Flight postcard</h1>%(note)s<p class=note>%(status)s</p>
-<div class=cols><section><h2>On the screen</h2>%(picture)s
-<div class=row><form method=post action=/draw><button>Draw a new one</button></form>
-<a class=button href=/watch>Watch live</a></div>
-</section><section><h2>Settings</h2><form method=post action=/settings>
-<div class=two><label>Latitude<input name=lat inputmode=text value='%(lat)s' placeholder=1.35></label>
-<label>Longitude<input name=lon inputmode=text value='%(lon)s' placeholder=103.82></label></div>
-<div class=two><label>Place on poster<input name=place maxlength=18 value='%(place)s'></label>
-<label>Colors<select name=theme>%(theme)s</select></label>
-<label>Distance <small>nautical miles</small>
-<input name=radius_nm type=number min=1 max=50 value='%(radius)s'></label>
-<label>New postcard every<select name=hours_between>%(hours)s</select></label>
-<label>Quiet from<select name=quiet_from>%(qf)s</select></label>
-<label>Quiet until<select name=quiet_to>%(qt)s</select></label>
-</div>
-<h2>Screen</h2><div class=two>
-<label>Screen type<select name=screen>%(screen)s</select></label>
-<label>LCD model<select name=lcd_model>%(lcd_model)s</select></label>
-<label>Orientation<select name=orientation>%(orientation)s</select></label>
-<label>Which way up<select name=turn>%(turn)s</select></label></div>
-<h2>Which flights</h2><div class=two>
-<label>Airport <small>code</small>
-<input name=airport maxlength=4 autocapitalize=characters autocomplete=off value='%(airport)s'
-placeholder=Any></label>
-<label>Direction<select name=way>%(way)s</select></label>
-<label>Lowest height <small>feet</small><input name=min_ft type=number min=0 max=60000 step=any
-value='%(min_ft)s' placeholder=Any></label>
-<label>Highest height <small>feet</small><input name=max_ft type=number min=0 max=60000 step=any
-value='%(max_ft)s' placeholder=Any></label>
-<label>Show<select name=show>%(show)s</select></label></div>
-<button>Save</button></form></section></div>
-<section><h2>Last 24 hours: %(count)s</h2><div class=scroll><table>
-<tr><th>Closest<th>Flight<th>Type<th>Registration<th>Route<th>Height<th>Distance</tr>%(rows)s</table></div>
-</section><form method=post action=/logout><button class=quiet>Sign out</button></form>
-<footer>%(credits)s</footer>""" % {
-        "note": "<p class='note%s' role=status>%s</p>" % (" bad" if bad else "", esc(note))
-                if note else "",
-        "status": esc(app.status), "picture": _picture(app),
-        "lat": where(s["lat"]), "lon": where(s["lon"]), "place": esc(s["place"]),
-        "radius": s["radius_nm"],
-        "hours": _options([(h, "%d hour%s" % (h, "" if h == 1 else "s") if h else
-                            "Live") for h in HOURS],
-                          s["hours_between"]),
-        "qf": _options(clock, s["quiet_from"]), "qt": _options(clock, s["quiet_to"]),
-        "show": _options([("airliners", "Airline flights"), ("all", "Everything")], s["show"]),
-        "theme": _options([("auto", "By time of day"), ("dawn", "Dawn"), ("day", "Day"),
-                           ("sunset", "Sunset"), ("night", "Night")], s["theme"]),
-        "airport": esc(s["airport"]), "min_ft": where(s["min_ft"]), "max_ft": where(s["max_ft"]),
-        "screen": _options([("eink", "E-ink, six inks"), ("lcd", "LCD, full color")], s["screen"]),
-        "lcd_model": _options([("g", "Generic 3.5 inch"), ("a", "Waveshare (A)"),
-                               ("b", "Waveshare (B)"), ("b2", "Waveshare (B) V2")], s["lcd_model"]),
-        "orientation": _options([("portrait", "Portrait"), ("landscape", "Landscape")],
-                                s["orientation"]),
-        "turn": _options([("upright", "Normal"), ("flipped", "Upside down")], s["turn"]),
-        "way": _options([("in", "Arriving there"), ("out", "Departing from there"),
-                         ("either", "Either")], s["way"]),
-        "count": app.store.count(s["show"], keep=match), "rows": rows,
-        "credits": _credits()}, reload)
+
+    def pick(label, name, pairs):
+        return "<label>%s<select name=%s>%s</select></label>" % (
+            label, name, _options(pairs, s[name]))
+
+    def box(label, name, extra=""):
+        value = "" if s[name] is None else esc(s[name])
+        return "<label>%s<input name=%s value='%s' %s></label>" % (label, name, value, extra)
+
+    def group(title, *fields):
+        return "<fieldset><legend>%s</legend><div class=two>%s</div></fieldset>" % (
+            title, "".join(fields))
+    feet = "type=number min=0 max=60000 step=any placeholder=Any"
+    return _page("Settings", "<h1>Flight postcard</h1>%s%s<form method=post action=/settings>%s"
+                 "<button>Save</button></form>" % (
+        _nav("/settings"),
+        "<p class='note%s' role=status>%s</p>" % (" bad" if bad else "", esc(note)) if note else "",
+        group("Where you are",
+              box("Latitude", "lat", "placeholder=1.35"),
+              box("Longitude", "lon", "placeholder=103.82"),
+              box("Distance <small>nautical miles</small>", "radius_nm", "type=number min=1 max=50"),
+              box("Name on the postcard", "place", "maxlength=18"))
+        + group("Which flights",
+                box("Airport <small>code</small>", "airport",
+                    "maxlength=4 autocapitalize=characters autocomplete=off placeholder=Any"),
+                pick("Direction", "way", [("in", "Arriving there"), ("out", "Departing from there"),
+                                          ("either", "Either")]),
+                box("Lowest height <small>feet</small>", "min_ft", feet),
+                box("Highest height <small>feet</small>", "max_ft", feet),
+                pick("Show", "show", [("airliners", "Airline flights"), ("all", "Everything")]))
+        + group("When",
+                pick("New postcard every", "hours_between", [
+                    (h, "%d hour%s" % (h, "" if h == 1 else "s") if h else "Live") for h in HOURS]),
+                "<span></span>",
+                pick("Quiet from", "quiet_from", clock), pick("Quiet until", "quiet_to", clock))
+        + group("Look",
+                pick("Screen", "screen", [("eink", "E-ink, six inks"), ("lcd", "LCD, full color")]),
+                pick("Shape", "orientation", [("portrait", "Portrait"), ("landscape", "Landscape")]),
+                pick("Colors", "theme", [("auto", "By time of day"), ("dawn", "Dawn"), ("day", "Day"),
+                                         ("sunset", "Sunset"), ("night", "Night")]))
+        .replace("</div></fieldset>", "</div><details><summary>If the screen looks wrong</summary>"
+                 "<div class=two>%s%s</div></details></fieldset>" % (
+                     pick("Which way up", "turn", [("upright", "Normal"), ("flipped", "Upside down")]),
+                     pick("LCD model", "lcd_model", [
+                         ("g", "Generic 3.5 inch"), ("a", "Waveshare (A)"), ("b", "Waveshare (B)"),
+                         ("b2", "Waveshare (B) V2")])))))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -263,7 +319,9 @@ class Handler(BaseHTTPRequestHandler):
         if not self.signed_in():
             return self.reply(200 if path == "/" else 401, login_page())
         if path == "/":
-            return self.reply(200, home_page(self.app))
+            return self.reply(200, home_page(self.app, not self.only_here))
+        if path == "/settings":
+            return self.reply(200, settings_page(self.app))
         if path == "/watch":
             return self.reply(200, watch_page(self.app))
         if path == "/current.png" and self.app.has_picture():
@@ -303,14 +361,22 @@ class Handler(BaseHTTPRequestHandler):
             self.guard.end(self.token())
             return self.go_home(("Set-Cookie", "session=; Path=/; Max-Age=0"))
         if path == "/draw":
-            return self.reply(200, home_page(self.app, self.app.request_draw(), reload="7;url=/"))
+            self.app.status = self.app.request_draw()
+            return self.go_home()
+        if path == "/show":
+            number = form.get("id", "")
+            if not re.fullmatch(r"[0-9]{1,15}", number):
+                return self.reply(400, b"Which flight?", "text/plain")
+            self.app.status = self.app.request_flight(int(number))
+            return self.go_home()
         if path == "/settings":
             try:
                 self.app.settings.save(form)
             except Invalid as err:
-                return self.reply(400, home_page(self.app, str(err), bad=True))
+                typed = {k: v for k, v in form.items() if k in DEFAULTS}
+                return self.reply(400, settings_page(self.app, str(err), True, typed))
             self.app.changed.set()
-            return self.reply(200, home_page(self.app, "Saved."))
+            return self.reply(200, settings_page(self.app, "Saved."))
         return self.reply(404, b"Not found.", "text/plain")
 
 
