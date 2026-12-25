@@ -82,11 +82,9 @@ only to people you want to let in, since anyone who has it can open the page.
 > 1. Open this link: (your invite link)
 > 2. Tap **Use my location**, or type a nearby airport's code.
 > 3. If planes show up, you are done.
-> 4. If you see **Start your flight feed**, open the same link on a computer, set
->    the same location, and follow the steps there. Leave that window open while
->    you watch. Your phone will show the planes too.
-> 5. If you change location by more than about 10 miles, close that window and run
->    the new command the page shows you. Each command only works near one place.
+> 4. If you see **Start your flight feed**, follow its steps on a computer and
+>    leave that window open. Your phone will show the planes too.
+> 5. Moving more than about 10 miles? Run the new command the page shows you.
 
 ## Privacy and safety
 

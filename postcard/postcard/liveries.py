@@ -571,6 +571,25 @@ def skyhawk(e, craft):                   # San Carlos Flight Center's stripes
     return _small(e, craft, stripes, "white")
 
 
+def skywagon(e, craft):                  # green and gold, since the others are mostly blue or red
+    def paint():
+        e.shape([(.3, 1), (1.72, 1), (1.72, .19), (1.2, .13), (.3, .07)], "italian green")     # over the engine
+        e.shape([(.3, .04), (1.2, .10), (1.72, .16), (1.72, .19), (1.2, .13), (.3, .07)], "gold")
+        band = curve([(.3, .0), (1.2, -.04), (2.3, -.09), (3.75, -.12), (5.25, -.13), (6.7, -.07)], 5)
+        low = curve([(.3, -.07), (1.2, -.14), (2.3, -.22), (3.75, -.29), (5.25, -.32), (6.5, -.25)], 5)
+        e.shape(band + low[::-1], "italian green")
+        e.shape(low + [(s, y - .05) for s, y in reversed(low)], "gold")
+        e.shape([(4.42, .60), (5.0, .50), (6.0, .40), (8, .24), (8, .13), (6.2, .17), (5.2, .17), (4.30, .10)],
+                "italian green")
+
+    def tail():
+        e.shape([(6, 1.32), (9, 1.32), (9, 2), (6, 2)], "italian green")
+        e.shape([(6, 1.25), (9, 1.25), (9, 1.32), (6, 1.32)], "gold")
+        e.shape([(6.2, .38), (8, .24), (8, .13), (6.2, .17)], "italian green")
+    e.only_on(craft.fin, tail)
+    return _small(e, craft, paint, "italian green")
+
+
 def cirrus(e, craft):
     line = curve([(0, -.36), (.52, -.38), (1.01, -.43), (1.98, -.38), (3.21, -.22), (3.91, .04), (4.80, .36)], 5)
     rise = curve([(4.3, -.90), (4.75, -.62), (5.25, -.34), (5.9, -.17), (6.62, -.06), (8.1, .04)], 5)
@@ -2546,6 +2565,7 @@ LIVERIES = {
     "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
     "private": (private, "PRIVATE", "C750"), "skyhawk": (skyhawk, "PRIVATE", "C172"),
+    "skywagon": (skywagon, "PRIVATE", "C180"),
     "cirrus": (cirrus, "PRIVATE", "SR22"), "caravan": (caravan, "PRIVATE", "C208"),
     "cherokee": (cherokee, "PRIVATE", "P28A"), "bonanza": (bonanza, "PRIVATE", "BE35"),
     "bonanza-36": (bonanza_36, "PRIVATE", "BE36"),

@@ -32,14 +32,14 @@ function setup(open) {
   $("feed-reminder").hidden = !settings.fed;
   $("locate").textContent = known ? "Use where I am now" : "Use my location";
   $("locate").className = known ? "second" : "";
-  $("spot").textContent = known ? `Showing planes near ${here()}. To change that, pick one:`
-    : "This page draws the planes flying over you as travel posters. First, tell it where to look.";
+  $("spot").textContent = known ? `Now showing ${here()}. To change it:`
+    : "See the planes flying over you as travel posters.";
   $("place").value = settings.place === "Home" ? "" : settings.place;
   $("place").placeholder = "Home";
   $("radius").value = settings.radius;
   $("small").checked = settings.small;
 }
-const here = () => `${settings.place === "Home" ? "home" : settings.place} (${settings.lat.toFixed(1)}, ${settings.lon.toFixed(1)})`;
+const here = () => settings.place === "Home" ? `${settings.lat.toFixed(1)}, ${settings.lon.toFixed(1)}` : settings.place;
 
 function complain(text) {
   $("setup-note").textContent = text;
@@ -108,7 +108,7 @@ async function openFeed(windows = WINDOWS) {
   $("feed-again").hidden = true;
   $("feed-mac").setAttribute("aria-pressed", String(!windows));
   $("feed-win").setAttribute("aria-pressed", String(windows));
-  $("feed-open").textContent = windows ? "Click Start, type PowerShell, and open it." : "Press Command and Space, type Terminal, and press Return.";
+  $("feed-open").textContent = windows ? "Click Start, type PowerShell, and open it." : "Press Command and Space, type Terminal, press Return.";
   explain();
   try {
     const reply = await fetch(`/api/feed-key?lat=${settings.lat.toFixed(1)}&lon=${settings.lon.toFixed(1)}`);
@@ -123,10 +123,10 @@ function explain() {
   const {fed} = settings, moved = fed && distance(fed.lat, fed.lon, settings.lat, settings.lon) > FEED_NM;
   const running = source === "feed", stopped = fed && !moved && !running && source !== null;
   $("feed-title").textContent = running ? "A flight feed is running" : moved ? "New location, new command" : stopped ? "Your flight feed has stopped" : "Start your flight feed";
-  $("feed-why").textContent = running ? "Planes are coming in, so there is nothing to do. The steps are here in case you need them again."
-    : moved ? `The feed you were using was for ${fed.place === "Home" ? "your last location" : fed.place}, so it cannot send planes for ${settings.place === "Home" ? "here" : settings.place}. If it runs on your computer, close its window${PHONE ? "." : ". Then run this new command."}`
-    : stopped ? "Planes have stopped coming in for this spot. Check that the window running the command is still open and that computer is awake. If not, start it again."
-      : "This site cannot always get live flights by itself, so your own computer can fetch them. It takes about a minute, and there is nothing to install.";
+  $("feed-why").textContent = running ? "Planes are coming in. There is nothing to do."
+    : moved ? `Your last feed was for ${fed.place === "Home" ? "another place" : fed.place}. Close its window and start a new one for ${here()}.`
+    : stopped ? "No planes are coming in. Check that its window is open and the computer is awake, or start it again."
+      : "This site can't always get live flights, so your computer fetches them. There is nothing to install.";
 }
 function feedSays(text) { $("feed-status").textContent = text; $("feed-status").hidden = !text; }
 function closeFeed() { feedOpen = feedAsked = false; $("feed").hidden = true; $("feed-again").hidden = [null, "feed", "adsb.lol"].includes(source); $("live").hidden = settings.lat === null; }
@@ -159,8 +159,8 @@ function minding(from) {
     openFeed();
   }
   if (feedOpen) { explain(); }
-  feedSays(source === "feed" ? "" : source === "FlightPortrait" ? "Until your feed is running, this page uses a backup source that misses many planes."
-    : source ? "" : "Waiting for planes from your computer...");
+  feedSays(source === "feed" ? "" : source === "FlightPortrait" ? "Using a backup source for now. It misses many planes."
+    : source ? "" : "Waiting for planes...");
   $("live").hidden = !source && !flights.size && feedOpen;
   $("feed-again").hidden = feedOpen || source === "feed" || source === "adsb.lol";
 }
@@ -193,9 +193,7 @@ async function look() {
     list();
     await next();
     caption();
-    $("status").textContent = `Last checked at ${new Date().toLocaleTimeString()}` + ({
-      feed: ", using a flight feed running nearby.",
-      FlightPortrait: ", using a backup source that misses many planes. Run the flight feed to see them all."}[sky.source] || ".");
+    $("status").textContent = `Checked at ${new Date().toLocaleTimeString()}.${sky.source === "FlightPortrait" ? " This backup source misses many planes." : ""}`;
   } catch (error) {
     list(); caption();
     $("status").textContent = source === "" ? "" : error.message && !/fetch|JSON/i.test(error.message)
@@ -244,12 +242,10 @@ async function show(f, {isCatch = false, hold = 0}) {
 // What the postcard will do next, in words.
 function caption() {
   $("now").classList.toggle("empty", !shown);
-  $("why").textContent = !shown && source === "" ? "There are no live flights for this spot yet. Someone's computer nearby has to run the flight feed."
-    : !shown ? settings.small ? "The first postcard appears when a plane flies over."
-      : "The first postcard appears when an airline flight comes over. For small planes, press Show in the list or turn them on in Settings."
-    : shown.flight.catch ? "It is quiet, so here is the best plane seen today. The next one overhead replaces it."
-      : shown.picked && now() < shown.holdUntil ? "You picked this one. It stays for five minutes, then new planes take over."
-        : "This changes by itself as planes fly over.";
+  $("why").textContent = !shown && source === "" ? "No live flights here yet. A computer nearby needs to run the flight feed."
+    : !shown ? settings.small ? "Waiting for a plane." : "Waiting for an airline flight."
+    : shown.flight.catch ? "It's quiet, so here is today's best."
+      : shown.picked && now() < shown.holdUntil ? "Your pick, up for five minutes." : "Changes as planes pass.";
 }
 
 function redrawLabel() {
@@ -290,7 +286,7 @@ function list() {
     li.append(box, button);
     return li;
   }));
-  if (!rows.length) { $("sky").append(Object.assign(document.createElement("li"), {textContent: source === "" ? "Waiting for the flight feed." : lastLook ? "Nothing in range right now. Planes show up here by themselves." : "Looking for planes..."})); }
+  if (!rows.length) { $("sky").append(Object.assign(document.createElement("li"), {textContent: source === "" ? "Waiting for the flight feed." : lastLook ? "Nothing in range right now." : "Looking for planes..."})); }
 }
 
 // -- the buttons

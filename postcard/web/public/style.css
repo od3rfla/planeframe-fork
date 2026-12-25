@@ -40,5 +40,5 @@ button[aria-pressed=true]{background:var(--blue);color:#fff}
 .solo main>:not(#live),.solo #live>:last-child,.solo .now>.row,.solo #why{display:none}
 #hint{position:fixed;inset:auto 0 45%;z-index:10;margin:0;text-align:center;color:#f4f0e3}
 .empty canvas,.empty #buttons{display:none}#why{margin:12px 0 0}
-.tick small{display:block;font-weight:400;color:var(--soft)}details{margin:0 0 6px}summary{cursor:pointer;font-weight:600;color:var(--blue)}details ul{padding-left:22px}details li{margin:0 0 8px}
+details{margin:0 0 6px}summary{cursor:pointer;font-weight:600;color:var(--blue)}details ul{padding-left:22px}details li{margin:0 0 8px}
 #sky+#status{margin-top:12px}

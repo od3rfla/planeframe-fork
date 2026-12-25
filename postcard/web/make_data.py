@@ -20,7 +20,7 @@ PUBLIC = os.path.join(HERE, "public")
 KINDS = ("wide", "quad", "narrow", "rear", "prop", "light", "helicopter")
 # Codes that share a drawing with another code.
 SAME = {"A19N": "A319", "B37M": "B737", "B77L": "B772", "A21X": "A21N", "E75S": "E75L", "E45X": "E145",
-        "C150": "C172", "C152": "C172", "C175": "C172", "C182": "C172", "C205": "C172", "C206": "C172", "C207": "C172",
+        "C150": "C172", "C152": "C172", "C175": "C172", "C182": "C172", "C205": "C172", "C206": "C172", "C207": "C172", "C185": "C180",
         "SR20": "SR22", "S22T": "SR22",
         "P28B": "P28A", "BE33": "BE36", "BE20": "B350", "BE30": "B350", "R66": "R44", "B06": "B407"}
 

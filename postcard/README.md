@@ -26,7 +26,7 @@ Each one works without the others.
 The project stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-**True to scale:** 51 aircraft.
+**True to scale:** 52 aircraft.
 
 - **Airbus:** A220-100 and -300; A300-600; A319, A320, A321 and neos; A330-200,
   -300 and -900neo; A350-900 and -1000; A380.
@@ -36,6 +36,7 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Regional:** Embraer E145, E170, E175 and E195-E2; CRJ200, CRJ700 and CRJ900.
 - **Private:** a Cessna Citation X, which also stands in for similar jets.
 - **Small:** a Cessna 172, which also stands in for the 150, 152, 182 and 206;
+  a Cessna 180, also used for the 185;
   a Cirrus SR22, also used for the SR20; a Pilatus PC-12; a
   Grand Caravan; a Piper Cherokee, also used for the Warrior and Archer; a Beechcraft
   Bonanza with either tail; and a King Air 350, also used for the 200.

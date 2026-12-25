@@ -21,43 +21,41 @@
       <button class="second">Use airport</button>
     </form>
     <p id="setup-note" class="note bad" role="alert" hidden></p>
-    <p class="soft">Your exact spot stays on this device. Only a rough area, about 7 miles across, is used to look up planes.</p>
+    <p class="soft">Your exact location stays on this device. Only a rough area is used to look up planes.</p>
     <div id="options" hidden>
-      <p id="feed-reminder" class="note" hidden>Your flight feed only works near the place it was made for. If you move more than about 10 miles, you need to run a new command on your computer. This page will show it to you.</p>
+      <p id="feed-reminder" class="note" hidden>Moving more than about 10 miles? Your computer will need a new flight feed command. It will show up here.</p>
       <div class="two">
         <label>Name on the postcard <input id="place" maxlength="18" autocomplete="off"></label>
         <label>How far to look
           <select id="radius"><option value="5">5 miles, right overhead</option><option value="10">10 miles</option><option value="20">20 miles</option><option value="30">30 miles, a busy sky</option></select>
         </label>
       </div>
-      <label class="tick"><input type="checkbox" id="small"> <span>Put small planes and private jets on the postcard too<small>They are always in the list. This lets them come up by themselves.</small></span></label>
-      <p class="soft">Changes are saved as you make them.</p>
-      <div class="row"><button id="setup-done">Done</button><button id="feed-link" class="quiet">Show the flight feed steps</button></div>
+      <label class="tick"><input type="checkbox" id="small"> Small planes and private jets on the postcard too</label>
+      <div class="row"><button id="setup-done">Done</button><button id="feed-link" class="quiet">Flight feed steps</button></div>
     </div>
   </section>
 
   <section id="feed" class="card" hidden>
     <h2 id="feed-title">Start your flight feed</h2>
     <p id="feed-why"></p>
-    <p id="feed-phone" class="note" hidden>This part needs a computer. Open the same invite link there, set the same location, and follow the steps it shows. Once the feed is running, your phone shows the planes too.</p>
+    <p id="feed-phone" class="note" hidden>This part needs a computer. Open your invite link there and set the same location.</p>
     <div id="feed-steps">
     <div class="row"><button id="feed-mac" class="second">Mac</button><button id="feed-win" class="second">Windows</button></div>
     <ol>
-      <li>Copy this command. It is only for planes near <b id="feed-spot"></b>.
+      <li>Copy this command for <b id="feed-spot"></b>.
         <pre id="feed-command"></pre>
         <button id="feed-copy">Copy the command</button></li>
       <li id="feed-open"></li>
-      <li>Paste the command and press Return. Every 20 seconds it should say how many planes it sent.</li>
-      <li>Leave that window open and the computer awake. Planes show up here within half a minute.</li>
+      <li>Paste it and press Return.</li>
+      <li>Leave that window open. Planes show up here in half a minute.</li>
     </ol>
     </div>
     <p id="feed-status" class="note" role="status" hidden></p>
     <details><summary>Good to know</summary>
       <ul>
-        <li><b>If you change location</b> by more than about 10 miles, close that window and run the new command shown here. The old one keeps sending planes for the old place.</li>
-        <li><b>To stop,</b> close the window. To start again in the same place, run the same command. It works for about six months.</li>
-        <li><b>What it does:</b> it asks adsb.fi for the planes near that spot and sends the list to this page. Nothing is installed, and it looks at nothing else on your computer.</li>
-        <li><b>Who it helps:</b> anyone with this page open within about 10 miles of that spot.</li>
+        <li><b>Moving more than about 10 miles?</b> Close that window and run the new command shown here.</li>
+        <li><b>To stop,</b> close the window. To start again, run the same command.</li>
+        <li><b>All it does</b> is ask adsb.fi for nearby planes and send them here.</li>
       </ul>
     </details>
     <button id="feed-close" class="quiet">Close</button>
@@ -69,7 +67,7 @@
       <canvas id="card" role="img" aria-label="Waiting for a plane"></canvas>
       <p id="why" class="soft" role="status"></p>
       <div class="row" id="buttons">
-        <button id="full">Full screen in a new tab</button>
+        <button id="full">Full screen in new tab</button>
         <button id="save" class="second" disabled>Share picture</button>
         <button id="look" class="second">E-ink look</button>
         <button id="turn" class="second">Make it wide</button>
@@ -77,10 +75,10 @@
     </section>
     <section>
       <h2 id="sky-title">In the sky now</h2>
-      <p class="soft">Rare visitors and big jets are at the top. Press Show to put a plane on the postcard for five minutes.</p>
+      <p class="soft">Most special first. <b>Show</b> puts one on the postcard for five minutes.</p>
       <ul id="sky" class="sky"></ul>
       <p id="status" class="soft" role="status"></p>
-      <button id="feed-again" class="second" hidden>Show the flight feed steps</button>
+      <button id="feed-again" class="second" hidden>Flight feed steps</button>
     </section>
   </div>
   <footer>
