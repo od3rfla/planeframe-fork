@@ -103,6 +103,8 @@ def _engine(e, craft, paint):
             e.shape(engine["pylon"], "white")
         e.shape(engine["nacelle"], paint)
         e.shape(engine["lip"], "metal" if paint in ("silver", "white", "royal") else "white")
+        if e.badge:
+            e.badge(engine["nacelle"])
         e.line(list(engine["nacelle"]) + list(engine["nacelle"][:1]), "dark", LINE)
 
 

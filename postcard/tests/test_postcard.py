@@ -209,7 +209,11 @@ class AircraftTests(unittest.TestCase):
                 ("AVA1", "A20N", "avianca"), ("CMP1", "B39M", "copa"), ("PAL1", "A35K", "philippine-airlines"),
                 ("SJX1", "A359", "starlux"), ("QFA1", "B789", "qantas"), ("TZP1", "B788", "zipair"),
                 ("POE1", "E295", "porter"),
-                ("WJA1", "B738", ""), ("", "A320", "")):
+                ("SAS1", "A359", "sas"), ("ITY1", "A339", "ita-airways"), ("ELY1", "B789", "el-al"),
+                ("WJA1", "B38M", "westjet"), ("HVN1", "A359", "vietnam-airlines"),
+                ("CES1", "B77W", "china-eastern"), ("CSN1", "B77W", "china-southern"),
+                ("FBU1", "A359", "french-bee"), ("FJI1", "A359", "fiji-airways"),
+                ("ROU1", "B38M", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
 
