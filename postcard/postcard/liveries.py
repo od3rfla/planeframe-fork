@@ -1307,47 +1307,41 @@ def philippine(e, craft):
     return "white"
 
 
-STARLUX_FIN = ((99, 170), (148, 308), (217, 269))
+STARLUX_FIN = ((37, 129), (147, 342), (268, 282))
 
 
 def starlux(e, craft):
-    """The everyday paint. The first two A350-1000s wear a carbon-fiber weave on
-    the dark parts, and a large 1000."""
+    """The everyday paint. The first two A350-1000s have a dark carbon-fiber
+    weave on the tail instead."""
     place = _pinned(craft, STARLUX_FIN)
     e.tip = "iron"
-    edge = [(110, 226), (122, 242), (138, 262), (162, 287), (190, 311)]
-    gold = [(118, 246), (135, 269), (150, 288), (168, 304), (185, 316)]
 
     def stripe(*points):
         return curve(_along(craft, points), 5)
 
     def body():
-        # the dark tail runs on down into a point
-        root = craft.place(craft.fin[0][0]) / craft.length
-        e.shape(stripe((root - .005, 1.05), (root, .88), (root - .004, .73), (root - .018, .62), (.755, .54),
-                       (.735, .52), (.785, .535), (.82, .60), (.85, .74), (.868, .90), (.88, 1.08)),
-                "iron", fixed=True)
-        e.shape(stripe((-.03, .02), (.02, .06), (.05, .15), (.10, .27), (.20, .39), (.30, .44), (.40, .43),
-                       (.50, .38), (.65, .33), (.75, .39), (.80, .47), (.85, .62), (.885, .82), (.905, 1.05))
-                + stripe((.965, 1.05), (.94, .80), (.90, .61), (.85, .49), (.80, .405), (.75, .345), (.65, .28),
-                         (.50, .35), (.40, .39), (.30, .39), (.20, .31), (.15, .22), (.10, .11), (.05, -.02),
-                         (-.03, -.12)), "bronze", fixed=True)
-        e.shape(stripe((.10, -.05), (.13, .10), (.20, .295), (.30, .385), (.40, .38), (.50, .33), (.65, .23),
-                       (.75, .22), (.85, .22), (.93, .30), (1.02, .40)) + [(199, -20), (0, -20)], "iron",
-                fixed=True)
+        upper = stripe((-.03, .02), (.02, .08), (.05, .19), (.098, .30), (.131, .34), (.197, .385), (.26, .415),
+                       (.33, .43), (.39, .415), (.50, .37), (.60, .31), (.70, .305), (.77, .37), (.80, .43),
+                       (.833, .514), (.865, .676), (.888, .81), (.918, 1.05))
+        lower = stripe((.945, 1.05), (.918, .80), (.89, .66), (.868, .57), (.857, .48), (.833, .394), (.80, .33),
+                       (.77, .296), (.70, .25), (.60, .25), (.50, .325), (.39, .38), (.33, .387), (.26, .345),
+                       (.197, .26), (.131, .15), (.098, .08), (.05, -.04), (-.03, -.12))
+        e.shape(upper + lower, "bronze", fixed=True)
+        e.shape(stripe((.12, -.05), (.131, .0), (.164, .125), (.23, .254), (.33, .345), (.39, .345), (.50, .28),
+                       (.60, .18), (.70, .175), (.77, .22), (.833, .32), (.865, .415), (.90, .55), (.945, .70),
+                       (1.02, .80)) + [(199, -20), (0, -20)], "iron", fixed=True)
 
     def tail():
         e.shape(craft.fin, "white")
-        e.shape(place(curve(edge, 4) + [(215, 335), (420, 335), (420, 100), (60, 100), (60, 190)]), "iron",
-                fixed=True)
-        e.shape(place(curve(gold, 4) + [(200, 335), (100, 335), (100, 246)]), "bronze", fixed=True)
+        e.shape(place(curve([(80, 255), (111, 273), (140, 288), (170, 307), (195, 325), (222, 350)], 4)
+                      + [(222, 400), (80, 400)]), "bronze", fixed=True)
         mark = MARKS["starlux-s"]
-        for _, loops in mark["parts"]:
-            e.loops([place([(117 + x / mark["wide"] * 61, 268 - y * 57) for x, y in loop]) for loop in loops],
-                    "white")
+        for role, loops in mark["parts"]:
+            e.loops([place([(86 + x / mark["wide"] * 109, 272.5 - y * 85.5) for x, y in loop])
+                     for loop in loops], {"gold": "bronze", "brown": "umber"}[role])
     e.only_on(craft.body, body)
     e.only_on(craft.fin, tail)
-    _title(e, craft, "starlux", "iron", .2825, .275, .535)
+    _title(e, craft, "starlux", "iron", .200, .305, .50)
     return "iron"
 
 
