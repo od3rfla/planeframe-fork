@@ -544,7 +544,7 @@ def private(e, craft, color="navy"):
 def _wing_in(e, craft, color, shade):
     e.shape(craft.wing, color)
     e.shape(craft.under, shade)
-    e.hairline(craft.wing[:craft.ROOT])
+    e.hairline(craft.wing + craft.wing[:1])
 
 
 def _small(e, craft, paint, spinner):
@@ -609,8 +609,6 @@ def caravan(e, craft):
         e.shape([(11, 2.70), (13, 2.80), (13, 4), (11, 4)], "prairie navy")
         e.shape([(11, 2.53), (13, 2.63), (13, 2.71), (11, 2.61)], "metal")
     e.only_on(craft.fin, tail)
-    e.late = lambda: e.shape([(4.42, 1.28), (4.62, 1.38), (5.1, 1.40), (5.80, 1.31), (5.80, 1.29), (4.7, 1.30)],
-                             "prairie navy")
     return _small(e, craft, paint, "metal")
 
 
@@ -626,7 +624,7 @@ def pilatus(e, craft):
     def wing():
         _wing_in(e, craft, "savoy", "navy")
         e.shape(craft.POD, "savoy")
-        e.only_on(craft.POD, lambda: e.shape([(4.8, 0), (5.18, 0), (5.18, -.5), (4.8, -.5)], "dark"))
+        e.only_on(craft.POD, lambda: e.shape([(4.7, 0), (5.08, 0), (5.08, -1), (4.7, -1)], "dark"))
         e.line(craft.POD, "dark", LINE)
     e.late = wing
     return _small(e, craft, paint, "metal")

@@ -87,7 +87,7 @@ def _paint(e, livery, tail_paint):
                                               e.tip))
         if craft.split:
             e.shape(craft.split, e.tip)
-    e.hairline(craft.wing[:craft.ROOT] if craft.ROOT else craft.wing + craft.wing[:1])
+    e.hairline(craft.wing + craft.wing[:1])
     if craft.fence:
         e.shape(craft.fence, e.tip or "white")
         e.hairline(craft.fence + craft.fence[:1])
