@@ -13,7 +13,7 @@ const LOOKUPS = 35;                      // to the names service, for each reque
 const AT_ONCE = 5, PATIENCE_MS = 4000;    // look several up together, and send what is ready
 const FEED_MS = 75000, FEED_GAP_MS = 8000;       // a feed counts as live this long; no faster than this
 const MAX_BODY = 3 * 1024 * 1024;
-const OPEN = new Set(["/join", "/join.js", "/style.css", "/icon.svg"]);
+const OPEN = new Set(["/join", "/join.js", "/style.css", "/icon.svg", "/icon.png"]);
 const SAFE = {
   "Content-Security-Policy": "default-src 'none'; img-src 'self' blob: data:; style-src 'self'; "
     + "script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'self'; "
