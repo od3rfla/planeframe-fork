@@ -123,6 +123,13 @@ class Settings:
         except FileNotFoundError:
             return dict(DEFAULTS)
 
+    def saved_at(self):
+        """When the owner last saved, or None."""
+        try:
+            return os.path.getmtime(self.path)
+        except OSError:
+            return None
+
     def save(self, raw):
         values = validate(raw)
         write_private(self.path, json.dumps(values, indent=1).encode())

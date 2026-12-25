@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .cities import city
 from .settings import clean
 
 CREDITS = (                             # both ask for a credit and a link
@@ -102,7 +103,7 @@ class FlightSource:
     agent = "flight-postcard/0.1"
 
     def __init__(self):
-        self.airports = {}
+        self.airports, self.names_seen = {}, {}
 
     def _get(self, url):
         request = urllib.request.Request(
@@ -182,6 +183,14 @@ class FlightSource:
         except NotFound:
             return {}
 
+    def _named(self, path):
+        """An airline or aircraft type. These do not change, so ask once."""
+        if path not in self.names_seen:
+            if len(self.names_seen) > 500:
+                self.names_seen.clear()
+            self.names_seen[path] = self._optional(path)
+        return self.names_seen[path]
+
     def airport(self, code):
         """(city, position or None, usual code), remembered to save lookups."""
         if code not in self.airports:
@@ -189,9 +198,9 @@ class FlightSource:
             spot = _num(port.get("lat")), _num(port.get("lon"))
             if len(self.airports) > 500:
                 self.airports.clear()
-            self.airports[code] = (clean(port.get("municipality"), 24) or code,
-                                   None if None in spot else spot,
-                                   clean(port.get("iata"), 4).upper() or code)
+            usual = clean(port.get("iata"), 4).upper() or code
+            self.airports[code] = (city(usual, clean(port.get("municipality"), 40))[:24],
+                                   None if None in spot else spot, usual)
         return self.airports[code]
 
     def flight(self, callsign):
@@ -246,15 +255,10 @@ class FlightSource:
                 return org, dst, org if to_home > onward else dst
         return None
 
-    def trip(self, plane, lat, lon):
-        """(from, to) airport codes for a flight, or ("", "") if not known."""
-        found = self.legs_over(self.flight(plane["callsign"]), lat, lon, plane)
-        return tuple(self.airport(code)[2] for code in found[:2]) if found else ("", "")
-
     def details(self, plane, lat, lon):
-        """Extra words and colors for the one plane being drawn. `far` is
-        the end of the trip farther from home: the poster's headline."""
-        out = {"origin": "", "destination": "", "far": "", "airline": "",
+        """Words and colors for one plane. `far` is the end of the trip
+        farther from home: the poster's headline. `org` and `dst` are codes."""
+        out = {"org": "", "dst": "", "origin": "", "destination": "", "far": "", "airline": "",
                "iata": "", "type_name": "", "category": "", "colors": [], "sold_by": ""}
         flight = self.flight(plane["callsign"])
         out["sold_by"] = self.sold_by(plane["callsign"], flight)
@@ -262,9 +266,10 @@ class FlightSource:
         if route:
             out["origin"], out["destination"], out["far"] = (
                 self.airport(code)[0] for code in route)
+            out["org"], out["dst"] = (self.airport(code)[2] for code in route[:2])
         match = re.match(r"([A-Z]{3})\d", plane["callsign"])
         if match:
-            line = self._optional("/v1/airlines/" + match.group(1))
+            line = self._named("/v1/airlines/" + match.group(1))
             out["airline"] = clean(line.get("name"), 32)
             code = clean(line.get("iata"), 2).upper()
             out["iata"] = code if re.fullmatch(r"[A-Z0-9]{2}", code) else ""
@@ -273,7 +278,7 @@ class FlightSource:
                 out["colors"] = [c for c in colors[:4] if isinstance(c, str)
                                   and re.fullmatch(r"#[0-9A-Fa-f]{6}", c)]
         if plane["type"]:
-            kind = self._optional("/v1/types/" + plane["type"])
+            kind = self._named("/v1/types/" + plane["type"])
             out["type_name"] = clean(kind.get("name"), 32)
             out["category"] = clean(kind.get("category"), 16).lower()
         return out

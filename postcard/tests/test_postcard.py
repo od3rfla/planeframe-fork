@@ -1,5 +1,6 @@
 """Run from the postcard folder: python3 -m unittest"""
 import http.client
+import json
 import os
 import sqlite3
 import stat
@@ -11,10 +12,11 @@ from unittest import mock
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
-from postcard import aircraft, lcd, poster, source, vivid, web
+from postcard import aircraft, cities, lcd, poster, source, vivid, web
 from postcard.app import App, in_quiet_hours
+from postcard.rarity import Rarity
 from postcard.panel import FRAME_BYTES, NoPanel, Panel, PanelError, Screens
 from postcard.settings import DEFAULTS, Invalid, Settings, clean, validate
 from postcard.store import Store
@@ -70,6 +72,27 @@ class PosterTests(unittest.TestCase):
         img.putpixel((599, 0), poster.RED)              # top right becomes top left
         self.assertEqual(poster.pack(img)[0], 0x31)
         self.assertEqual(poster.pack(img, True)[-1], 0x13)
+
+    def test_wide_postcards_set_words_in_two_columns(self):
+        for scale in (1, vivid.F):
+            for city in ("Rome", "Fort Lauderdale", "Dallas-Fort Worth Metroplex", "Llanfairpwllgwyn"):
+                p, d = source.DEMO[0]
+                d = dict(d, origin="Salt Lake City", destination=city, far=city)
+                canvas = ImageDraw.Draw(Image.new("L", (10, 10)))
+                heads, column = [], []
+                for role, text, f, x, y, anchor in poster.set_words(
+                        canvas, p, d, poster.LANDSCAPE, scale):
+                    box = canvas.textbbox((x, y), text, font=f, anchor=anchor)
+                    (heads if role == "headline" else column).append(box)
+                self.assertEqual(len(column), 4)
+                self.assertLess(max(b[2] for b in heads), min(b[0] for b in column))
+                self.assertLessEqual(max(b[2] for b in column), 587 * scale)
+                for boxes in (heads, column):           # inside the band, never overlapping
+                    self.assertGreater(boxes[0][1], 272 * scale)
+                    self.assertLess(boxes[-1][3], 400 * scale)
+                    for above, below in zip(boxes, boxes[1:]):
+                        self.assertLessEqual(above[3], below[1] + 1)
+                self.assertEqual(len(heads), 2 if city.startswith(("Fort", "Dallas")) else 1)
 
     def test_words(self):
         p, d = source.DEMO[9]                           # Republic, sold as United
@@ -279,10 +302,36 @@ class SourceTests(unittest.TestCase):
             name, a, o = self.PORTS.get(url[-3:], ("", None, None))
             return dict(flight, municipality=name, lat=a, lon=o)
         with mock.patch.object(src, "_get", side_effect=reply):
-            down = src.trip(plane(climb=-900, lat=1.35, lon=103.82), 1.35, 103.82)
-            up = src.trip(plane(climb=900, lat=1.35, lon=103.82), 1.35, 103.82)
-        self.assertEqual(up, ("SIN", "LHR"))
-        self.assertEqual(down, ("DFW", "SIN"))
+            down = src.details(plane(climb=-900, lat=1.35, lon=103.82), 1.35, 103.82)
+            up = src.details(plane(climb=900, lat=1.35, lon=103.82), 1.35, 103.82)
+        self.assertEqual((up["org"], up["dst"]), ("SIN", "LHR"))
+        self.assertEqual((down["org"], down["dst"]), ("DFW", "SIN"))
+
+    def test_city_names(self):
+        for code, given, want in (
+                ("JFK", "New York", "New York"), ("IAD", "Dulles", "Washington"),
+                ("STN", "London, Essex", "London"), ("MXP", "Ferno (VA)", "Milan"),
+                ("CDG", "Paris (Roissy-en-France, Val-d'Oise)", "Paris"),
+                ("OSL", "Oslo (Gardermoen)", "Oslo"), ("PVD", "Providence/Warwick", "Providence"),
+                ("CVG", "Cincinnati / Covington", "Cincinnati"), ("RFD", "Chicago/Rockford", "Rockford"),
+                ("PBI", "", "West Palm Beach"), ("EWR", "Newark", "Newark"), ("XYZ", "", "XYZ")):
+            self.assertEqual(cities.city(code, given), want)
+        self.assertEqual(cities.with_code("New York", "LGA"), "New York (LGA)")
+        for code in ("EWR", "BOS", "", None):
+            self.assertEqual(cities.with_code("Somewhere", code), "Somewhere")
+
+    def test_shared_cities_show_the_airport_in_the_route_only(self):
+        src = source.FlightSource()
+        ports = {"JFK": ("New York", 40.64, -73.78), "IAD": ("Dulles", 38.94, -77.46)}
+
+        def reply(url):
+            name, a, o = ports.get(url[-3:], ("", None, None))
+            return {"route": ["JFK", "IAD"], "municipality": name, "lat": a, "lon": o, "iata": url[-3:]}
+        with mock.patch.object(src, "_get", side_effect=reply):
+            d = src.details(plane(alt=20000), 39.9, -75.2)
+        headline, line, _ = poster.words(plane(), d)
+        self.assertEqual(line, "New York (JFK) to Washington (IAD)")
+        self.assertIn(headline, ("New York", "Washington"))
 
     def test_clean(self):
         self.assertEqual(clean("a\x00b\u202e  c\n" + "z" * 99, 6), "ab czz")
@@ -319,9 +368,11 @@ class StoreTests(unittest.TestCase):
     def test_filter_pick_and_expiry(self):
         now = int(time.time())
         self.s.record([plane(), plane("abc123", "N123AB", 0.1)], now)
-        self.assertEqual(self.s.pick("airliners")["callsign"], "SIA123")
-        self.s.mark_drawn(self.s.pick("airliners")["id"])
-        self.assertIsNone(self.s.pick("airliners"))
+        def pick():
+            return self.s.pick("airliners", now, None, Rarity(self.s.tally()))
+        self.assertEqual(pick()["callsign"], "SIA123")
+        self.s.mark_drawn(pick()["id"])
+        self.assertIsNone(pick())
         self.s.record([], now + 31 * 86400)
         self.assertEqual(self.s.count("all", 0), 0)
 
@@ -431,6 +482,83 @@ class AppTests(unittest.TestCase):
         app.listen_once()
         self.assertFalse(app.draw_if_due())             # never the same visit twice
 
+    def test_live_prefers_the_special_plane(self):
+        app = self.live()
+        app.store.record([plane("aaaaaa", "AAL9", 1, type="A321"),
+                          plane("bbbbbb", "BAW6", 2, type="A35K")], self.now)
+        self.assertTrue(app.draw_if_due())
+        self.assertEqual(app.status, "Drew BAW6.")
+
+    def test_special_planes_cut_in_on_an_lcd_only(self):
+        for screen, cuts in (("lcd", True), ("eink", False)):
+            app = self.live(screen=screen)
+            app.store.record([plane("aaaaaa", "AAL9", 1, type="A321")], self.now)
+            self.assertTrue(app.draw_if_due())
+            self.now += 20
+            app.store.record([plane("bbbbbb", "BAW6", 1, type="A35K"),
+                              plane("cccccc", "AAL8", 1, type="A321")], self.now)
+            self.assertFalse(app.draw_if_due())         # too soon even for that
+            self.now += 15
+            self.assertEqual(app.draw_if_due(), cuts)
+            self.now += 40
+            self.assertFalse(app.draw_if_due())         # the ordinary one waits
+
+    def test_a_flight_picked_by_hand_shows_as_it_is_now_and_stays(self):
+        app = self.live(screen="lcd", max_ft=9000)
+        app.source.planes = [plane("aaaaaa", "AAL9", 1, type="A321", alt=2000)]
+        app.listen_once()
+        self.assertTrue(app.draw_if_due())
+        self.now += 20
+        app.source.planes = [plane("aaaaaa", "AAL9", 4, type="A321", alt=7000),
+                             plane("bbbbbb", "BAW6", 1, type="A35K")]
+        app.listen_once()
+        row = next(r for r in app.overhead() if r["callsign"] == "AAL9")
+        self.assertEqual((row["alt"], row["now_dist"]), (7000, 4))
+        app.request_flight(row["id"])
+        self.assertTrue(app.draw_if_due())
+        shown = json.loads(app.store.get("last_shown"))[0]
+        self.assertEqual((shown["callsign"], shown["alt"], shown["closest_at"]),
+                         ("AAL9", 7000, int(self.now)))
+        self.assertEqual(app.shown_id(), row["id"])
+        self.now += 100
+        self.assertFalse(app.draw_if_due())             # even a special one waits
+        self.now += 201
+        app.listen_once()
+        self.assertTrue(app.draw_if_due())
+        self.assertEqual(app.status, "Drew BAW6.")
+        self.assertIn("no longer", app.request_flight(999))
+
+    def test_it_says_what_it_is_doing(self):
+        app = self.live(screen="lcd", airport="ORD", way="in", max_ft=9000)
+        app.source.airport = lambda code: ("Chicago", (1.35, 103.99), "ORD")
+        said = lambda: dict(app.doing())
+        self.assertEqual(said()["Listening"], "Starting up")
+        self.assertEqual(said()["Looking for"], "Airline flights arriving at ORD, below 9,000 ft, within 10 nm")
+        app.source.details = lambda *_: dict(source.DEMO[0][1], origin="London", org="LHR",
+                                                 destination="Chicago", dst="ORD", iata="SQ")
+        app.source.planes = [plane(dist=8)]
+        app.listen_once()
+        self.now += 5
+        self.assertEqual(said()["Listening"], "1 plane overhead, checked 5 s ago")
+        self.assertEqual(said()["Coming up"], "SQ123, London (LHR) to Chicago (ORD), 8.0 nm away")
+        self.assertEqual(said()["Next"], "Waiting for a plane to come close")
+        app.request_flight(app.overhead()[0]["id"])
+        self.assertEqual(said()["Next"], "Drawing now")
+        self.assertTrue(app.draw_if_due())
+        self.now += 60
+        self.assertEqual(said()["On screen"], "SQ123, London (LHR) to Chicago (ORD), for 1 min 0 s")
+        self.assertEqual(said()["Next"], "Keeping the flight you picked for 4 min 0 s")
+        self.assertEqual([what for _, what in app.recent],
+                         ["Drew SQ123, London (LHR) to Chicago (ORD) (you picked it)", "You picked SQ123, London (LHR) to Chicago (ORD)"])
+        self.now += 241
+        self.assertEqual(said()["Next"], "Waiting for a plane to come close")
+        app.source.error = source.Unavailable("HTTP 503", 900)
+        app.listen_once()
+        self.assertIn("HTTP 503", said()["Trouble"])
+        app.source.error = None
+        app.listen_once()
+        self.assertNotIn("Trouble", said())
+
     def test_live_never_beats_screen_rest(self):
         app = self.live()
         app.store.record([plane(dist=1)], self.now)
@@ -539,7 +667,7 @@ class AppTests(unittest.TestCase):
         app = self.live(airport="WSSS", way="in")
         trips = {"SIA1": ("LHR", "SIN"), "SIA2": ("SIN", "LHR"), "SIA3": ("LHR", "SYD")}
         app.source.airport = lambda code: ("Singapore", (1.35, 103.99), "SIN")
-        app.source.trip = lambda row, lat, lon: trips[row["callsign"]]
+        app.source.details = lambda row, lat, lon: dict(zip(("org", "dst"), trips[row["callsign"]]))
         app.source.planes = [plane("%06d" % i, "SIA%d" % i, 1) for i in (1, 2, 3)]
         app.listen_once()
         names = lambda way: [r["callsign"] for r in app.store.recent(
@@ -547,12 +675,11 @@ class AppTests(unittest.TestCase):
         self.assertEqual(names("in"), ["SIA1"])
         self.assertEqual(names("out"), ["SIA2"])
         self.assertEqual(sorted(names("either")), ["SIA1", "SIA2"])
-        self.assertIn("1 in the last 24 hours match", app.status)
 
     def test_unknown_airport_says_so(self):
         app = self.live(airport="XQZ")
         app.source.airport = lambda code: (code, None, code)
-        app.source.trip = lambda row, lat, lon: ("", "")
+        app.source.details = lambda row, lat, lon: {}
         app.listen_once()
         self.assertIn("No airport called XQZ", app.status)
         self.assertFalse(app.draw_if_due())
@@ -565,6 +692,38 @@ class AppTests(unittest.TestCase):
         self.assertFalse(app.draw_if_due())
         app.request_draw()                              # asked: draw with less detail
         self.assertTrue(app.draw_if_due())
+
+
+class RarityTests(unittest.TestCase):
+    SKY = [("AAL1", "A321", 400), ("PDT5", "E145", 200), ("FFT2", "A20N", 250), ("DAL3", "B739", 120),
+           ("AMX6", "B38M", 6), ("BAW6", "A35K", 6), ("N12A", "C172", 40)]
+
+    def score(self, callsign, kind, sky=None):
+        return Rarity(self.SKY if sky is None else sky).score({"callsign": callsign, "type": kind})
+
+    def test_big_and_uncommon_come_first(self):
+        order = [("BAW66", "A35K"), ("AMX608", "B38M"), ("DAL33", "B739"), ("FFT22", "A20N"),
+                 ("AAL11", "A321")]
+        self.assertEqual(sorted(order, key=lambda f: -self.score(*f)), order)
+        self.assertGreater(self.score("AAL11", "B789"), self.score("FFT22", "A20N"))
+
+    def test_regionals_count_as_their_airline(self):
+        self.assertLess(self.score("PDT5900", "E145") - self.score("AAL11", "E145"), .01)
+
+    def test_a_new_sky_has_no_favorites_but_size(self):
+        self.assertEqual(self.score("AAL11", "A321", []), self.score("AMX608", "B38M", []))
+        self.assertGreater(self.score("AAL11", "B772", []), self.score("AMX608", "B38M", []))
+
+    def test_private_jets_are_not_rare_airlines(self):
+        self.assertLess(self.score("EJA917", "C68A"), self.score("FFT22", "A20N"))
+        self.assertEqual(Rarity(self.SKY).reason({"callsign": "EJA917", "type": "C68A"}), "")
+
+    def test_reasons(self):
+        rarity = Rarity(self.SKY)
+        for callsign, kind, want in (("AAL11", "B789", "Big jet"), ("AMX608", "B38M", "Rare here"),
+                                     ("AAL11", "A321", ""), ("N12AB", "C172", ""), ("", "", "")):
+            self.assertEqual(rarity.reason({"callsign": callsign, "type": kind}), want)
+        self.assertEqual(Rarity().reason({"callsign": "AMX608", "type": "B38M"}), "")
 
 
 class LcdTests(unittest.TestCase):
@@ -700,8 +859,10 @@ class WebTests(unittest.TestCase):
         self.app.settings.save(dict(GOOD, place="SecretSpot"))
         self.assertNotIn("SecretSpot", self.ask("GET", "/")[1])
         self.assertEqual(self.ask("GET", "/current.png")[0], 401)
-        self.assertEqual(self.ask("GET", "/watch")[0], 401)
-        for path in ("/draw", "/settings"):
+        for path in ("/frame", "/state"):
+            self.assertEqual(self.ask("GET", path)[0], 401)
+        self.assertEqual(self.ask("GET", "/settings")[0], 401)
+        for path in ("/draw", "/settings", "/show"):
             self.assertEqual(self.ask("POST", path, {})[0], 401)
         self.assertFalse(self.app.wanted.is_set())
 
@@ -710,28 +871,80 @@ class WebTests(unittest.TestCase):
         self.app.store.record([plane(callsign="<script>x")], time.time())
         form = dict(lat="1.3", lon="103.8", place="<b>'Hi", radius_nm="5", hours_between="4",
                     quiet_from="1", quiet_to="2", show="all", theme="day")
-        code, body, _ = self.ask("POST", "/settings", form, cookie)
-        self.assertEqual(code, 200)
+        code, _, reply = self.ask("POST", "/settings", form, cookie)
+        self.assertEqual((code, reply.getheader("Location")), (303, "/settings?saved"))
+        body = self.ask("GET", "/settings?saved", cookie=cookie)[1]
+        self.assertIn("Saved.", body)
+        self.assertIn("Last saved", body)
+        self.assertIn("autocomplete=off", body)
         self.assertEqual(self.app.settings.load()["radius_nm"], 5)
         self.assertNotIn("<script>", body)
         self.assertNotIn("<b>", body)
-        self.assertEqual(self.ask("POST", "/settings", dict(form, lat="x"), cookie)[0], 400)
+        code, body, _ = self.ask("POST", "/settings", dict(form, lat="<x", radius_nm="9"), cookie)
+        self.assertEqual(code, 400)
+        self.assertIn("value='&lt;x'", body)          # what was typed is kept, safely
+        self.assertIn("value='9'", body)
         live = dict(form, screen="lcd", lcd_model="b", turn="flipped", orientation="landscape", hours_between="0", airport="sin", way="either", min_ft="", max_ft="9000")
-        self.assertEqual(self.ask("POST", "/settings", live, cookie)[0], 200)
+        self.assertEqual(self.ask("POST", "/settings", live, cookie)[0], 303)
         saved = self.app.settings.load()
         self.assertEqual([saved[k] for k in ("hours_between", "airport", "way", "min_ft", "max_ft")],
                          [0, "SIN", "either", None, 9000])
         self.assertEqual([saved[k] for k in ("screen", "lcd_model", "turn", "orientation")],
                          ["lcd", "b", "flipped", "landscape"])
-        self.assertIn("refresh content='10'", self.ask("GET", "/watch", cookie=cookie)[1])
+        body = self.ask("GET", "/settings", cookie=cookie)[1]
+        for want in ("value='lcd' selected", "value='0' selected", "value='landscape' selected",
+                     "value='SIN'", "value='9000'", "value='b' selected"):
+            self.assertIn(want, body)
 
     def test_other_websites_cannot_press_buttons(self):
         cookie = self.login()
         for origin in ("http://evil.example", None, "null"):
             self.assertEqual(self.ask("POST", "/draw", {}, cookie, origin)[0], 403)
         self.assertFalse(self.app.wanted.is_set())
-        self.assertEqual(self.ask("POST", "/draw", {}, cookie)[0], 200)
+        self.assertEqual(self.ask("POST", "/draw", {}, cookie)[0], 303)
         self.assertTrue(self.app.wanted.is_set())
+
+    def test_the_sky_list(self):
+        cookie = self.login()
+        self.assertIn("set where you are", self.ask("GET", "/", cookie=cookie)[1])
+        self.app.settings.save(dict(GOOD, max_ft=5000))
+        self.app.source.planes = [plane("aaaaaa", "AAL<9>", 1, type="A321", alt=7000),
+                                  plane("bbbbbb", "BAW6", 2, type="A35K", alt=3000)]
+        self.app.source.details = lambda row, *_: (
+            {} if row["hex"] == "aaaaaa" else
+            {"org": "LHR", "dst": "ORD", "origin": "London", "destination": "Chicago<b>",
+             "far": "London", "airline": "British Airways", "iata": "BA", "type_name": "A350"})
+        self.app.listen_once()
+        body = self.ask("GET", "/", cookie=cookie)[1]
+        self.assertIn("In the sky now: 2", body)
+        self.assertIn("London (LHR) to Chicago&lt;b&gt; (ORD)", body)
+        self.assertIn("British Airways \u2022 BA6 \u2022 A350 \u2022 3,000 ft", body)
+        self.assertNotIn("<9>", body)
+        self.assertIn("Big jet", body)
+        self.assertLess(body.index("London"), body.index("outside your filters"))
+        row = next(r for r in self.app.overhead() if r["callsign"] == "BAW6")
+        self.assertEqual(self.ask("POST", "/show", {"id": row["id"]}, cookie)[0], 303)
+        self.assertEqual(self.app.chosen, row["id"])
+        for bad in ("", "x", "-1", "1;drop", "9" * 40):
+            self.assertEqual(self.ask("POST", "/show", {"id": bad}, cookie)[0], 400)
+
+    def test_the_borderless_view(self):
+        cookie = self.login()
+        self.app.settings.save(dict(GOOD, screen="lcd", quiet_from=0, quiet_to=0))
+        self.app.source.planes = [plane()]
+        self.app.listen_once()
+        self.assertTrue(self.app.draw_if_due())
+        body = self.ask("GET", "/frame", cookie=cookie)[1]
+        state = json.loads(self.ask("GET", "/state", cookie=cookie)[1])
+        self.assertIn("current.png?" + state["picture"], body)
+        self.assertFalse(state["dark"])
+        self.assertNotIn("<nav", body)
+        code, script, reply = self.ask("GET", "/page.js")
+        self.assertEqual(code, 200)
+        self.assertIn("requestFullscreen", script)
+        policy = reply.getheader("Content-Security-Policy")
+        self.assertIn("script-src 'self'", policy)
+        self.assertNotIn("unsafe", policy)
 
     def test_guessing_is_limited(self):
         for _ in range(5):

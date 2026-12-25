@@ -96,10 +96,11 @@ git pull
 ### Once it is running
 
 1. Your browser opens the control page. If not, go to <http://localhost:8080>.
-2. Enter your latitude and longitude. West and south are negative.
+2. Open **Settings** and enter your latitude and longitude. West and south are
+   negative.
 3. Save, and wait a few seconds for flights to appear.
-4. Press **Draw a new one**. Or set **New postcard every** to **Live**, save,
-   and press **Watch live**.
+4. Open **Now** and press **Show** beside a flight. Or set **New postcard every**
+   to **Live** in Settings, then press **Borderless view**.
 
 Press Ctrl+C in the terminal to stop. Only your own computer can open this
 page. Settings are kept in `.postcard` in your home folder; delete that folder
@@ -175,12 +176,12 @@ python3 -m postcard export
 
 ## Choose the screen
 
-Under **Screen** on the control page, pick e-ink or LCD and save. The postcard
+Under **Look** in Settings, pick e-ink or LCD and save. The postcard
 on show is redrawn in the new style. Pick the one that is really plugged in,
 and unplug the Pi before swapping them.
 
-**Orientation** makes the postcard tall or wide on either screen, and **Which
-way up** turns it over to suit how the screen is mounted.
+**Shape** makes the postcard tall or wide on either screen, and **Which way up**
+turns it over to suit how the screen is mounted.
 
 If an LCD looks wrong:
 
@@ -198,16 +199,22 @@ switched off, so a faint glow remains. Touch is not used.
 - **Live** draws planes as they pass: at most every 2 minutes on a laptop, and
   every 3 on e-ink, which is the shortest gap Waveshare recommends. An LCD uses
   2 minutes too.
-  It waits until a plane is overhead or as close as it will get. If several
-  pass in between, it draws the latest.
+  It waits until a plane is overhead or as close as it will get.
+- **Special planes come first.** Widebodies count most, then airlines and
+  aircraft types that rarely fly over you. It learns what is common from its own
+  last 30 days, so give it a few days to settle. On an LCD, a much more special
+  plane can cut in after 30 seconds.
+- **Or pick one yourself.** The **Now** page lists every flight overhead, most
+  special first. **Show** puts one on the screen for five minutes.
 - **Airport and direction** keep only flights arriving at, departing from, or
   using one airport. It checks the flight number's known routes and whether
   the plane is climbing or descending. It is a good guess, not a certainty,
   and flights with no known route only count when they are low, near the
   airport and lined up with it.
 - **Lowest and highest height** use the plane's height at its closest point.
-- **Watch live** shows just the postcard and reloads itself, so a tablet or
-  spare monitor can stand in for the screen.
+- **Borderless view** opens only the picture, sized like the LCD, and keeps it up
+  to date. Drag it to any small screen and click it for full screen; click again
+  to leave. Browsers insist on a title bar until then.
 
 ## What the postcard says
 
@@ -216,19 +223,31 @@ switched off, so a faint glow remains. Touch is not used.
 3. Airline, flight number, aircraft and height
 4. When the plane was there, in the time zone of the computer or Pi
 
+A wide postcard puts the large letters on the left and the rest in a column on
+the right.
+
+When a city has several airports, the route names the one in use, such as "New
+York (JFK)". The list of those cities is in `postcard/cities.py`.
+
 The flight number is the one on the ticket, such as AA1612, when the airline's
 code is known. Otherwise it is the plane's own callsign. If no route is known,
 the airline and aircraft take the first two lines.
 
-The data credits are on the control page and under **Watch live**. If you show
+The data credits are on the control page. If you show
 the postcards to the public, keep those credits with them.
+
+## See what it is doing
+
+The top of the **Now** page says when it last looked, what is on the screen, what
+happens next, which flight is likely to come up, and what it is looking for. It
+updates every few seconds. **Recent activity** lists the last dozen things it did
+since it started.
 
 ## How it behaves
 
 - It checks for planes once a minute, or every 20 seconds in Live, and keeps
   30 days of sightings.
-- It draws on the schedule you pick, and rests during quiet hours. Each new
-  postcard favors close passes and aircraft types it rarely sees.
+- It draws on the schedule you pick, and rests during quiet hours.
 - Routes are a best guess from each flight number's history. Ones that could
   not pass over you are thrown out; if none fit, the poster names the airline.
 - An e-ink screen always gets at least 3 minutes between refreshes.
@@ -253,8 +272,8 @@ the postcards to the public, keep those credits with them.
 - **Live positions:** [adsb.fi](https://adsb.fi/), for personal
   non-commercial use, with credit. Its limit is one request a second; this
   makes at most three a minute.
-- **Routes and names:** looked up only for the plane being drawn or, with an
-  airport filter on, once for each new flight. (c) [FlightPortrait network](https://flightportrait.com/network)
+- **Routes and names:** looked up once for each new flight, a few at a time,
+  and again when it is drawn. (c) [FlightPortrait network](https://flightportrait.com/network)
   feeders and credited sources, ODbL 1.0.
 
 To use other providers, replace the one class in `postcard/source.py`.

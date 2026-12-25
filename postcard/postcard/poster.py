@@ -16,6 +16,7 @@ from collections import namedtuple
 from PIL import Image, ImageDraw, ImageFont
 
 from . import aircraft
+from .cities import with_code
 
 PANEL = (400, 600)                       # the e-ink panel, held upright
 
@@ -31,7 +32,8 @@ TITLE = "BebasNeue-Regular.ttf"
 TEXT = "BarlowCondensed-SemiBold.ttf"
 
 # Where everything goes. `art` is the picture; words go below it as
-# (middle height, largest size, smallest size).
+# (middle height, largest size, smallest size). In the wide layout the last
+# three stack up on the right, so theirs start with a line height instead.
 Layout = namedtuple("Layout", "width height art sun_x sun_y sun_r moon_x moon_y moon_r stars clouds "
                               "hills far_hills plane headline line facts stamp")
 PORTRAIT = Layout(
@@ -43,7 +45,7 @@ LANDSCAPE = Layout(
     600, 400, (14, 14, 586, 272), (210, 390), (138, 160), 60, (250, 430), 58, 28, 190,
     (((205, 265), (48, 60), 84), ((455, 525), (56, 72), 66)),
     ((232, 20), (254, 11)), ((222, 20), (240, 14), (257, 9)), (300, 150, 470),
-    (308, 70, 30), (346, 22, 12), (367, 19, 12), (387, 15, 10))
+    (337, 100, 30), (28, 24, 12), (23, 20, 12), (24, 15, 10))
 LAYOUTS = {"portrait": PORTRAIT, "landscape": LANDSCAPE}
 
 # sky top, sky bottom, sun, far hills, near hills
@@ -437,7 +439,8 @@ def words(plane, details):
     flight = flight_number(plane, details)
     if details.get("destination"):
         headline = details.get("far") or details["destination"]
-        line = "%s to %s" % (details["origin"], details["destination"])
+        line = "%s to %s" % (with_code(details["origin"], details.get("org")),
+                             with_code(details["destination"], details.get("dst")))
         facts = [airline, flight, kind]
     else:                                # no route known: the airline leads
         headline = airline or plane["reg"] or flight or "Passing by"
@@ -447,15 +450,62 @@ def words(plane, details):
     return headline, line, " \u2022 ".join(dict.fromkeys(x for x in facts if x))
 
 
-def _words(d, plane, details, accent, layout):
+def split_name(text):
+    """A name in two parts of the most even length, or just itself."""
+    parts = text.split()
+    if len(parts) < 2:
+        return [text]
+    return min(([" ".join(parts[:i]), " ".join(parts[i:])] for i in range(1, len(parts))),
+               key=lambda pair: max(map(len, pair)))
+
+
+def set_words(d, plane, details, layout, scale=1):
+    """Yields (role, text, font, x, y, anchor) for everything under the picture.
+    Tall postcards center it. Wide ones put the headline on the left and the
+    rest in a column on the right."""
     headline, line, facts = words(plane, details)
-    room, mid = layout.width - 32, layout.width // 2
-    for text, (y, size, smallest), name, ink in (
-            (headline.upper(), layout.headline, TITLE, BLACK),
-            (line.upper(), layout.line, TEXT, accent if accent != YELLOW else RED),
-            (facts, layout.facts, TEXT, BLACK), (stamp(plane), layout.stamp, TEXT, BLACK)):
-        text, f = fit(d, text, name, size, room, smallest)
-        d.text((mid, y), text, font=f, fill=ink, anchor="mm")
+
+    def size(text, name, spot, room):
+        return fit(d, text, name, round(spot[1] * scale), room * scale, round(spot[2] * scale))
+    if layout.width < layout.height:
+        for role, text, name, spot in (
+                ("headline", headline.upper(), TITLE, layout.headline),
+                ("line", line.upper(), TEXT, layout.line), ("facts", facts, TEXT, layout.facts),
+                ("stamp", stamp(plane), TEXT, layout.stamp)):
+            text, f = size(text, name, spot, layout.width - 32)
+            yield role, text, f, layout.width / 2 * scale, spot[0] * scale, "mm"
+        return
+    left, _, right, low = layout.art
+    parts = facts.split(" \u2022 ")       # four facts sit better two by two
+    rows = [parts[:2], parts[2:]] if len(parts) > 2 else [parts]
+    column = [("line", line.upper(), layout.line)]
+    column += [("facts", " \u2022 ".join(row), layout.facts) for row in rows]
+    column.append(("stamp", stamp(plane), layout.stamp))
+    column = [(role, *size(text, TEXT, spot, 300), spot[0]) for role, text, spot in column]
+    widest = max(d.textlength(text, font=f) for _, text, f, _ in column) / scale
+    room, center = right - left - widest - 24, layout.headline[0]
+    text, f = size(headline.upper(), TITLE, layout.headline, room)
+    # A long name may read larger on two lines.
+    halves, two = split_name(headline.upper()), (0, 62, 30)
+    longest = max(halves, key=lambda half: d.textlength(half, font=f))
+    _, stacked = size(longest, TITLE, two, room)
+    if len(halves) == 2 and stacked.size > f.size * 1.15:
+        gap = stacked.size / scale * .43
+        for half, y in zip(halves, (center - gap, center + gap)):
+            yield "headline", half, stacked, left * scale, y * scale, "lm"
+    else:
+        yield "headline", text, f, left * scale, center * scale, "lm"
+    middle = (low + layout.height) / 2
+    y = middle - sum(step for *_, step in column) / 2
+    for role, text, f, step in column:   # here a spot's first number is its line height
+        yield role, text, f, right * scale, (y + step / 2) * scale, "rm"
+        y += step
+
+
+def _words(d, plane, details, accent, layout):
+    for role, text, f, x, y, anchor in set_words(d, plane, details, layout):
+        ink = BLACK if role != "line" else accent if accent != YELLOW else RED
+        d.text((round(x), round(y)), text, font=f, fill=ink, anchor=anchor)
 
 
 def export_designs(folder):

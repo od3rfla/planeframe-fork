@@ -158,15 +158,9 @@ def _words(d, plane, details, place, accent, left, top, layout):
     label, chosen = poster.fit(d, ("Seen over " + place).upper(), poster.TITLE, round(22 * F), 330 * F)
     d.rectangle((left, top, left + d.textlength(label, font=chosen) + 20 * F, top + 28 * F), fill=INK)
     d.text((left + 10 * F, top + 15 * F), label, font=chosen, fill=PAPER, anchor="lm")
-    headline, line, facts = poster.words(plane, details)
-    for text, (y, size, smallest), name, color in (
-            (headline.upper(), layout.headline, poster.TITLE, INK),
-            (line.upper(), layout.line, poster.TEXT, accent),
-            (facts, layout.facts, poster.TEXT, INK),
-            (poster.stamp(plane), layout.stamp, poster.TEXT, "#6b665c")):
-        text, chosen = poster.fit(d, text, name, round(size * F), (layout.width - 32) * F,
-                                  round(smallest * F))
-        d.text((layout.width * F / 2, y * F), text, font=chosen, fill=color, anchor="mm")
+    colors = {"line": accent, "stamp": "#6b665c"}
+    for role, text, chosen, x, y, anchor in poster.set_words(d, plane, details, layout, F):
+        d.text((x, y), text, font=chosen, fill=colors.get(role, INK), anchor=anchor)
 
 
 def test_pattern():
