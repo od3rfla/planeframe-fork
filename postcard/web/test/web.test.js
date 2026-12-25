@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {Memory, Rules, badge, choose, follow, overhead} from "../public/brain.js";
+import {nearestInk, pictureName} from "../public/ink.js";
 import {LIVE, clean, details, distance, knownRoutes, planes, soldBy} from "../src/flights.js";
 import {COOKIE, admitted, feedKey, feedSpot, opens, pass, ready} from "../src/gate.js";
 
@@ -71,6 +72,18 @@ test("every picture named exists in the repository", () => {
   assert.equal(rules.airline(plane("aaaaaa", "CNS128", "PC12")), "");
 });
 
+test("every plane has an e-ink picture, tall and wide", () => {
+  const here = new URL("../public", import.meta.url), codes = Object.entries(data.shapes);
+  const all = Object.values(data.designs).flatMap((worn) => Object.values(worn)).map((name) => ({file: `/planes/${name}.svg`}));
+  all.push(...codes.map(([, name]) => ({file: `/plain/${name}.svg`, tint: true})));
+  all.push(...["wide", "quad", "narrow", "rear", "prop", "light", "helicopter"].map((simple) => ({simple})));
+  for (const picture of all) {
+    for (const wide of [false, true]) { readFileSync(new URL(here + pictureName(picture, wide))); }
+  }
+  assert.equal(pictureName({file: "/planes/ita-airways-a330-900neo.svg"}, true), "/ink/ita-airways-a330-900neo-wide.png");
+  assert.deepEqual(["#0033a0", "#c8102e", "#00843d", "#ffcc00", "#111111"].map(nearestInk), [5, 3, 6, 2, 0]);
+});
+
 test("Alaska's partners go by the right name", () => {
   const horizon = plane("aaaaaa", "QXE2102", "E75L"), hawaiian = {...plane("bbbbbb", "ASA830", "A332"), first: "airline hawaiian"};
   const ticket = {airline: "Alaska Airlines", iata: "AS"};
@@ -115,6 +128,19 @@ test("special planes first, then best catch, and picks stay up", () => {
   assert.equal(choose(sky, memory, {...other, id: big.id}, T + hour, best), null, "once is enough");
   assert.equal(overhead(follow(sky, [], at, 10, T + 20), T + 20).length, 0);
   assert.ok(Math.abs(distance(40.64, -73.78, 33.94, -118.41) - 2146) < 10);
+});
+
+test("an airline with no livery gets no head start", () => {
+  const memory = new Memory(rules), jumbo = plane("aaaaaa", "XQZ5", "B77W"), usual = plane("bbbbbb", "AAL9", "A321");
+  for (let i = 0; i < 300; i++) { memory.meet(plane("b" + i, "AAL" + i, "A321"), T - 5 * 86400 + i); }
+  const sky = follow(new Map(), [jumbo, usual], at, 10, T);
+  for (const f of sky.values()) { f.first = memory.meet(f, T); }
+  assert.equal(choose(sky, memory, null, T, null).plane.callsign, "AAL9");
+  sky.get("bbbbbbAAL9").shown = true;
+  assert.equal(choose(sky, memory, null, T, null).plane.callsign, "XQZ5", "but it still gets its turn");
+  assert.equal(memory.reason(sky.get("aaaaaaXQZ5")), "");
+  const express = plane("cccccc", "SKW9", "E75L");
+  assert.ok(!rules.painted(express, {}) && rules.painted(express, {soldBy: "UA"}));
 });
 
 test("nothing is a first on a new device", () => {

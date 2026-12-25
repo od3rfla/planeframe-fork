@@ -5,11 +5,11 @@
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
 main{max-width:1060px;margin:auto;padding:16px 16px 48px}main.small{max-width:440px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px}
-h1{font-size:clamp(20px,5.6vw,26px);margin:0;white-space:nowrap}#place-button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h2{font-size:19px;margin:0 0 6px}a{color:var(--blue)}
+h1{font-size:clamp(20px,5.6vw,26px);margin:0;white-space:nowrap}h2{font-size:19px;margin:0 0 6px}a{color:var(--blue)}
 .cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
-@media(min-width:800px){.cols{grid-template-columns:400px minmax(0,1fr)}.cols.wide{grid-template-columns:560px minmax(0,1fr)}}
+@media(min-width:800px){.cols{grid-template-columns:400px minmax(0,1fr)}.cols.wide{grid-template-columns:600px minmax(0,1fr)}}
 .now{align-self:start}
-canvas{display:block;width:100%;height:auto;background:#f6f1e4;border:1px solid var(--line);box-shadow:0 6px 18px #0002}
+canvas{display:block;width:100%;height:auto;background:#f6f1e4;box-shadow:0 0 0 1px var(--line),0 6px 18px #0002}
 canvas:fullscreen,canvas.filling{width:100vw;height:100vh;height:100dvh;object-fit:contain;border:0;box-shadow:none;background:#000}
 canvas.filling{position:fixed;inset:0;z-index:9}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin:0 0 24px}
@@ -36,3 +36,9 @@ footer{font-size:13px;color:var(--soft);margin-top:32px}
 ol{padding-left:22px}ol li{margin:0 0 12px}
 pre{margin:8px 0;padding:12px;background:#1c1b1e;color:#f4f0e3;border-radius:6px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 button[aria-pressed=true]{background:var(--blue);color:#fff}
+.solo body{background:#000;overflow:hidden}
+.solo main>:not(#live),.solo #live>:last-child,.solo .now>.row,.solo #why{display:none}
+#hint{position:fixed;inset:auto 0 45%;z-index:10;margin:0;text-align:center;color:#f4f0e3}
+.empty canvas,.empty #buttons{display:none}#why{margin:12px 0 0}
+details{margin:0 0 6px}summary{cursor:pointer;font-weight:600;color:var(--blue)}details ul{padding-left:22px}details li{margin:0 0 8px}
+#sky+#status{margin-top:12px}

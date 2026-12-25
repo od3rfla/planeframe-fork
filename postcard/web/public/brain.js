@@ -2,6 +2,7 @@
 // The same rules as the Pi's poster.py, rarity.py and app.py. No page in here,
 // so it can be tested on its own.
 export const HOLD_S = 300, TURN_S = 120, RARE_AFTER_S = 30, RARE_BY = 2, QUIET_S = 600, OVERHEAD_NM = 2.5;
+export const FEED_NM = 10;               // a feed also serves people this close to its spot
 export const LEARN_S = 3 * 86400, LEARN_FLIGHTS = 200, KEEP_S = 30 * 86400;
 
 const rad = (d) => d * Math.PI / 180;
@@ -50,6 +51,11 @@ export class Rules {
       return worn ? {file: "/planes/" + worn + ".svg"} : {file: "/plain/" + shapes[type] + ".svg", tint: true};
     }
     return {simple: this.kind(type, details.category)};
+  }
+
+  // Whether its postcard would show the airline's own paint.
+  painted(plane, details) {
+    return (this.picture(plane, details || {}).file || "").startsWith("/planes/");
   }
 
   number(plane, details) {
@@ -159,13 +165,17 @@ export class Memory {
     return ["wide", "quad"].includes(this.rules.kind(plane.type));
   }
 
+  // Higher is more special. A plane that would be drawn plain, because its
+  // airline has no livery here, never goes ahead of a painted one.
   score(plane) {
+    if (!this.rules.painted(plane, plane.details)) { return 0; }
     const name = this.rules.airline(plane);
     return (this.big(plane) ? 3 : 0) + (name ? .6 * this.bits("airline " + name) : 0)
       + .2 * this.bits("type " + plane.type) + (plane.first ? 2 : 0);
   }
 
   reason(plane) {
+    if (!this.rules.painted(plane, plane.details)) { return ""; }
     if (plane.first) { return "First time seen"; }
     if (this.big(plane)) { return "Big jet"; }
     const name = this.rules.airline(plane);

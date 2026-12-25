@@ -154,6 +154,19 @@ class WebVersionTests(unittest.TestCase):
         for kind, name in aircraft.FILE_NAMES.items():
             with open(os.path.join(self.WEB, "public", "plain", name + ".svg"), encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), aircraft.svg(kind, "", "accent"), kind)
+        # one e-ink drawing of every shape is enough to notice a stale set
+        worn = {}
+        for stem, kind, livery in make.ink_stems():
+            if livery or kind not in worn:
+                worn[kind] = stem, livery
+        with tempfile.TemporaryDirectory() as folder:
+            real, make.PUBLIC = make.PUBLIC, folder
+            os.mkdir(os.path.join(folder, "ink"))
+            for kind, (stem, livery) in worn.items():
+                make._save_ink(make.ink_plane(kind, livery, "tall"), stem, "tall")
+                name = os.path.join("ink", stem + "-tall.png")
+                with Image.open(os.path.join(folder, name)) as new, Image.open(os.path.join(real, name)) as old:
+                    self.assertEqual(new.convert("RGBA").tobytes(), old.convert("RGBA").tobytes(), stem)
 
 
 class AircraftTests(unittest.TestCase):
@@ -162,7 +175,7 @@ class AircraftTests(unittest.TestCase):
                "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68, "E295": 41.50,
                "B712": 37.81, "B788": 56.72, "B789": 62.81,
                "BCS1": 35.00, "BCS3": 38.71, "B752": 47.32, "B763": 54.94, "A306": 54.08,
-               "C750": 22.05, "C172": 8.28, "SR22": 7.92, "PC12": 14.40, "C208": 12.68, "P28A": 7.16, "BE35": 8.05, "BE36": 8.38, "B350": 14.22,
+               "C750": 22.05, "C172": 8.28, "C180": 7.85, "SR22": 7.92, "PC12": 14.40, "C208": 12.68, "P28A": 7.16, "BE35": 8.05, "BE36": 8.38, "B350": 14.22,
                "R44": 11.66 - .73, "B407": 12.70 - .82,      # to the hub of the tail rotor "B753": 54.47, "B764": 61.37, "B78X": 68.28, "B772": 63.73,
                "B77W": 73.86, "A332": 58.82, "A333": 63.66, "A339": 63.66, "A359": 66.80,
                "A35K": 73.79, "B744": 70.66, "CRJ2": 26.77, "MD11": 61.21}
@@ -237,7 +250,7 @@ class AircraftTests(unittest.TestCase):
                 ("KLM1", "B78X", "klm"), ("SWR1", "B77W", "swiss"), ("THY1", "B77W", "turkish"),
                 ("SIA1", "A359", "singapore"), ("ANA1", "B77W", "ana"), ("KAL1", "B77W", "korean"),
                 ("ANZ1", "B789", "air-new-zealand"),
-                ("EJA1", "C750", "private"), ("N137ME", "C172", "skyhawk"),
+                ("EJA1", "C750", "private"), ("N137ME", "C172", "skyhawk"), ("N180GB", "C180", "skywagon"),
                 ("N7SA", "SR22", "cirrus"), ("CNS128", "PC12", "pilatus"),
                 ("N728MV", "C208", "caravan"), ("N6848J", "P28A", "cherokee"), ("N1", "BE35", "bonanza"), ("N2BH", "BE36", "bonanza-36"),
                 ("N826UP", "B350", "king-air"), ("N944SA", "R44", "robinson"), ("N407NY", "B407", "bell"), ("VOI1", "A20N", "volaris"), ("EVA1", "B77W", "eva-air"),
@@ -333,7 +346,7 @@ class AircraftTests(unittest.TestCase):
             self.assertNotEqual(aircraft.shape_for(code), "C750", code)
 
     def test_small_planes_share_shapes(self):
-        for code, same in (("C152", "C172"), ("C182", "C172"), ("S22T", "SR22"), ("SR20", "SR22"), ("P28B", "P28A"),
+        for code, same in (("C152", "C172"), ("C182", "C172"), ("C185", "C180"), ("S22T", "SR22"), ("SR20", "SR22"), ("P28B", "P28A"),
                            ("BE20", "B350"), ("BE33", "BE36"), ("R66", "R44"), ("B06", "B407")):
             self.assertIs(aircraft.SHAPES[aircraft.shape_for(code)], aircraft.SHAPES[same])
         for code in ("C172", "S22T", "PC12"):
@@ -913,11 +926,20 @@ class RarityTests(unittest.TestCase):
         self.assertGreater(self.score("AAL11", "B789"), self.score("FFT22", "A20N"))
 
     def test_regionals_count_as_their_airline(self):
-        self.assertLess(self.score("PDT5900", "E145") - self.score("AAL11", "E145"), .01)
+        same = [(c.replace("PDT", "AAL"), kind, count) for c, kind, count in self.SKY]
+        self.assertEqual(self.score("PDT5900", "E145"), self.score("PDT5900", "E145", same))
 
     def test_a_new_sky_has_no_favorites_but_size(self):
         self.assertEqual(self.score("AAL11", "A321", []), self.score("AMX608", "B38M", []))
         self.assertGreater(self.score("AAL11", "B772", []), self.score("AMX608", "B38M", []))
+
+    def test_an_airline_with_no_livery_gets_no_head_start(self):
+        self.assertLess(self.score("XQZ5", "B77W"), self.score("AAL11", "A321"))
+        self.assertLess(self.score("XQZ5", "B77W", []), self.score("AAL11", "A321", []))
+        self.assertEqual(Rarity(self.SKY).reason({"callsign": "XQZ5", "type": "B77W"}), "")
+        partner = {"callsign": "SKW9", "type": "E75L"}
+        self.assertEqual(Rarity(self.SKY).score(partner), 0)
+        self.assertGreater(Rarity(self.SKY).score(dict(partner, details='{"sold_by": "UA"}')), 0)
 
     def test_private_jets_are_not_rare_airlines(self):
         self.assertLess(self.score("EJA917", "C68A"), self.score("FFT22", "A20N"))

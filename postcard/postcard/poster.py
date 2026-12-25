@@ -346,6 +346,14 @@ def _accent(details, theme, rng):
 CLIMB = math.degrees(math.atan(1 / 8))
 
 
+def plane_width(shape, layout):
+    """How many pixels long to draw a true-to-scale aircraft."""
+    craft = aircraft.SHAPES[shape]
+    # past this size small lettering loses its crisp pixel version
+    wide = max(352, min(layout.plane[2], int(craft.length * (aircraft.CLOSE - .1))))
+    return round(wide * craft.SIZE)
+
+
 def draw_poster(plane, details, place="Home", theme="auto", layout=PORTRAIT):
     """Return an image using only the six panel colors."""
     hour = plane.get("hour")
@@ -389,14 +397,11 @@ def draw_poster(plane, details, place="Home", theme="auto", layout=PORTRAIT):
         kind = "true to scale"
         paint = {RED: "red", BLUE: "blue", GREEN: "green", YELLOW: "yellow",
                  BLACK: "dark"}[accent]
-        x, y, wide = layout.plane
-        # past this size small lettering loses its crisp pixel version
-        wide = max(352, min(wide, int(aircraft.SHAPES[shape].length * (aircraft.CLOSE - .1))))
-        wide = round(wide * aircraft.SHAPES[shape].SIZE)
+        x, y, _ = layout.plane
         art, mask = aircraft.draw(
             shape, aircraft.livery_for(
                 plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", ""), shape),
-            wide, CLIMB, paint, WHITE if theme == "night" else BLACK)
+            plane_width(shape, layout), CLIMB, paint, WHITE if theme == "night" else BLACK)
         img.paste(art, (x - art.width // 2 - art.width % 2, y - art.height // 2), mask)
     if kind != "true to scale":
         stand_in(d, kind, accent, layout)

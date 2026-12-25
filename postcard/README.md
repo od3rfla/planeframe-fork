@@ -26,7 +26,7 @@ Each one works without the others.
 The project stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-**True to scale:** 51 aircraft.
+**True to scale:** 52 aircraft.
 
 - **Airbus:** A220-100 and -300; A300-600; A319, A320, A321 and neos; A330-200,
   -300 and -900neo; A350-900 and -1000; A380.
@@ -36,6 +36,7 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Regional:** Embraer E145, E170, E175 and E195-E2; CRJ200, CRJ700 and CRJ900.
 - **Private:** a Cessna Citation X, which also stands in for similar jets.
 - **Small:** a Cessna 172, which also stands in for the 150, 152, 182 and 206;
+  a Cessna 180, also used for the 185;
   a Cirrus SR22, also used for the SR20; a Pilatus PC-12; a
   Grand Caravan; a Piper Cherokee, also used for the Warrior and Archer; a Beechcraft
   Bonanza with either tail; and a King Air 350, also used for the 200.
@@ -233,7 +234,9 @@ switched off, so a faint glow remains. Touch is not used.
 - **Special planes come first.** Widebodies count most, then airlines and
   aircraft types that rarely fly over you. It learns what is common from its own
   last 30 days, so give it a few days to settle. On an LCD, a much more special
-  plane can cut in after 30 seconds.
+  plane can cut in after 30 seconds. An airline
+  with no livery here gets no head start: its plain white plane only comes up when
+  nothing painted is waiting.
 - **First time seen.** The first time an airline or aircraft type ever flies
   over, its postcard gets a red tag, such as "First Emirates". These start after
   three days, once it knows your regulars.

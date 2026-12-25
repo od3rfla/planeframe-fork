@@ -580,8 +580,14 @@
 "C175": {
 "skyhawk": "skyhawk-cessna-172"
 },
+"C180": {
+"skywagon": "skywagon-cessna-180"
+},
 "C182": {
 "skyhawk": "skyhawk-cessna-172"
+},
+"C185": {
+"skywagon": "skywagon-cessna-180"
 },
 "C205": {
 "skyhawk": "skyhawk-cessna-172"
@@ -733,7 +739,15 @@
 0.8,
 1
 ],
+"C180": [
+0.8,
+1
+],
 "C182": [
+0.8,
+1
+],
+"C185": [
 0.8,
 1
 ],
@@ -819,7 +833,9 @@
 "C152": "skyhawk-cessna-172",
 "C172": "skyhawk-cessna-172",
 "C175": "skyhawk-cessna-172",
+"C180": "skywagon-cessna-180",
 "C182": "skyhawk-cessna-172",
+"C185": "skywagon-cessna-180",
 "C205": "skyhawk-cessna-172",
 "C206": "skyhawk-cessna-172",
 "C207": "skyhawk-cessna-172",
@@ -882,7 +898,9 @@
 "C152": "cessna-172",
 "C172": "cessna-172",
 "C175": "cessna-172",
+"C180": "cessna-180",
 "C182": "cessna-172",
+"C185": "cessna-180",
 "C205": "cessna-172",
 "C206": "cessna-172",
 "C207": "cessna-172",

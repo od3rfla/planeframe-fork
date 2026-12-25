@@ -1,6 +1,7 @@
 // The server side of the web postcard: checks the invite, hands out the page,
 // and fetches flights for everyone through one polite queue.
 import {DurableObject} from "cloudflare:workers";
+import {FEED_NM} from "../public/brain.js";
 import {LIVE, airport, details, distance, planes} from "./flights.js";
 import {admitted, feedKey, feedSpot, opens, pass, ready} from "./gate.js";
 
@@ -11,7 +12,6 @@ const MAX_WAITING = 20;
 const LOOKUPS = 35;                      // to the names service, for each request
 const AT_ONCE = 5, PATIENCE_MS = 4000;    // look several up together, and send what is ready
 const FEED_MS = 75000, FEED_GAP_MS = 8000;       // a feed counts as live this long; no faster than this
-const FEED_NM = 10;                      // a feed also serves people this close to its spot
 const MAX_BODY = 3 * 1024 * 1024;
 const OPEN = new Set(["/join", "/join.js", "/style.css", "/icon.svg"]);
 const SAFE = {
@@ -34,7 +34,7 @@ async function asset(env, request, path) {
   const found = await env.ASSETS.fetch(new Request(new URL(path, request.url), {headers: request.headers}));
   const out = new Response(found.body, found);
   for (const [name, value] of Object.entries(SAFE)) { out.headers.set(name, value); }
-  out.headers.set("Cache-Control", /^\/(planes|plain|simple|fonts)\//.test(path)
+  out.headers.set("Cache-Control", /^\/(planes|plain|simple|ink|fonts)\//.test(path)
     ? "private, max-age=86400" : "private, no-cache");
   return out;
 }

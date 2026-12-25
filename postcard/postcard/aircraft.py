@@ -9,7 +9,7 @@ from .liveries import BRANDS, FREIGHT, LIVERIES, brand_for, livery_for, plain, s
 from .shapes import FILE_NAMES, SHAPES
 
 __all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",
-           "draw_color",           "livery_for", "shape_for", "sold_as", "svg"]
+           "draw_color",           "livery_for", "painted", "shape_for", "sold_as", "svg"]
 
 
 def shape_worn(kind, livery):
@@ -47,6 +47,12 @@ def shape_for(code):
     if code in SHAPES:
         return code
     return "C750" if LOOKALIKE.match(code) else ""
+
+
+def painted(callsign, kind, sold_by=""):
+    """Whether this flight would be drawn in its own livery."""
+    shape = shape_for(kind)
+    return bool(shape and livery_for(callsign, SHAPES[shape], sold_by, shape))
 
 
 def designs():
