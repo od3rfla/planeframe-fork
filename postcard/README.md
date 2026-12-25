@@ -17,6 +17,7 @@ The same postcards on an LCD:
 | Watch planes on your own computer | [The laptop way](#try-it-on-a-laptop) | Git, Python and Terminal |
 | Share it with friends by link | [The website way](web/README.md) | A Cloudflare account and Node |
 | Open a link a friend sent you | [Steps for friends](web/README.md#for-friends) | A browser, and maybe one pasted command |
+| Update the website after merging a pull request | [The five commands](web/README.md#after-you-merge-a-pull-request) | Terminal |
 | Put it on a shelf | [The Raspberry Pi](#parts) | A Pi Zero W and a screen |
 
 Each one works without the others.
