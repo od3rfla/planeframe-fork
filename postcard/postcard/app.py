@@ -10,7 +10,7 @@ from collections import deque
 from PIL import Image
 
 from . import aircraft, lcd, poster, vivid
-from .rarity import Rarity, airline_of
+from .rarity import Rarity, airline_of, has_livery
 from .settings import Settings, write_private
 from .source import FlightSource, Unavailable, uses_airport
 from .store import Store
@@ -157,7 +157,7 @@ class App:
 
     def special(self, plane):
         """How much this plane deserves the screen."""
-        return self.rarity().score(plane) + (FIRST if self.first(plane) else 0)
+        return self.rarity().score(plane) + (FIRST if has_livery(plane) and self.first(plane) else 0)
 
     def best_catch(self, s, now):
         """The most special flight since midnight that fits the settings, if
@@ -166,7 +166,7 @@ class App:
         midnight = time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1))
         match, rarity = self.wanted_flight(s), self.rarity()
         rows = [r for r in self.store.recent(s["show"], midnight, 5000, match)
-                if r["closest_at"] >= midnight and (rarity.reason(r) or self.first(r))]
+                if r["closest_at"] >= midnight and has_livery(r) and (rarity.reason(r) or self.first(r))]
         return max(rows, key=lambda r: (self.special(r), -r["dist"])) if rows else None
 
     def shown_id(self):

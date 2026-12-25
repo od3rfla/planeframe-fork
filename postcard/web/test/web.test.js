@@ -130,6 +130,19 @@ test("special planes first, then best catch, and picks stay up", () => {
   assert.ok(Math.abs(distance(40.64, -73.78, 33.94, -118.41) - 2146) < 10);
 });
 
+test("an airline with no livery gets no head start", () => {
+  const memory = new Memory(rules), jumbo = plane("aaaaaa", "XQZ5", "B77W"), usual = plane("bbbbbb", "AAL9", "A321");
+  for (let i = 0; i < 300; i++) { memory.meet(plane("b" + i, "AAL" + i, "A321"), T - 5 * 86400 + i); }
+  const sky = follow(new Map(), [jumbo, usual], at, 10, T);
+  for (const f of sky.values()) { f.first = memory.meet(f, T); }
+  assert.equal(choose(sky, memory, null, T, null).plane.callsign, "AAL9");
+  sky.get("bbbbbbAAL9").shown = true;
+  assert.equal(choose(sky, memory, null, T, null).plane.callsign, "XQZ5", "but it still gets its turn");
+  assert.equal(memory.reason(sky.get("aaaaaaXQZ5")), "");
+  const express = plane("cccccc", "SKW9", "E75L");
+  assert.ok(!rules.painted(express, {}) && rules.painted(express, {soldBy: "UA"}));
+});
+
 test("nothing is a first on a new device", () => {
   const memory = new Memory(rules);
   assert.equal(memory.meet(plane("aaaaaa", "BAW6", "A35K"), T), "");

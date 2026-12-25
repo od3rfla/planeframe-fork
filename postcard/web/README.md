@@ -81,13 +81,12 @@ only to people you want to let in, since anyone who has it can open the page.
 >
 > 1. Open this link: (your invite link)
 > 2. Tap **Use my location**, or type a nearby airport's code.
-> 3. If planes show up, you are done. **Full screen** opens just
->    the postcard in a new tab, and **E-ink look** draws it in six inks.
-> 4. If you see **Start your flight feed**, open the same link on a computer
->    and set the same location. Pick Mac or Windows, press **Copy**, and follow the
->    steps on the page.
-> 5. Leave that window open while you watch. Your phone will show the planes too.
->    Close the window to stop.
+> 3. If planes show up, you are done.
+> 4. If you see **Start your flight feed**, open the same link on a computer, set
+>    the same location, and follow the steps there. Leave that window open while
+>    you watch. Your phone will show the planes too.
+> 5. If you change location by more than about 10 miles, close that window and run
+>    the new command the page shows you. Each command only works near one place.
 
 ## Privacy and safety
 
@@ -114,6 +113,8 @@ There is nothing to install, and closing the window stops it.
 - The command holds a key that can only send planes for that one rounded spot. It
   cannot open the page, and it lasts 180 days. Changing the invite ends it.
 - The command must keep running while people watch.
+- Moving more than about 10 miles needs a new command. The page notices, says so,
+  and shows it.
 - On your own domain, Cloudflare's **Bot Fight Mode** can block the command. If
   its window shows a page of HTML, turn that off for this domain.
 

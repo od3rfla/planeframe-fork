@@ -5,7 +5,7 @@
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.45 system-ui,sans-serif}
 main{max-width:1060px;margin:auto;padding:16px 16px 48px}main.small{max-width:440px}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px}
-h1{font-size:clamp(20px,5.6vw,26px);margin:0;white-space:nowrap}#place-button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}h2{font-size:19px;margin:0 0 6px}a{color:var(--blue)}
+h1{font-size:clamp(20px,5.6vw,26px);margin:0;white-space:nowrap}h2{font-size:19px;margin:0 0 6px}a{color:var(--blue)}
 .cols{display:grid;gap:28px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:800px){.cols{grid-template-columns:400px minmax(0,1fr)}.cols.wide{grid-template-columns:600px minmax(0,1fr)}}
 .now{align-self:start}
@@ -37,5 +37,8 @@ ol{padding-left:22px}ol li{margin:0 0 12px}
 pre{margin:8px 0;padding:12px;background:#1c1b1e;color:#f4f0e3;border-radius:6px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 button[aria-pressed=true]{background:var(--blue);color:#fff}
 .solo body{background:#000;overflow:hidden}
-.solo main>:not(#live),.solo #live>:last-child,.solo .now>.row,.solo #status{display:none}
+.solo main>:not(#live),.solo #live>:last-child,.solo .now>.row,.solo #why{display:none}
 #hint{position:fixed;inset:auto 0 45%;z-index:10;margin:0;text-align:center;color:#f4f0e3}
+.empty canvas,.empty #buttons{display:none}#why{margin:12px 0 0}
+.tick small{display:block;font-weight:400;color:var(--soft)}details{margin:0 0 6px}summary{cursor:pointer;font-weight:600;color:var(--blue)}details ul{padding-left:22px}details li{margin:0 0 8px}
+#sky+#status{margin-top:12px}

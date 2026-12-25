@@ -926,11 +926,20 @@ class RarityTests(unittest.TestCase):
         self.assertGreater(self.score("AAL11", "B789"), self.score("FFT22", "A20N"))
 
     def test_regionals_count_as_their_airline(self):
-        self.assertLess(self.score("PDT5900", "E145") - self.score("AAL11", "E145"), .01)
+        same = [(c.replace("PDT", "AAL"), kind, count) for c, kind, count in self.SKY]
+        self.assertEqual(self.score("PDT5900", "E145"), self.score("PDT5900", "E145", same))
 
     def test_a_new_sky_has_no_favorites_but_size(self):
         self.assertEqual(self.score("AAL11", "A321", []), self.score("AMX608", "B38M", []))
         self.assertGreater(self.score("AAL11", "B772", []), self.score("AMX608", "B38M", []))
+
+    def test_an_airline_with_no_livery_gets_no_head_start(self):
+        self.assertLess(self.score("XQZ5", "B77W"), self.score("AAL11", "A321"))
+        self.assertLess(self.score("XQZ5", "B77W", []), self.score("AAL11", "A321", []))
+        self.assertEqual(Rarity(self.SKY).reason({"callsign": "XQZ5", "type": "B77W"}), "")
+        partner = {"callsign": "SKW9", "type": "E75L"}
+        self.assertEqual(Rarity(self.SKY).score(partner), 0)
+        self.assertGreater(Rarity(self.SKY).score(dict(partner, details='{"sold_by": "UA"}')), 0)
 
     def test_private_jets_are_not_rare_airlines(self):
         self.assertLess(self.score("EJA917", "C68A"), self.score("FFT22", "A20N"))

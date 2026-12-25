@@ -233,7 +233,9 @@ switched off, so a faint glow remains. Touch is not used.
 - **Special planes come first.** Widebodies count most, then airlines and
   aircraft types that rarely fly over you. It learns what is common from its own
   last 30 days, so give it a few days to settle. On an LCD, a much more special
-  plane can cut in after 30 seconds.
+  plane can cut in after 30 seconds. An airline
+  with no livery here gets no head start: its plain white plane only comes up when
+  nothing painted is waiting.
 - **First time seen.** The first time an airline or aircraft type ever flies
   over, its postcard gets a red tag, such as "First Emirates". These start after
   three days, once it knows your regulars.
