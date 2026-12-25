@@ -41,8 +41,8 @@ export class Rules {
   picture(plane, details) {
     const {designs, shapes} = this.data, type = plane.type;
     if (this.isPrivate(type)) {
-      const size = this.is.light.test(type) ? this.data.lightSize : 1;
-      return {file: "/planes/" + this.data.private[this.data.private[type] ? type : "C750"] + ".svg", size};
+      const like = this.data.private[type] ? type : "C750", [size, lean] = this.data.looks[like];
+      return {file: "/planes/" + this.data.private[like] + ".svg", size, lean};
     }
     if (shapes[type]) {
       const has = designs[type] || {}, brand = this.brand(plane.callsign, details.soldBy, type);

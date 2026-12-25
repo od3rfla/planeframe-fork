@@ -237,6 +237,12 @@
 "qantas": "qantas-a380",
 "singapore": "singapore-a380"
 },
+"B06": {
+"bell": "bell-bell-407"
+},
+"B350": {
+"king-air": "king-air-king-air-350"
+},
 "B37M": {
 "alaska": "alaska-737-700",
 "copa": "copa-737-700",
@@ -261,6 +267,9 @@
 "copa": "copa-737-max9",
 "icelandair": "icelandair-737-max9",
 "united": "united-737-max9"
+},
+"B407": {
+"bell": "bell-bell-407"
 },
 "B712": {
 "delta": "delta-717",
@@ -432,6 +441,15 @@
 "delta": "delta-a220-300",
 "jetblue": "jetblue-a220-300"
 },
+"BE20": {
+"king-air": "king-air-king-air-350"
+},
+"BE30": {
+"king-air": "king-air-king-air-350"
+},
+"BE35": {
+"bonanza": "bonanza-bonanza"
+},
 "C150": {
 "skyhawk": "skyhawk-cessna-172"
 },
@@ -511,8 +529,20 @@
 "MD11": {
 "fedex": "fedex-md-11"
 },
+"P28A": {
+"cherokee": "cherokee-piper-cherokee"
+},
+"P28B": {
+"cherokee": "cherokee-piper-cherokee"
+},
 "PC12": {
 "pilatus": "pilatus-pilatus-pc12"
+},
+"R44": {
+"robinson": "robinson-robinson-r44"
+},
+"R66": {
+"robinson": "robinson-robinson-r44"
 },
 "S22T": {
 "cirrus": "cirrus-cirrus-sr22"
@@ -536,7 +566,104 @@
 "B712": "hawaiian"
 }
 },
-"lightSize": 0.8,
+"looks": {
+"B06": [
+1,
+-0.5
+],
+"B350": [
+0.8,
+1
+],
+"B407": [
+1,
+-0.5
+],
+"BE20": [
+0.8,
+1
+],
+"BE30": [
+0.8,
+1
+],
+"BE35": [
+0.8,
+1
+],
+"C150": [
+0.8,
+1
+],
+"C152": [
+0.8,
+1
+],
+"C172": [
+0.8,
+1
+],
+"C175": [
+0.8,
+1
+],
+"C182": [
+0.8,
+1
+],
+"C205": [
+0.8,
+1
+],
+"C206": [
+0.8,
+1
+],
+"C207": [
+0.8,
+1
+],
+"C208": [
+0.8,
+1
+],
+"C750": [
+1,
+1
+],
+"P28A": [
+0.8,
+1
+],
+"P28B": [
+0.8,
+1
+],
+"PC12": [
+0.8,
+1
+],
+"R44": [
+1,
+-0.5
+],
+"R66": [
+1,
+-0.5
+],
+"S22T": [
+0.8,
+1
+],
+"SR20": [
+0.8,
+1
+],
+"SR22": [
+0.8,
+1
+]
+},
 "parents": {
 "air-canada-express": "air-canada",
 "american-eagle": "american",
@@ -554,6 +681,12 @@
 "wide": "A3[0-9][0-9]?$|B7[4678]|A33|A34|A35|A38|MD11|DC10|C17|IL96"
 },
 "private": {
+"B06": "bell-bell-407",
+"B350": "king-air-king-air-350",
+"B407": "bell-bell-407",
+"BE20": "king-air-king-air-350",
+"BE30": "king-air-king-air-350",
+"BE35": "bonanza-bonanza",
 "C150": "skyhawk-cessna-172",
 "C152": "skyhawk-cessna-172",
 "C172": "skyhawk-cessna-172",
@@ -564,7 +697,11 @@
 "C207": "skyhawk-cessna-172",
 "C208": "caravan-grand-caravan",
 "C750": "private-citation-x",
+"P28A": "cherokee-piper-cherokee",
+"P28B": "cherokee-piper-cherokee",
 "PC12": "pilatus-pilatus-pc12",
+"R44": "robinson-robinson-r44",
+"R66": "robinson-robinson-r44",
 "S22T": "cirrus-cirrus-sr22",
 "SR20": "cirrus-cirrus-sr22",
 "SR22": "cirrus-cirrus-sr22"
@@ -584,9 +721,12 @@
 "A359": "a350-900",
 "A35K": "a350-1000",
 "A388": "a380",
+"B06": "bell-407",
+"B350": "king-air-350",
 "B37M": "737-700",
 "B38M": "737-max8",
 "B39M": "737-max9",
+"B407": "bell-407",
 "B712": "717",
 "B737": "737-700",
 "B738": "737-800",
@@ -605,6 +745,9 @@
 "B78X": "787-10",
 "BCS1": "a220-100",
 "BCS3": "a220-300",
+"BE20": "king-air-350",
+"BE30": "king-air-350",
+"BE35": "bonanza",
 "C150": "cessna-172",
 "C152": "cessna-172",
 "C172": "cessna-172",
@@ -625,7 +768,11 @@
 "E75L": "e175",
 "E75S": "e175",
 "MD11": "md-11",
+"P28A": "piper-cherokee",
+"P28B": "piper-cherokee",
 "PC12": "pilatus-pc12",
+"R44": "robinson-r44",
+"R66": "robinson-r44",
 "S22T": "cirrus-sr22",
 "SR20": "cirrus-sr22",
 "SR22": "cirrus-sr22"

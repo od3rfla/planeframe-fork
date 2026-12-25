@@ -612,6 +612,77 @@ def caravan(e, craft):
     return _small(e, craft, paint, "metal")
 
 
+def cherokee(e, craft):
+    def paint():
+        # all along the belly, then up into the tail
+        e.shape(curve([(-.2, -.12), (.5, -.14), (1.5, -.21), (2.6, -.24), (3.5, -.29), (4.2, -.37), (5.0, -.29), (5.7, -.15),
+                       (6.1, .03), (6.35, .22)], 5) + [(7.2, .22), (7.2, -.9), (-.2, -.9)], "savoy")
+
+    def tail():
+        e.shape([(6.12, .74), (7.20, 1.27), (7.2, 1.4), (6.1, 1.4)], "savoy")
+        e.shape([(6.92, .52), (6.40, .255), (6.2, .08), (6.2, -.1), (7, -.1)], "savoy")
+
+    def covers():
+        for _, foot in craft.gear:
+            e.only_on(foot, lambda: e.shape([(0, -.81), (4, -.81), (4, -.5), (0, -.5)], "savoy"))
+            e.line(foot, "dark", LINE)
+    e.only_on(craft.fin, tail)
+    e.late = covers
+    return _small(e, craft, paint, "white")
+
+
+def bonanza(e, craft):
+    line = [(-.1, .01), (1.6, .01), (3.1, .01), (4.8, .02), (6.4, .02), (8.1, .0)]
+
+    def paint():
+        e.shape(line + [(8.1, -1), (-.1, -1)], "silver")
+        for up, down, color in ((.10, .07, "ember"), (.065, .035, "dark")):     # thinner toward the tail
+            e.shape([(s, y + up * (1 - s / 14)) for s, y in line] + [(s, y - down * (1 - s / 14)) for s, y in reversed(line)],
+                    color)
+    e.shape(craft.fin, "silver")
+    e.only_on(craft.fin, lambda: e.line([(7.15, 1.2), (7.38, .05)], "metal", 1.2))
+    e.late = lambda: _wing_in(e, craft, "white", "metal")
+    return _small(e, craft, paint, "metal")
+
+
+def king_air(e, craft):                  # Wheels Up's sweep of blue
+    top = curve([(.9, .27), (1.8, .42), (2.78, .59), (4.31, .82), (5.84, 1.07), (7.38, 1.27)], 5)
+    low = curve([(.9, .25), (2.79, .42), (4.63, .50), (6.37, .47), (8.94, .41), (10.98, .50), (13.0, .77)], 5)
+    e.only_on(craft.body, lambda: e.shape(top + [(13, 1.4)] + low[::-1], "savoy"))
+    e.shape(craft.fin, "savoy")
+    e.only_on(craft.fin, lambda: e.shape([(10.7, 1.44), (11.3, 1.66), (14, 1.98), (14, 1.72), (11.0, 1.38)], "savoy light"))
+    e.tip = "savoy"
+
+    def cowl(nacelle):
+        e.only_on(nacelle, lambda: (
+            e.shape(curve([(2.10, .10), (2.23, .26), (2.53, .34), (3.10, .36), (4.02, .32), (5.05, .24), (5.6, .14)], 4)
+                    + curve([(4.9, .0), (4.2, -.10), (2.8, -.16), (2.24, -.12), (2.10, .10)], 4), "savoy"),
+            e.shape([(6.4, .2), (7.1, .2), (7.1, -.5), (6.62, -.42)], "savoy"),
+            e.shape([(2.32, .12), (2.42, .16), (2.80, .16), (2.80, -.03), (2.42, -.04), (2.32, .0)], "dark")))
+    e.badge = cowl
+    return "white"
+
+
+def robinson(e, craft):
+    e.shape(craft.body, "dark")
+    e.shape(craft.fin, "dark")
+    e.only_on(craft.body, lambda: [e.line([(2.5, y - .02), (6.9, y + .10)], "lotus gold", max(1, .035 * e.k))
+                                   for y in (-.09, -.16)])
+
+
+def bell(e, craft):
+    def paint():
+        e.shape(curve([(3.1, -.50), (3.7, -.36), (4.5, -.27), (5.2, -.28), (5.9, -.33), (6.35, -.20), (6.85, .08),
+                       (7.35, .18), (7.9, .17)], 5) + [(7.9, -1), (3.1, -1)], "gold")
+        ribbon = curve([(6.16, .02), (6.4, .22), (6.75, .43), (7.2, .59), (8.0, .66), (9.3, .70), (10.6, .80), (11.4, .96)], 5)
+        e.shape(ribbon + [(s, y - max(.03, .10 - .008 * abs(s - 7))) for s, y in reversed(ribbon)], "gold")
+    e.shape(craft.body, "dark")
+    e.shape(craft.fin, "dark")
+    e.only_on(craft.body, paint)
+    e.only_on(craft.fin, lambda: [e.line(curve(points, 5), "gold", max(1.4, .05 * e.k)) for points in (
+        [(11.3, .90), (11.7, 1.20), (11.95, 1.6), (12.12, 2.1)], [(11.5, .85), (11.9, 1.2), (12.05, 1.6), (12.15, 1.9)])])
+
+
 def pilatus(e, craft):
     line = [(-.1, -.20), (.86, -.17), (4.32, -.01), (8.16, .19), (11.7, .47), (14, .66)]
 
@@ -2015,6 +2086,8 @@ LIVERIES = {
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
     "private": (private, "PRIVATE", "C750"), "skyhawk": (skyhawk, "PRIVATE", "C172"),
     "cirrus": (cirrus, "PRIVATE", "SR22"), "caravan": (caravan, "PRIVATE", "C208"),
+    "cherokee": (cherokee, "PRIVATE", "P28A"), "bonanza": (bonanza, "PRIVATE", "BE35"),
+    "king-air": (king_air, "PRIVATE", "B350"), "robinson": (robinson, "PRIVATE", "R44"), "bell": (bell, "PRIVATE", "B407"),
     "pilatus": (pilatus, "PRIVATE", "PC12"),
     "british-airways": (british, "BILLBOARD", "B772 B77W B788 B789 B78X A35K"),
     "qatar": (qatar, "BILLBOARD", "A359 A35K B77W B789"),

@@ -19,12 +19,14 @@ def shape_worn(kind, livery):
 
 def draw(kind, livery, wide, tilt, tail_paint="blue", edge=0):
     """Panel inks and a mask, `wide` pixels from nose to tail."""
-    return _paint(Easel(shape_worn(kind, livery), wide, tilt), livery, tail_paint).finish(edge)
+    craft = shape_worn(kind, livery)
+    return _paint(Easel(craft, wide, tilt * craft.LEAN), livery, tail_paint).finish(edge)
 
 
 def draw_color(kind, livery, wide, tilt, accent, edge):
     """Full color and a mask, for a screen that has it."""
-    return _paint(ColorEasel(shape_worn(kind, livery), wide, tilt, accent), livery, "accent").finish(edge)
+    craft = shape_worn(kind, livery)
+    return _paint(ColorEasel(craft, wide, tilt * craft.LEAN, accent), livery, "accent").finish(edge)
 
 
 def svg(kind, livery, tail_paint="white"):
@@ -60,6 +62,7 @@ def _paint(e, livery, tail_paint):
     craft = e.craft
     _wheels(e, craft.gear)
     _propeller(e, craft)
+    _parts(e, craft.below)
     if e.outlined:                       # first, so paint hides the half that falls inside
         for edge in (craft.fin, craft.body):
             e.line(edge + edge[:1], "dark", 6)
@@ -68,10 +71,12 @@ def _paint(e, livery, tail_paint):
     dress = LIVERIES[livery][0] if livery else plain(tail_paint)
     engine = dress(e, craft)
     _openings(e, craft)
-    e.shape(craft.tailplane, "shade" if craft.engine_first else "white")
-    e.line(craft.tailplane + craft.tailplane[:1], "dark", LINE)
+    if craft.tailplane:
+        e.shape(craft.tailplane, "shade" if craft.engine_first else "white")
+        e.line(craft.tailplane + craft.tailplane[:1], "dark", LINE)
     if craft.engine_first and not craft.ENGINES_LAST:
         _engine(e, craft, engine)
+    _parts(e, craft.above)
     _wheels(e, craft.wheels)
     if craft.strut:
         e.shape(craft.strut, "white")
@@ -79,6 +84,19 @@ def _paint(e, livery, tail_paint):
     if craft.split:
         e.shape(craft.split, "white")
         e.hairline(craft.split + craft.split[:1])
+    if craft.wing:
+        _wing(e, craft)
+    if craft.fence:
+        e.shape(craft.fence, e.tip or "white")
+        e.hairline(craft.fence + craft.fence[:1])
+    if not craft.engine_first or craft.ENGINES_LAST:
+        _engine(e, craft, engine)
+    if e.late:
+        e.late()
+    return e
+
+
+def _wing(e, craft):
     e.shape(craft.wing, "white")
     if e.k > CLOSE:
         e.shape(craft.under, "shade")
@@ -88,14 +106,6 @@ def _paint(e, livery, tail_paint):
         if craft.split:
             e.shape(craft.split, e.tip)
     e.hairline(craft.wing + craft.wing[:1])
-    if craft.fence:
-        e.shape(craft.fence, e.tip or "white")
-        e.hairline(craft.fence + craft.fence[:1])
-    if not craft.engine_first or craft.ENGINES_LAST:
-        _engine(e, craft, engine)
-    if e.late:
-        e.late()
-    return e
 
 
 def _wheels(e, wheels):
@@ -110,6 +120,13 @@ def _wheels(e, wheels):
         for points, paint in parts:
             e.shape(points, paint)
             e.line(list(points) + list(points[:1]), "dark", LINE)
+
+
+def _parts(e, parts):
+    for points, paint in parts:
+        e.shape(points, paint)
+        if paint != "dark":
+            e.line(points + points[:1], "dark", LINE)
 
 
 def _propeller(e, craft):
@@ -132,7 +149,8 @@ def _engine(e, craft, paint):
         if engine["pylon"] and not craft.ENGINES_LAST:
             e.shape(engine["pylon"], "white")
         e.shape(engine["nacelle"], paint)
-        e.shape(engine["lip"], "metal" if paint in ("silver", "white", "royal") else "white")
+        if engine["lip"]:
+            e.shape(engine["lip"], "metal" if paint in ("silver", "white", "royal") else "white")
         if e.badge:
             e.badge(engine["nacelle"])
         e.line(list(engine["nacelle"]) + list(engine["nacelle"][:1]), "dark", LINE)
@@ -161,7 +179,7 @@ def _openings(e, craft):
             e.line([(s, low), (s, high), (s + across, high), (s + across, low), (s, low)],
                    "metal", 1.2, fixed=True)
     for pane in craft.panes:
-        e.shape(pane, "dark")
+        e.shape(pane, craft.GLASS)
     if e.k > CLOSE:
         for post in craft.POSTS:
             e.line(post, "metal", 1.2)

@@ -99,6 +99,7 @@ PAINTS = {
     "savoy": (BLUE, BLUE, 0),
     "savoy light": (BLUE, WHITE, 3),
     "savoy pale": (BLUE, WHITE, 6),
+    "glass": (WHITE, BLACK, 5),
     "savoy mid": (BLUE, BLUE, 0),
     "italian green": (GREEN, GREEN, 0),
     "italian red": (RED, RED, 0),
@@ -173,9 +174,15 @@ class Easel:
             high, low = max(high, craft.prop[2]), min(low, craft.prop[1])
             for _, foot in tuple(craft.gear) + tuple(craft.wheels):
                 low = min([low] + ([foot[1] - foot[2]] if len(foot) == 3 else [y for _, y in foot]))
+        if craft.above:
+            outer += craft.wing + craft.tailplane
+            high = max([high] + [y for _, y in craft.tailplane])
+        for points, _ in tuple(craft.below) + tuple(craft.above):
+            outer += points
+            high, low = max([high] + [y for _, y in points]), min([low] + [y for _, y in points])
         c, n = math.cos(self.tilt), math.sin(self.tilt)
-        self.size = (int(reach * c + high * self.k * n) + 10,
-                     int(reach * n + (high - low + 1.2) * self.k) + 8)
+        self.size = (int(reach * c + high * self.k * abs(n)) + 10,
+                     int(reach * abs(n) + (high - low + 1.2) * self.k) + 8)
         self.img = Image.new("L", (self.size[0] * self.big, self.size[1] * self.big), 255)
         self.d = ImageDraw.Draw(self.img)
         self.stamps, self.edges = [], []
@@ -185,7 +192,7 @@ class Easel:
         self.badge = None                # paints each engine, before the wing covers it
         # hang the drawing from its highest point, nose near the right edge
         tops = [s * n - y * c for s, y in ((craft.place(s), y) for s, y in outer)]
-        self.nose = (self.size[0] - 5, 3 - min(tops) * self.k)
+        self.nose = (self.size[0] - 5 - max(0, -n) * high * self.k, 3 - min(tops) * self.k)
 
     def at(self, s, y, fixed=False):
         s = s if fixed else self.craft.place(s)
@@ -338,7 +345,7 @@ class VectorEasel(Easel):
               "mauve": "#7d2a8a", "dusky pink": "#a63a86", "petal": "#b8588f", "rose": "#c8125c",
               "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da",
               "sas blue": "#10309c", "mist gray": "#e9e9e7", "pewter": "#b4b4b6", "savoy": "#1560c4",
-              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "savoy mid": "#3d80d6", "italian green": "#0b7a4b", "italian red": "#e3202b",
+              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "savoy mid": "#3d80d6", "glass": "#8fa9bc", "italian green": "#0b7a4b", "italian red": "#e3202b",
               "israel blue": "#0b5cab", "sandstone": "#b3aba0", "sea teal": "#12818f", "frost": "#cfe0e1",
               "sea foam": "#6fb3b8", "prairie navy": "#17275c", "lotus teal": "#0b6b8a", "lotus gold": "#efb65a",
               "lotus amber": "#b9853c", "ivory": "#ebe4cf", "swallow red": "#e01020", "swallow blue": "#20278c",
