@@ -1,6 +1,7 @@
 // The page itself: where you are, the flights overhead, and the postcard.
 import {HOLD_S, Memory, Rules, badge, choose, follow, overhead} from "./brain.js";
 import {draw} from "./draw.js";
+import {drawInk} from "./ink.js";
 
 const MILE = .868976;                    // in nautical miles
 const $ = (id) => document.getElementById(id), POLL_MS = 30000;
@@ -9,8 +10,11 @@ const store = {
   get(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } },
   put(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: fine */ } },
 };
-const settings = {lat: null, lon: null, place: "Home", radius: 10, wide: null, small: false, ...store.get("settings", {})};
-let rules, memory, flights = new Map(), shown = null, best = null, lastLook = 0, timer, awake, busy = false;
+const settings = {lat: null, lon: null, place: "Home", radius: 10, wide: null, small: false, look: "color", ...store.get("settings", {})};
+let rules, memory, flights = new Map(), shown = null, best = null, lastLook = 0, timer, awake, busy = false, drawing;
+// Opened by Full screen: a tab with nothing in it but the postcard.
+const SOLO = new URLSearchParams(location.search).has("full");
+document.documentElement.classList.toggle("solo", SOLO);
 
 const save = () => store.put("settings", settings);
 const isWide = () => settings.wide ?? innerWidth > innerHeight;
@@ -192,13 +196,21 @@ async function show(f, {isCatch = false, hold = 0}) {
   list();
 }
 
+function redrawLabel() { $("look").textContent = settings.look === "ink" ? "Color look" : "E-ink look"; }
+
 async function redraw() {
   if (!shown) { return; }
   $("live").classList.toggle("wide", isWide());
-  try {
-    await draw($("card"), rules, shown.flight, {wide: isWide(), place: settings.place});
-    $("save").disabled = false;
-  } catch { $("status").textContent = "That postcard could not be drawn."; }
+  redrawLabel();
+  drawing = Promise.resolve(drawing).then(async () => {              // one at a time, so the latest wins
+    try {
+      const words = await (settings.look === "ink" ? drawInk : draw)($("card"), rules, shown.flight, {wide: isWide(), place: settings.place});
+      $("card").setAttribute("aria-label", `Postcard: ${words.headline}. ${words.line}. ${words.facts.join(", ")}.`);
+      $("save").disabled = false;
+      hint("");
+    } catch { $("status").textContent = "That postcard could not be drawn."; }
+  });
+  await drawing;
 }
 
 function list() {
@@ -215,7 +227,7 @@ function list() {
                make("span", `${(f.dist / MILE).toFixed(1)} miles away`));
     const button = make("button", "Show");
     button.setAttribute("aria-label", "Show " + (f.callsign || f.reg || "this plane"));
-    button.addEventListener("click", () => { show(f, {hold: HOLD_S}); $("card").scrollIntoView({behavior: "smooth", block: "nearest"}); });
+    button.addEventListener("click", () => { show(f, {hold: HOLD_S}); store.put("pick", shown); $("card").scrollIntoView({behavior: "smooth", block: "nearest"}); });
     li.append(box, button);
     return li;
   }));
@@ -226,16 +238,28 @@ function list() {
 async function stayAwake() {
   try { awake = await navigator.wakeLock.request("screen"); } catch { /* not every browser can */ }
 }
+function hint(text) {
+  $("hint").textContent = text;
+  $("hint").hidden = !text || !SOLO;
+}
+const fill = async () => { try { await $("card").requestFullscreen(); } catch { /* iPhones: it already fills the page */ } };
 $("full").addEventListener("click", async () => {
+  // As an app on a phone's home screen there are no tabs to open.
+  if (!matchMedia("(display-mode: standalone)").matches) {
+    store.put("pick", shown);
+    if (window.open("/?full", "_blank")) { return; }
+  }
   stayAwake();
   try { await $("card").requestFullscreen(); } catch { $("card").classList.add("filling"); }     // iPhones
 });
 $("card").addEventListener("click", () => {
-  if (document.fullscreenElement) { document.exitFullscreen(); }
+  if (document.fullscreenElement) { document.exitFullscreen(); if (SOLO) { return; } }
+  if (SOLO) { fill(); return; }
   $("card").classList.remove("filling");
   if (awake) { awake.release(); awake = null; }
 });
 $("turn").addEventListener("click", () => { settings.wide = !isWide(); save(); redraw(); });
+$("look").addEventListener("click", () => { settings.look = settings.look === "ink" ? "color" : "ink"; save(); redraw(); });
 $("save").addEventListener("click", () => $("card").toBlob(async (blob) => {
   const file = new File([blob], "postcard.png", {type: "image/png"});
   if (navigator.canShare && navigator.canShare({files: [file]})) {
@@ -251,6 +275,29 @@ addEventListener("resize", () => { if (settings.wide === null) { redraw(); } });
 
 rules = new Rules(await (await fetch("/data.json")).json());
 memory = new Memory(rules, store.get("memory", {}));
+// Tabs open side by side share one place, look and memory of what has flown over.
+addEventListener("storage", ({key}) => {
+  if (key === "memory") { memory = new Memory(rules, store.get("memory", {})); best = memory.box.best; }
+  if (key === "pick" && SOLO) { shown = store.get("pick", shown); redraw(); }
+  if (key !== "settings") { return; }
+  const old = {...settings};
+  Object.assign(settings, store.get("settings", {}));
+  if (old.lat !== settings.lat || old.lon !== settings.lon || old.radius !== settings.radius) {
+    [flights, shown, best] = [new Map(), null, null];
+    look();
+  } else { redraw(); }
+});
+if (SOLO) {
+  if (settings.lat === null) { location.replace("/"); }
+  feedWanted = false;
+  $("card").classList.add("filling");
+  $("card").title = "Click to fill the whole screen, and again to leave";
+  hint("Waiting for a plane");
+  shown = store.get("pick", null);
+  if (shown && now() - shown.at < 1800) { redraw(); } else { shown = null; }
+  stayAwake();
+}
 setup(settings.lat === null);
+redrawLabel();
 list();
 look();

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {Memory, Rules, badge, choose, follow, overhead} from "../public/brain.js";
+import {nearestInk, pictureName} from "../public/ink.js";
 import {LIVE, clean, details, distance, knownRoutes, planes, soldBy} from "../src/flights.js";
 import {COOKIE, admitted, feedKey, feedSpot, opens, pass, ready} from "../src/gate.js";
 
@@ -69,6 +70,18 @@ test("every picture named exists in the repository", () => {
   assert.deepEqual(picture("N407NY", "B06"), {file: "/planes/bell-bell-407.svg", size: 1, lean: -.5});
   assert.equal(picture("CNS128", "PC12").file, "/planes/pilatus-pilatus-pc12.svg");
   assert.equal(rules.airline(plane("aaaaaa", "CNS128", "PC12")), "");
+});
+
+test("every plane has an e-ink picture, tall and wide", () => {
+  const here = new URL("../public", import.meta.url), codes = Object.entries(data.shapes);
+  const all = Object.values(data.designs).flatMap((worn) => Object.values(worn)).map((name) => ({file: `/planes/${name}.svg`}));
+  all.push(...codes.map(([, name]) => ({file: `/plain/${name}.svg`, tint: true})));
+  all.push(...["wide", "quad", "narrow", "rear", "prop", "light", "helicopter"].map((simple) => ({simple})));
+  for (const picture of all) {
+    for (const wide of [false, true]) { readFileSync(new URL(here + pictureName(picture, wide))); }
+  }
+  assert.equal(pictureName({file: "/planes/ita-airways-a330-900neo.svg"}, true), "/ink/ita-airways-a330-900neo-wide.png");
+  assert.deepEqual(["#0033a0", "#c8102e", "#00843d", "#ffcc00", "#111111"].map(nearestInk), [5, 3, 6, 2, 0]);
 });
 
 test("Alaska's partners go by the right name", () => {

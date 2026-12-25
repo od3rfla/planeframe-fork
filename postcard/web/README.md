@@ -81,7 +81,8 @@ only to people you want to let in, since anyone who has it can open the page.
 >
 > 1. Open this link: (your invite link)
 > 2. Tap **Use my location**, or type a nearby airport's code.
-> 3. If planes show up, you are done. Tap **Full screen** for just the postcard.
+> 3. If planes show up, you are done. **Full screen** opens just
+>    the postcard in a new tab, and **E-ink look** draws it in six inks.
 > 4. If you see **Start your flight feed**, open the same link on a computer
 >    and set the same location. Pick Mac or Windows, press **Copy**, and follow the
 >    steps on the page.
@@ -124,8 +125,19 @@ adsb.fi is for personal, non-commercial use. Keep this among friends, ask them
 before going further, and keep the credits on the page. Airline names and logos
 belong to their owners.
 
+## Two looks
+
+**E-ink look** and **Color look** switch between the two kinds of screen the Pi
+version can use. The choice is saved on that device.
+
+**Full screen** opens a new tab with only the postcard. It keeps up with new
+planes and follows the look, place and planes picked on the main page. Click it to
+fill the whole screen, and again to leave. Opened from a phone's home screen, the
+postcard fills the page instead, since there are no tabs there.
+
 ## Working on it
 
 `npm run dev` runs it on your computer; put `INVITE="sixteen characters or more"`
 in a file named `.dev.vars` first. `npm test` runs the checks. After changing a
 shape or a livery, run `python web/make_data.py` from the `postcard` folder.
+It redraws the e-ink planes too, which takes a few minutes.

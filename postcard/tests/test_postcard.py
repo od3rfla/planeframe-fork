@@ -154,6 +154,19 @@ class WebVersionTests(unittest.TestCase):
         for kind, name in aircraft.FILE_NAMES.items():
             with open(os.path.join(self.WEB, "public", "plain", name + ".svg"), encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), aircraft.svg(kind, "", "accent"), kind)
+        # one e-ink drawing of every shape is enough to notice a stale set
+        worn = {}
+        for stem, kind, livery in make.ink_stems():
+            if livery or kind not in worn:
+                worn[kind] = stem, livery
+        with tempfile.TemporaryDirectory() as folder:
+            real, make.PUBLIC = make.PUBLIC, folder
+            os.mkdir(os.path.join(folder, "ink"))
+            for kind, (stem, livery) in worn.items():
+                make._save_ink(make.ink_plane(kind, livery, "tall"), stem, "tall")
+                name = os.path.join("ink", stem + "-tall.png")
+                with Image.open(os.path.join(folder, name)) as new, Image.open(os.path.join(real, name)) as old:
+                    self.assertEqual(new.convert("RGBA").tobytes(), old.convert("RGBA").tobytes(), stem)
 
 
 class AircraftTests(unittest.TestCase):

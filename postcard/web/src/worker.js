@@ -34,7 +34,7 @@ async function asset(env, request, path) {
   const found = await env.ASSETS.fetch(new Request(new URL(path, request.url), {headers: request.headers}));
   const out = new Response(found.body, found);
   for (const [name, value] of Object.entries(SAFE)) { out.headers.set(name, value); }
-  out.headers.set("Cache-Control", /^\/(planes|plain|simple|fonts)\//.test(path)
+  out.headers.set("Cache-Control", /^\/(planes|plain|simple|ink|fonts)\//.test(path)
     ? "private, max-age=86400" : "private, no-cache");
   return out;
 }

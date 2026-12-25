@@ -20,13 +20,15 @@ const THEMES = {                         // sky from top to horizon, rays, sun, 
   sunset: [["#5a2b66", "#e0573f", "#ffc653"], "#ffe08a", "#fff0c2", ["#b5475a", "#7a2f55", "#341c3b"]],
   night: [["#060a1c", "#14264f", "#2f4f86"], null, "#f4efdc", ["#223a69", "#152648", "#0a1329"]]};
 
+export const layoutFor = (wide) => wide ? LANDSCAPE : PORTRAIT;
+
 export function themeFor(hour) {
   if (hour >= 5 && hour < 8) { return "dawn"; }
   if (hour >= 8 && hour < 17) { return "day"; }
   return hour >= 17 && hour < 20 ? "sunset" : "night";
 }
 
-function seeded(text) {                  // the same flight always gets the same sky
+export function seeded(text) {                  // the same flight always gets the same sky
   let h = 1779033703;
   for (const c of text) { h = Math.imul(h ^ c.codePointAt(0), 3432918353); h = h << 13 | h >>> 19; }
   const next = () => {
@@ -45,7 +47,7 @@ function accentFor(details, rng) {
 }
 
 const pictures = new Map();
-function load(url) {
+export function load(url) {
   return new Promise((done, fail) => {
     const img = new Image();
     img.onload = () => done(img);
@@ -75,9 +77,9 @@ async function planePicture(file, tint, wide) {
 }
 
 let fonts;
-const ready = () => (fonts = fonts || Promise.all([document.fonts.load("40px Bebas"), document.fonts.load("20px Barlow")]));
+export const ready = () => (fonts = fonts || Promise.all([document.fonts.load("40px Bebas"), document.fonts.load("20px Barlow")]));
 
-function fit(d, text, family, size, room, least) {
+export function fit(d, text, family, size, room, least) {
   for (; size > least; size--) {
     d.font = `${size}px ${family}`;
     if (d.measureText(text).width <= room) { break; }
@@ -87,7 +89,7 @@ function fit(d, text, family, size, room, least) {
   return {text, size, family, wide: d.measureText(text).width};
 }
 
-function write(d, set, x, y, align, color) {
+export function write(d, set, x, y, align, color) {
   d.font = `${set.size}px ${set.family}`;
   const m = d.measureText(set.family === "Bebas" ? "H" : "x");      // center on the letters themselves
   d.textAlign = align;
@@ -195,19 +197,19 @@ async function aircraft(L, picture, accent, climb, scale, night) {
   };
 }
 
-function lettering(d, L, words, accent, when) {
-  const {headline, line, facts} = words, soft = "#6b665c";
+export function lettering(d, L, words, accent, when, {ink, soft} = {ink: INK, soft: "#6b665c"}) {
+  const {headline, line, facts} = words;
   if (L.width < L.height) {
     for (const [text, family, spot, color] of [
-      [headline.toUpperCase(), "Bebas", L.headline, INK], [line.toUpperCase(), "Barlow", L.line, accent],
-      [facts.join(" \u2022 "), "Barlow", L.facts, INK], [when, "Barlow", L.stamp, soft]]) {
+      [headline.toUpperCase(), "Bebas", L.headline, ink], [line.toUpperCase(), "Barlow", L.line, accent],
+      [facts.join(" \u2022 "), "Barlow", L.facts, ink], [when, "Barlow", L.stamp, soft]]) {
       write(d, fit(d, text, family, spot[1], L.width - 32, spot[2]), L.width / 2, spot[0], "center", color);
     }
     return;
   }
   const [left, , right, low] = L.art;
   const rows = facts.length > 2 ? [facts.slice(0, 2), facts.slice(2)] : [facts];
-  const column = [[line.toUpperCase(), L.line, accent], ...rows.map((r) => [r.join(" \u2022 "), L.facts, INK]),
+  const column = [[line.toUpperCase(), L.line, accent], ...rows.map((r) => [r.join(" \u2022 "), L.facts, ink]),
                   [when, L.stamp, soft]].map(([text, spot, color]) => ({set: fit(d, text, "Barlow", spot[1], 300, spot[2]), step: spot[0], color}));
   const room = right - left - Math.max(...column.map((c) => c.set.wide)) - 24;
   const one = fit(d, headline.toUpperCase(), "Bebas", L.headline[1], room, L.headline[2]);
@@ -216,17 +218,22 @@ function lettering(d, L, words, accent, when) {
     .sort((a, b) => Math.max(...a.map((s) => s.length)) - Math.max(...b.map((s) => s.length)))[0];
   const two = halves && Math.min(...halves.map((h) => fit(d, h, "Bebas", 62, room, 30).size));
   if (two && two > one.size * 1.15) {
-    halves.forEach((h, i) => write(d, fit(d, h, "Bebas", two, room, 30), left, L.headline[0] + (i ? .43 : -.43) * two, "left", INK));
+    halves.forEach((h, i) => write(d, fit(d, h, "Bebas", two, room, 30), left, L.headline[0] + (i ? .43 : -.43) * two, "left", ink));
   } else {
-    write(d, one, left, L.headline[0], "left", INK);
+    write(d, one, left, L.headline[0], "left", ink);
   }
   let y = (low + L.height) / 2 - column.reduce((a, c) => a + c.step, 0) / 2;
   for (const {set, step, color} of column) { write(d, set, right, y + step / 2, "right", color); y += step; }
 }
 
+// The labels in the corner: where it was seen, then anything special about it.
+export function tags({plane, details, catch: isCatch}, rules, place) {
+  return [isCatch ? "TODAY'S BEST CATCH" : ("Seen over " + place).toUpperCase(), badge(plane, details, rules).toUpperCase()];
+}
+
 // `flight` is {plane, details, at, catch}. Resolves once the whole card is up.
 export async function draw(canvas, rules, flight, {wide, place, wideAt = 2}) {
-  const L = wide ? LANDSCAPE : PORTRAIT, {plane, details} = flight;
+  const L = layoutFor(wide), {plane, details} = flight;
   const theme = themeFor(new Date(flight.at * 1000).getHours());
   const rng = seeded(`${plane.hex}|${plane.callsign}|${flight.at}`), accent = accentFor(details, rng);
   const fly = await aircraft(L, rules.picture(plane, details), accent, rules.data.climb, wideAt, theme === "night");
@@ -247,9 +254,10 @@ export async function draw(canvas, rules, flight, {wide, place, wideAt = 2}) {
   d.lineWidth = 2;
   d.strokeRect(x0 + 1, y0 + 1, x1 - x0 - 2, y1 - y0 - 2);
   let left = x0;
+  const [seen, special] = tags(flight, rules, place);
   for (const [text, back, front] of [
-    [flight.catch ? "TODAY'S BEST CATCH" : ("Seen over " + place).toUpperCase(), flight.catch ? GOLD : INK, flight.catch ? INK : PAPER],
-    [badge(plane, details, rules).toUpperCase(), RED, PAPER]]) {
+    [seen, flight.catch ? GOLD : INK, flight.catch ? INK : PAPER],
+    [special, RED, PAPER]]) {
     if (!text) { continue; }
     const set = fit(d, text, "Bebas", 22, left === x0 ? 330 : x1 - left - 20, 12);
     d.fillStyle = back;
@@ -259,5 +267,5 @@ export async function draw(canvas, rules, flight, {wide, place, wideAt = 2}) {
   }
   const words = rules.words(plane, details);
   lettering(d, L, words, accent, stamp(flight.at, flight.catch));
-  canvas.setAttribute("aria-label", `Postcard: ${words.headline}. ${words.line}. ${words.facts.join(", ")}.`);
+  return words;
 }
