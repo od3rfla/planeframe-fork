@@ -100,6 +100,21 @@ PAINTS = {
     "savoy light": (BLUE, WHITE, 3),
     "savoy pale": (BLUE, WHITE, 6),
     "glass": (WHITE, BLACK, 5),
+    "finn blue": (BLUE, BLACK, 7),
+    "kenya red": (RED, RED, 0),
+    "kenya green": (GREEN, GREEN, 0),
+    "kenya coral": (RED, WHITE, 2),
+    "falcon navy": (BLUE, BLACK, 7),
+    "falcon royal": (BLUE, BLACK, 2),
+    "falcon cobalt": (BLUE, WHITE, 2),
+    "falcon azure": (BLUE, WHITE, 5),
+    "falcon sky": (WHITE, BLUE, 6),
+    "feather green": (GREEN, YELLOW, 3),
+    "feather gold": (YELLOW, YELLOW, 0),
+    "feather red": (RED, RED, 0),
+    "europa blue": (BLUE, WHITE, 2),
+    "graphite": (BLACK, BLACK, 0),
+    "co sky": (WHITE, BLUE, 5),
     "desert bronze": (RED, YELLOW, 5, BLACK, 3),
     "calypso": (RED, BLUE, 8),
     "carnival purple": (RED, BLUE, 8),
@@ -163,6 +178,9 @@ PAINTS.update({"hula %d" % n: (RED, BLUE, 2 + n) if n < 6 else (BLUE, RED, 13 - 
 PAINTS.update({"blush %d" % n: (RED, WHITE, (0, 3, 6, 9, 12, 16)[n]) for n in range(6)})
 PAINTS.update({"savoy %d" % n: (BLUE, WHITE, max(0, 3 - n // 2)) for n in range(FADE)})
 PAINTS.update({"champagne %d" % n: (WHITE, YELLOW, (3, 1, 2, 4, 5, 6, 7, 8)[n]) for n in range(8)})
+PAINTS.update({"paris %d" % n: (BLUE, WHITE, (10, 13, 12, 12, 11, 9, 7, 5)[n]) for n in range(8)})
+PAINTS.update({"azzurro %d" % n: (BLUE, *((WHITE, 1), (WHITE, 2), (WHITE, 1), (BLUE, 0), (BLUE, 0), (BLUE, 0), (BLACK, 2),
+                                          (BLACK, 4))[n]) for n in range(8)})
 PAINTS.update({"twilight %d" % n: (WHITE, BLUE, max(0, 5 - n // 2)) for n in range(FADE)})
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
@@ -374,9 +392,17 @@ class VectorEasel(Easel):
               "mauve": "#7d2a8a", "dusky pink": "#a63a86", "petal": "#b8588f", "rose": "#c8125c",
               "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da",
               "sas blue": "#10309c", "mist gray": "#e9e9e7", "pewter": "#b4b4b6", "savoy": "#1560c4",
-              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "savoy mid": "#3d80d6", "glass": "#8fa9bc", "desert bronze": "#a8691c",
+              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "savoy mid": "#6aa5f3", "glass": "#8fa9bc", "desert bronze": "#a8691c",
               **{"champagne %d" % n: color for n, color in enumerate((      # metal: bright near the top, deep below
                   "#ecd6a6", "#f8e9c6", "#f3deb0", "#ebd09a", "#e1c186", "#d4b073", "#c49d60", "#af874b"))},
+              **{"paris %d" % n: color for n, color in enumerate((
+                  "#5fb0e8", "#93d2f9", "#80c6f4", "#69b5eb", "#52a2de", "#3f8ecc", "#2f77b3", "#245f92"))},
+              **{"azzurro %d" % n: color for n, color in enumerate((
+                  "#1f6bd2", "#4b95ee", "#3681e2", "#2470d5", "#1761c6", "#1254b1", "#0e4799", "#0b3a7f"))},
+              "finn blue": "#10204f", "kenya red": "#e4122a", "kenya green": "#0a8f66", "kenya coral": "#ee5b58",
+              "falcon navy": "#14234c", "falcon royal": "#0c4a90", "falcon cobalt": "#0f66b4", "falcon azure": "#1f8fcf",
+              "falcon sky": "#45b5dd", "feather green": "#4f8a2b", "feather gold": "#fccf1c", "feather red": "#d9252b",
+              "europa blue": "#0d86e3", "graphite": "#2b2c32", "co sky": "#a9dcf8",
               "calypso": "#82308a", "carnival purple": "#9c1c8a", "carnival pink": "#ea3f9f", "carnival red": "#e5141c",
               "carnival gold": "#f7dc2c", "carnival lime": "#8edc3a", "carnival sky": "#6fd0f2", "latam navy": "#14176e",
               "latam red": "#f5384c", "desert sand": "#ead3a2", "desert pale": "#f4f1ed", "desert mist": "#c4beb9",

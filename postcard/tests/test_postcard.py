@@ -220,6 +220,8 @@ class AircraftTests(unittest.TestCase):
                 ("FBU1", "A359", "french-bee"), ("FJI1", "A359", "fiji-airways"),
                 ("BWA1", "B38M", "caribbean"), ("LAN1", "B788", "latam"), ("TAM1", "B789", "latam"), ("ETD1", "A35K", "etihad"),
                 ("AIC1", "A359", "air-india"), ("TAP1", "A21N", "tap"), ("APZ1", "B789", "air-premia"),
+                ("FIN1", "A359", "finnair"), ("KQA1", "B788", "kenya-airways"), ("MSR1", "B789", "egyptair"),
+                ("ETH1", "B789", "ethiopian"), ("AEA1", "B789", "air-europa"), ("DJT1", "A21N", "la-compagnie"),
                 ("AUA1", "B789", "austrian"), ("IBE1", "A359", "iberia"),
                 ("ROU1", "B38M", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
@@ -279,7 +281,8 @@ class AircraftTests(unittest.TestCase):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:
             if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei",
-                        "copa-globe", "pal-sun", "kangaroo", "carnival"):
+                        "copa-globe", "pal-sun", "kangaroo", "carnival",
+                        "falcon", "falcon-head", "co"):
                 continue                 # pictures, never drawn as lettering
             dots = hinted(name, 12)
             self.assertGreater(len(dots), 20, name)

@@ -42,7 +42,7 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Helicopters:** a Robinson R44, also used for the R66; and a Bell 407, also
   used for the JetRanger.
 
-**Real liveries:** 63 airlines, plus four regional brands, a generic
+**Real liveries:** 69 airlines, plus four regional brands, a generic
 private jet and one paint scheme for each small plane and helicopter.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
@@ -53,7 +53,8 @@ private jet and one paint scheme for each small plane and helicopter.
   Airways, Singapore Airlines, ANA, Japan Airlines, Korean Air, Air China,
   China Airlines, EVA Air, Cathay Pacific, Air New Zealand, Aeromexico,
   Volaris, Avianca, Copa, LATAM, Caribbean, TAP, Iberia, Austrian, Etihad, Air
-  India, Air Premia, Philippine Airlines, STARLUX, Qantas, ZIPAIR,
+  India, Air Premia, Finnair, Air Europa, La Compagnie, EgyptAir, Ethiopian,
+  Kenya Airways, Philippine Airlines, STARLUX, Qantas, ZIPAIR,
   Porter, WestJet, SAS, ITA Airways, El Al, Vietnam Airlines, China Eastern,
   China Southern, French bee, Fiji Airways, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
@@ -335,7 +336,7 @@ Country and Air Premia were traced from their published logos. A few plain
 words are set in Open Sans (SIL Open Font License). Alaska's tail was traced
 from the paint of a flight simulator model, so check its terms before reusing
 that one elsewhere. Hawaiian's tail, flowers and lei, Copa's globe, the Philippine
-sun, the Qantas kangaroo, Caribbean's tail, and the names of
-ZIPAIR, Porter and Caribbean were traced from photographs, which
+sun, the Qantas kangaroo, Caribbean's tail, EgyptAir's falcons, and the names of
+ZIPAIR, Porter, Caribbean and La Compagnie were traced from photographs, which
 are not included. "Philippines" is set in Liberation Sans and
 "Frenchbee" in Figtree (both SIL Open Font License).

@@ -1663,6 +1663,12 @@ def _curved(craft, *points):
     return curve(_along(craft, points), 5)
 
 
+def _sheen(e, craft, paint):
+    """Light rolling off metallic paint: bright near the top, deep below."""
+    for n, high in enumerate((1.2, .93, .80, .64, .49, .35, .22, .10)):
+        e.shape(_along(craft, ((-.1, high), (1.1, high), (1.1, -.5), (-.1, -.5))), "%s %d" % (paint, n), fixed=True)
+
+
 def _past_door(craft, share):
     """`share` of the length, or a little more if the front door is in the way."""
     door, across = craft.doors[0][:2]
@@ -1749,7 +1755,7 @@ def ita(e, craft):
         for n in range(FADE):
             y = 60 + 24 * n
             e.shape(place([(-200, y), (900, y), (900, 900), (-200, 900)]), "savoy %d" % n, fixed=True)
-    e.shape(craft.body, "savoy")
+    e.only_on(craft.body, lambda: _sheen(e, craft, "azzurro"))
     e.shape(craft.fin, "savoy light")
     e.only_on(craft.fin, shine)
     if e.k >= CLOSE:
@@ -2172,8 +2178,7 @@ def etihad(e, craft):
     e.tip = "desert gold"
 
     def cabin():
-        for n, high in enumerate((1.2, .93, .80, .64, .49, .35, .22, .10)):       # light rolling off metal
-            e.shape(_along(craft, ((-.1, high), (1.1, high), (1.1, -.5), (-.1, -.5))), "champagne %d" % n, fixed=True)
+        _sheen(e, craft, "champagne")
         for color, points in ETIHAD_CABIN_FACETS:
             e.shape(_along(craft, [((1963 - x) / 1815, 1 - (y - 350 + .11 * (x - 600)) / 200) for x, y in points]),
                     color, fixed=True)
@@ -2354,6 +2359,168 @@ def iberia(e, craft):
     return "white"
 
 
+FINNAIR_FIN = ((85, 36), (197, 310), (335.1, 232.5))
+
+
+def finnair(e, craft):
+    place = _pinned(craft, FINNAIR_FIN)
+
+    def tail():
+        e.shape(place([(135, 141), (205, 141)] + curve([(210, 141), (228, 145), (240, 156)], 4) + curve([(278, 210), (284, 216), (292, 218)], 3)
+                      + [(318, 218), (347, 255)] + curve([(290, 255), (270, 251), (258, 240)], 4) + [(243, 219)]
+                      + curve([(210, 219), (196, 213), (187, 203)], 4) + [(180, 192), (233, 192), (222, 175)]
+                      + curve([(178, 175), (161, 171), (148, 158)], 4)), "finn blue", fixed=True)
+        e.shape(place([(321, 216), (360, 256), (352, 256)]), "finn blue", fixed=True)
+    e.only_on(craft.fin, tail)
+    short = craft.length < 50            # the wing sits further forward
+    _title(e, craft, "finnair", "finn blue", _past_door(craft, .118), .28 if short else .37, .54 if short else .49)
+    return "white"
+
+
+KENYA_FIN = ((100, 50), (257, 357), (414.1, 232.2))
+
+
+def kenya(e, craft):
+    place = _pinned(craft, KENYA_FIN)
+
+    def tail():
+        e.shape(craft.fin, "white")
+        e.shape(place([(80, 20), (118, 30)] + curve([(128, 50), (150, 80), (185, 112), (230, 131), (275, 138)], 4)
+                      + curve([(375, 217), (430, 262), (482, 300)], 4) + curve([(450, 294), (420, 277), (390, 260), (355, 250), (330, 249),
+                      (305, 257), (285, 275), (262, 300), (225, 322)], 4) + [(180, 300)]), "kenya red", fixed=True)
+        e.shape(place([(137, 30), (183, 44), (264, 125)] + curve([(264, 125), (235, 118), (210, 110), (170, 88), (137, 48)], 4)), "dark",
+                fixed=True)
+        wide = MARKS["kenya-k"]["wide"]
+        for _, loops in MARKS["kenya-k"]["parts"]:
+            e.loops([place([(200 + 121 * x / wide, 263 - 4 * x - 117 * y) for x, y in loop]) for loop in loops], "white")
+
+    def sweep():                         # over the tail, then down and round the cabin
+        e.shape(place([(220, 336)] + curve([(245, 325), (270, 308), (295, 280), (315, 265), (335, 261), (360, 264), (395, 278), (430, 295),
+                                            (450, 306)], 4) + [(456, 311), (478, 345), (369, 350), (262, 420)]), "kenya green", fixed=True)
+    e.only_on(craft.fin, tail)
+    e.only_on(craft.fin, sweep)
+    lead = place([(450, 306)])[0][0] / craft.length - .790
+
+    def band(front, back, color):
+        e.shape(_curved(craft, *[(s + lead, h) for s, h in front]) + _curved(craft, *[(s + lead, h) for s, h in back[::-1]]), color,
+                fixed=True)
+
+    def body():
+        band(((.795, 1.08), (.780, .90), (.760, .68), (.735, .45), (.705, .24), (.675, .08), (.650, -.06)),
+             ((.93, 1.08), (.846, .92), (.826, .70), (.800, .45), (.770, .22), (.740, .05), (.715, -.06)), "kenya green")
+        band(((.732, 1.08), (.722, .95), (.700, .72), (.672, .47), (.645, .26), (.615, .09), (.580, -.06)),
+             ((.784, 1.08), (.768, .92), (.748, .70), (.722, .47), (.692, .25), (.662, .08), (.638, -.06)), "kenya red")
+    e.only_on(craft.body, body)
+    _title(e, craft, "kenya-airways", "kenya coral", _past_door(craft, .142), .17 if e.k >= CLOSE else .20)
+    return "kenya red"
+
+
+EGYPTAIR_FIN = ((178, 36), (279, 322), (420.4, 232.7))
+
+
+def egyptair(e, craft):
+    place = _pinned(craft, EGYPTAIR_FIN)
+
+    def tail():
+        e.shape(craft.fin, "falcon navy")
+        for color, line in (                              # above the falcon's head, darkest at the tip
+                ("royal", ((170, 86), (190, 76), (210, 71), (225, 71), (250, 75), (276, 85), (320, 118))),
+                ("cobalt", ((180, 110), (200, 98), (215, 91), (232, 89), (255, 94), (280, 105), (302, 115), (340, 145))),
+                ("azure", ((190, 124), (208, 114), (225, 108), (240, 107), (265, 113), (295, 126), (318, 142), (345, 165))),
+                ("sky", ((195, 142), (214, 133), (232, 127), (255, 125), (285, 131), (310, 141), (335, 157), (352, 170)))):
+            e.shape(place(curve(line, 4) + [(353, 173), (376, 330), (150, 330)]), "falcon " + color, fixed=True)
+        e.shape(place(curve([(200, 164), (220, 154), (240, 144), (262, 141), (290, 143), (315, 151), (345, 164)], 4)
+                      + [(353, 171), (376, 330), (200, 330)]), "white", fixed=True)
+        for color, line in (                              # and below it, spreading from the beak
+                ("sky", ((353, 171), (335, 175), (318, 184), (300, 202), (288, 222), (280, 245), (276, 270), (277, 300), (282, 335))),
+                ("azure", ((355, 173), (335, 188), (318, 208), (305, 232), (298, 258), (296, 285), (300, 335))),
+                ("cobalt", ((357, 174), (340, 197), (327, 222), (319, 248), (316, 275), (318, 300), (326, 335))),
+                ("royal", ((359, 176), (345, 205), (338, 230), (336, 255), (339, 280), (352, 330))),
+                ("navy", ((361, 178), (352, 205), (351, 225), (354, 250), (362, 278), (384, 330)))):
+            e.shape(place(curve(line, 4) + [(520, 335), (520, 280), (372, 178)]), "falcon " + color, fixed=True)
+        for _, loops in MARKS["falcon-head"]["parts"]:
+            e.loops([place(loop) for loop in loops], "falcon navy")
+        e.shape(place([(248, 38), (700, 38), (700, 330), (478, 295), (446, 276)]), "white", fixed=True)
+    e.only_on(craft.fin, tail)
+    rise = craft.crown - craft.keel
+    front = _past_door(craft, .105) * craft.length
+    wide = 2.02 * rise
+
+    def falcon():
+        for color, loops in MARKS["falcon"]["parts"]:
+            e.loops([[(front + (1725 - x) / 360 * wide, craft.keel + (469 - y) / 192 * rise) for x, y in loop] for loop in loops],
+                    "falcon " + color)
+    e.only_on(craft.body, falcon)
+    cap = (.27 if craft.length > 50 else .21) * rise
+    title = front + wide + .22 * rise
+    aft = title + MARKS["egyptair"]["wide"] * cap
+    e.mark("egyptair", title, _above_wing(craft, title, aft, craft.keel + .53 * rise, cap), cap, {"ink": "falcon navy"})
+    e.hidden.append((title - .4 if e.k >= CLOSE else front, aft + .4))
+    return "white"
+
+
+ETHIOPIAN_FIN = ((46, 33), (172, 342), (333.6, 245.5))
+
+
+def ethiopian(e, craft):
+    place = _pinned(craft, ETHIOPIAN_FIN)
+
+    def feathers():
+        for color, points in (
+                ("green", ((370, 301), (300, 270), (250, 243), (200, 213), (150, 183), (115, 160), (97, 138), (88, 108), (87, 82), (93, 67),
+                           (106, 69), (150, 115), (200, 163), (250, 208), (300, 250), (370, 301))),
+                ("gold", ((371, 306), (320, 297), (250, 278), (200, 262), (160, 245), (140, 230), (122, 205), (114, 185), (119, 174),
+                          (132, 177), (200, 211), (270, 245), (320, 275), (371, 306))),
+                ("red", ((351, 308), (300, 312), (230, 311), (190, 305), (170, 292), (155, 275), (148, 258), (155, 251), (170, 255),
+                         (220, 271), (280, 288), (351, 308)))):
+            e.shape(place(curve(points, 5)), "feather " + color, fixed=True)
+    e.only_on(craft.fin, feathers)
+    _title(e, craft, "ethiopian", "feather red", _past_door(craft, .112), .37, .53)
+    if e.k >= CLOSE:                     # the same name in Amharic, by the tail
+        rise = craft.crown - craft.keel
+        e.mark("ethiopian-amharic", .685 * craft.length, craft.WINDOWS[4] + .06 * rise, .13 * rise, {"ink": "feather red"}, script=True)
+    return "white"
+
+
+AIR_EUROPA_FIN = ((112, 30), (225, 325), (374.1, 232.9))
+
+
+def air_europa(e, craft):
+    place = _pinned(craft, AIR_EUROPA_FIN)
+
+    def tail():
+        e.shape(craft.fin, "europa blue")
+        e.shape(place([(188, 20), (700, 20), (700, 330), (440, 303), (400, 275), (300, 162)]), "white", fixed=True)
+        wide = MARKS["air-europa-ae"]["wide"]
+        for _, loops in MARKS["air-europa-ae"]["parts"]:
+            e.loops([place([(195 + 111 * x / wide, 250 - 82 * y) for x, y in loop]) for loop in loops], "white")
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "air-europa", "europa blue", _past_door(craft, .135), .32, .51)
+    return "white"
+
+
+COMPAGNIE_FIN = ((40, 32), (115, 302), (298.4, 227.0))
+
+
+def la_compagnie(e, craft):
+    place = _pinned(craft, COMPAGNIE_FIN)
+    e.tip = "paris 1"
+    e.only_on(craft.body, lambda: _sheen(e, craft, "paris"))
+    e.only_on(craft.body, lambda: _sweep(e, craft, (
+        (.758, -.08), (.774, .10), (.793, .30), (.817, .57), (.841, .90), (.853, 1.08)), "graphite"))
+
+    def tail():
+        e.shape(craft.fin, "graphite")
+        # sky blue climbs the fillet ahead of the fin, along the same line as on the body
+        e.shape([(.846 * craft.length, craft.crown - .1), (.846 * craft.length, craft.crown)]
+                + place([(326, 256), (420, 200), (560, 330)]) + [(.70 * craft.length, craft.crown - .1)], "paris 0", fixed=True)
+        for _, loops in MARKS["co"]["parts"]:
+            e.loops([place(loop) for loop in loops], "co sky")
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "la-compagnie", "graphite", _past_door(craft, .124), .24 if e.k >= CLOSE else .27, .53)
+    return "graphite"
+
+
 def plain(tail_paint):
     """The right shape in made-up paint: white, with a tail in the airline's color."""
     def dress(e, craft):
@@ -2429,6 +2596,12 @@ LIVERIES = {
     "china-eastern": (china_eastern, "FIN_FRAME", "B77W B772 A359 A333"),
     "china-southern": (china_southern, "FIN_FRAME", "B77W B772 B789 A359"),
     "french-bee": (french_bee, "FIN_FRAME", "A359 A35K"),
+    "finnair": (finnair, "FIN_FRAME", "A359 A333 A319 A320 A321"),
+    "kenya-airways": (kenya, "FIN_FRAME", "B788 B738"),
+    "egyptair": (egyptair, "FIN_FRAME", "B789 A359 A333 A332 B77W B738 A20N A21N BCS3"),
+    "ethiopian": (ethiopian, "FIN_FRAME", "B789 B788 A359 A35K B77W B772 B738 B38M"),
+    "air-europa": (air_europa, "FIN_FRAME", "B789 B788 A333 A332 B738 B38M"),
+    "la-compagnie": (la_compagnie, "BILLBOARD", "A21N"),
     "caribbean": (caribbean, "HEART", "B38M B738"),
     "latam": (latam, "FIN_FRAME", "B788 B789 B763 B77W A319 A320 A321 A20N A21N"),
     "etihad": (etihad, "FIN_FRAME", "A35K A388 B789 B78X B77W"),
@@ -2458,7 +2631,8 @@ AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwes
             "SAS": "sas", "ITY": "ita-airways", "ELY": "el-al", "WJA": "westjet", "HVN": "vietnam-airlines",
             "CES": "china-eastern", "CKK": "china-eastern", "CSN": "china-southern", "CSG": "china-southern",
             "FBU": "french-bee", "FJI": "fiji-airways",
-            "BWA": "caribbean", "ETD": "etihad", "AIC": "air-india", "TAP": "tap", "APZ": "air-premia", "AUA": "austrian",
+            "FIN": "finnair", "KQA": "kenya-airways", "MSR": "egyptair", "ETH": "ethiopian", "AEA": "air-europa",
+            "DJT": "la-compagnie", "BWA": "caribbean", "ETD": "etihad", "AIC": "air-india", "TAP": "tap", "APZ": "air-premia", "AUA": "austrian",
             "IBE": "iberia", "IBS": "iberia",
             # LATAM's Chile, Brazil, Peru, Ecuador, Colombia and Paraguay arms
             "LAN": "latam", "TAM": "latam", "LPE": "latam", "LNE": "latam", "ARE": "latam", "LAP": "latam",
