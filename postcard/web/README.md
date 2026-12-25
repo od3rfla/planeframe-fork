@@ -44,10 +44,11 @@ domain, open the Worker in the Cloudflare dashboard, then **Settings**,
 When you are done, `npx wrangler logout` removes the access from your computer.
 The site stays up.
 
-## Update it later
+## After you merge a pull request
 
-Open a fresh Terminal window and run these one at a time. If you cloned the
-project somewhere other than your home folder, change the first line to match.
+Merging does not change the website by itself. To put the changes live, open a
+fresh Terminal window and run these one at a time. If you cloned the project
+somewhere other than your home folder, change the first line to match.
 
 ```sh
 cd ~/planeframe-fork/postcard/web
