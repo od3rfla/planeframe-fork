@@ -1872,7 +1872,7 @@ def westjet(e, craft):
 
         def late():
             e.only_on(craft.wing, bands)
-            e.hairline(craft.wing + craft.wing[:1])
+            e.hairline([p for p in craft.wing if p[1] >= craft.TIP])
         if e.k >= CLOSE:
             _on_nacelles(e, craft, lambda at: e.shape(
                 at(((.05, -.1), (.30, .10), (.65, .24), (1.05, .42), (1.05, -.1))), "sea teal", fixed=True))

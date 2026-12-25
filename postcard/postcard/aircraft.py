@@ -96,6 +96,25 @@ def _paint(e, livery, tail_paint):
     return e
 
 
+def _clear_of(shapes, line):
+    """The stretches of a line that none of these outlines cover."""
+    def covered(x, y):
+        return any(sum((y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1
+                       for (x1, y1), (x2, y2) in zip(shape, list(shape[1:]) + [shape[0]])) % 2 for shape in shapes)
+    if not shapes:
+        return [line]
+    runs, run = [], []
+    for (x1, y1), (x2, y2) in zip(line, line[1:]):
+        steps = max(1, round(math.dist((x1, y1), (x2, y2)) / .1))
+        for n in range(steps + 1):
+            point = x1 + (x2 - x1) * n / steps, y1 + (y2 - y1) * n / steps
+            if covered(*point):
+                runs, run = runs + [run], []
+            else:
+                run.append(point)
+    return [r for r in runs + [run] if len(r) > 1]
+
+
 def _wing(e, craft):
     e.shape(craft.wing, "white")
     if e.k > CLOSE:
@@ -105,7 +124,9 @@ def _wing(e, craft):
                                               e.tip))
         if craft.split:
             e.shape(craft.split, e.tip)
-    e.hairline(craft.wing + craft.wing[:1])
+    engines = [part for part in (craft.nacelle, craft.OUTER["nacelle"] if craft.OUTER else ()) if part]
+    for run in _clear_of(engines if craft.engine_first and craft.ENGINES_LAST else [], craft.wing + craft.wing[:1]):
+        e.hairline(run)
 
 
 def _wheels(e, wheels):

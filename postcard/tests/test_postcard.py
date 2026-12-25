@@ -175,6 +175,21 @@ class AircraftTests(unittest.TestCase):
             self.assertAlmostEqual(max(reach), length, delta=.35, msg=kind)
             self.assertAlmostEqual(min(reach), 0, places=1)
 
+    def test_a_longer_cabin_leaves_the_wing_alone(self):
+        for kind in self.LENGTHS:
+            craft = aircraft.SHAPES[kind]
+            for part in (craft.wing, craft.nacelle):
+                if part:
+                    built, drawn = ([s for s, _ in part], [craft.place(s) for s, _ in part])
+                    self.assertAlmostEqual(max(drawn) - min(drawn), max(built) - min(built), places=2, msg=kind)
+
+    def test_twin_jets_carry_their_engines_ahead_of_the_wing(self):
+        for kind in self.LENGTHS:
+            craft = aircraft.SHAPES[kind]
+            if craft.engine_first and craft.nacelle and not craft.OUTER and not hasattr(craft, "PRIVATE"):
+                self.assertTrue(craft.ENGINES_LAST, kind)       # and in front of it
+                self.assertLessEqual(min(s for s, _ in craft.nacelle), min(s for s, _ in craft.wing) + .1, kind)
+
     def test_every_design_fits_the_postcard_in_panel_inks(self):
         for kind, livery in aircraft.designs():
             art, mask = aircraft.draw(kind, livery, 354, 10)
