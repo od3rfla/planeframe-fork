@@ -5,7 +5,7 @@ depict the real aircraft, for personal use.
 """
 import math
 
-from .drawing import BLACK, BLUE, CLOSE, FADE, MARKS, curve, small_print
+from .drawing import BLACK, BLUE, CLOSE, FADE, LINE, MARKS, curve, small_print
 from .traced import (A320_HOME, A333_HOME, ASA_BANDS, AURORA, AURORA_BRIGHT, AURORA_DARK,
                      AURORA_FIN, AURORA_GLOW, AURORA_NAVY, B789_HOME, BA_CONE, BA_FLAG, DISCOVER_LINE, FERN,
                      GLOBE, GLOBE_ARC, ICE_LIGHT, ICE_NAVY, MAX_HOME, RIBBON, SUN, TULIP, UAE,
@@ -539,6 +539,95 @@ def private(e, craft, color="navy"):
     e.only_on(craft.body, stripes)
     e.only_on(craft.fin, lambda: e.shape([(13, 1.0), (22, 2.6), (22, 0), (13, 0)], color))
     return "white"
+
+
+def _wing_in(e, craft, color, shade):
+    e.shape(craft.wing, color)
+    e.shape(craft.under, shade)
+    e.hairline(craft.wing + craft.wing[:1])
+
+
+def _small(e, craft, paint, spinner):
+    """The bits every small propeller plane shares."""
+    e.only_on(craft.body, paint)
+    e.shape(craft.spinner, spinner)
+    e.line(craft.spinner + craft.spinner[:1], "dark", LINE)
+    return "white"
+
+
+def skyhawk(e, craft):                   # San Carlos Flight Center's stripes
+    def stripes():
+        e.shape(curve([(1.4, -.27), (2.27, -.31), (3.18, -.25), (4.45, -.02)], 5)
+                + curve([(4.30, -.12), (3.18, -.38), (2.27, -.41), (1.4, -.27)], 5), "metal")
+        e.shape(curve([(.66, -.06), (1.22, -.16), (1.99, -.17), (2.86, -.08), (3.86, .09), (5.03, .22), (6.6, .16)], 5)
+                + curve([(5.03, .15), (3.86, -.02), (2.86, -.20), (1.99, -.28), (1.22, -.24), (.66, -.06)], 5), "savoy")
+        e.shape(curve([(.48, .04), (.94, -.02), (1.47, -.05), (1.99, -.04), (2.95, .03)], 5)
+                + curve([(1.99, -.12), (1.47, -.13), (.94, -.09), (.48, .04)], 5), "navy")
+
+    def tail():
+        e.shape([(6, .99), (9, 1.13), (9, 1.21), (6, 1.07)], "savoy")
+        e.shape([(6, 1.11), (9, 1.25), (9, 1.29), (6, 1.15)], "navy")
+    e.only_on(craft.fin, tail)
+    return _small(e, craft, stripes, "white")
+
+
+def cirrus(e, craft):
+    line = curve([(0, -.36), (.52, -.38), (1.01, -.43), (1.98, -.38), (3.21, -.22), (3.91, .04), (4.80, .36)], 5)
+    rise = curve([(4.3, -.90), (4.75, -.62), (5.25, -.34), (5.9, -.17), (6.62, -.06), (8.1, .04)], 5)
+
+    def paint():
+        e.shape(line + [(4.8, 2), (0, 2)], "red")
+        e.shape(line + [(s, y - .07) for s, y in reversed(line)], "dark")
+        e.shape(rise + [(8.1, -2), (4.3, -2)], "red")
+        e.shape(rise + [(s, y + .11) for s, y in reversed(rise)], "dark")
+    e.shape(craft.fin, "silver")
+    e.shape(craft.body, "silver")
+    e.only_on(craft.fin, paint)
+    e.late = lambda: _wing_in(e, craft, "silver", "metal")
+    return _small(e, craft, paint, "dark")
+
+
+def caravan(e, craft):
+    navy = curve([(-.2, -.02), (.53, -.16), (.87, -.24), (1.39, -.36), (2.31, -.42), (3.48, -.37), (4.52, -.27),
+                  (5.69, -.17), (6.60, -.08), (7.64, -.02), (8.42, -.03), (8.94, -.10), (9.45, -.24)], 5)
+
+    def ribbon(top, bottom, color):
+        e.shape(curve(top, 5) + curve(bottom[::-1], 5), color)
+
+    def paint():
+        e.shape(navy + [(9.45, -2), (-.2, -2)], "prairie navy")
+        ribbon([(.63, -.10), (1.13, -.20), (1.78, -.24), (3.21, -.22), (4.38, -.13), (5.42, .01), (6.59, .21), (7.88, .39),
+                (8.92, .45), (9.97, .41), (10.88, .30), (11.65, .15)],
+               [(.63, -.10), (1.13, -.25), (1.78, -.31), (3.21, -.30), (4.38, -.22), (5.42, -.09), (6.59, .11), (7.88, .30),
+                (8.92, .37), (9.97, .33), (10.82, .20), (11.35, .08)], "prairie navy")
+        ribbon([(6.7, .06), (7.89, .21), (8.93, .22), (9.85, .15), (10.95, .04)],
+               [(6.7, .05), (7.89, .13), (8.93, .13), (9.85, .05), (10.50, -.06)], "prairie navy")
+        ribbon([(1.78, -.14), (3.47, -.09), (5.03, .08), (6.58, .36), (6.86, .38)],
+               [(1.78, -.17), (3.47, -.15), (5.03, .01), (6.58, .27), (6.86, .33)], "metal")
+
+    def tail():
+        e.shape([(11, 2.70), (13, 2.80), (13, 4), (11, 4)], "prairie navy")
+        e.shape([(11, 2.53), (13, 2.63), (13, 2.71), (11, 2.61)], "metal")
+    e.only_on(craft.fin, tail)
+    return _small(e, craft, paint, "metal")
+
+
+def pilatus(e, craft):
+    line = [(-.1, -.20), (.86, -.17), (4.32, -.01), (8.16, .19), (11.7, .47), (14, .66)]
+
+    def paint():
+        e.shape(line + [(14, -2), (-.1, -2)], "savoy")
+        e.shape([(s, y + .09) for s, y in line] + [(s, y + .04) for s, y in reversed(line)], "savoy pale")
+        e.shape([(1.02, .10), (1.12, .15), (1.42, .14), (1.42, .0), (1.12, -.03), (1.02, .02)], "dark")
+    e.only_on(craft.fin, lambda: (paint(), e.shape([(13.28, 2.36), (14.2, 2.36), (13.4, .3), (12.2, .3)], "savoy")))
+
+    def wing():
+        _wing_in(e, craft, "savoy", "navy")
+        e.shape(craft.POD, "savoy")
+        e.only_on(craft.POD, lambda: e.shape([(4.7, 0), (5.08, 0), (5.08, -1), (4.7, -1)], "dark"))
+        e.line(craft.POD, "dark", LINE)
+    e.late = wing
+    return _small(e, craft, paint, "metal")
 
 
 # -- the rest of the world -----------------------------------------------------
@@ -1924,7 +2013,9 @@ LIVERIES = {
     "alaska-787": (alaska_787, "AURORA", "B789"),
     "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
-    "private": (private, "PRIVATE", "C750"),
+    "private": (private, "PRIVATE", "C750"), "skyhawk": (skyhawk, "PRIVATE", "C172"),
+    "cirrus": (cirrus, "PRIVATE", "SR22"), "caravan": (caravan, "PRIVATE", "C208"),
+    "pilatus": (pilatus, "PRIVATE", "PC12"),
     "british-airways": (british, "BILLBOARD", "B772 B77W B788 B789 B78X A35K"),
     "qatar": (qatar, "BILLBOARD", "A359 A35K B77W B789"),
     "aer-lingus": (aer_lingus, "FIN_FRAME", "A21N A20N A320 A332 A333"),
@@ -2022,7 +2113,7 @@ def sold_as(callsign, sold_by=""):
 
 def livery_for(callsign, craft, sold_by="", kind=""):
     if hasattr(craft, "PRIVATE"):
-        return "private"
+        return craft.PRIVATE
     name = brand_for(callsign, sold_by, kind)
     if name == "delta-connection" and not (hasattr(craft, "DELTA") or hasattr(craft, "TINY")):
         return ""

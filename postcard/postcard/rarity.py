@@ -21,7 +21,7 @@ PARENTS = {"american-eagle": "american", "delta-connection": "delta",
 def airline_of(callsign, kind=""):
     """A name to count by; "" for planes with no airline. Private jet companies
     have airline-style callsigns, but nobody waits to spot one."""
-    if aircraft.shape_for(kind) == "C750" or not (callsign[:3].isalpha() and callsign[3:4].isdigit()):
+    if hasattr(aircraft.SHAPES.get(aircraft.shape_for(kind)), "PRIVATE") or not (callsign[:3].isalpha() and callsign[3:4].isdigit()):
         return ""
     brand = aircraft.brand_for(callsign, kind=kind)
     return PARENTS.get(brand, brand) or callsign[:3]

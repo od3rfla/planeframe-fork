@@ -162,7 +162,7 @@ class AircraftTests(unittest.TestCase):
                "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68, "E295": 41.50,
                "B712": 37.81, "B788": 56.72, "B789": 62.81,
                "BCS1": 35.00, "BCS3": 38.71, "B752": 47.32, "B763": 54.94, "A306": 54.08,
-               "C750": 22.05, "B753": 54.47, "B764": 61.37, "B78X": 68.28, "B772": 63.73,
+               "C750": 22.05, "C172": 8.28, "SR22": 7.92, "PC12": 14.40, "C208": 12.68, "B753": 54.47, "B764": 61.37, "B78X": 68.28, "B772": 63.73,
                "B77W": 73.86, "A332": 58.82, "A333": 63.66, "A339": 63.66, "A359": 66.80,
                "A35K": 73.79, "B744": 70.66, "CRJ2": 26.77, "MD11": 61.21}
 
@@ -202,7 +202,9 @@ class AircraftTests(unittest.TestCase):
                 ("KLM1", "B78X", "klm"), ("SWR1", "B77W", "swiss"), ("THY1", "B77W", "turkish"),
                 ("SIA1", "A359", "singapore"), ("ANA1", "B77W", "ana"), ("KAL1", "B77W", "korean"),
                 ("ANZ1", "B789", "air-new-zealand"),
-                ("EJA1", "C750", "private"), ("VOI1", "A20N", "volaris"), ("EVA1", "B77W", "eva-air"),
+                ("EJA1", "C750", "private"), ("N137ME", "C172", "skyhawk"),
+                ("N7SA", "SR22", "cirrus"), ("CNS128", "PC12", "pilatus"),
+                ("N728MV", "C208", "caravan"), ("VOI1", "A20N", "volaris"), ("EVA1", "B77W", "eva-air"),
                 ("CAL1", "B77L", "china-airlines"), ("JAL1", "B789", "japan-airlines"),
                 ("CPA1", "A359", "cathay-pacific"), ("CPA1", "B748", "cathay-pacific"),
                 ("QXE1", "E75L", "alaska"), ("ASA1", "E75L", "alaska"),
@@ -287,6 +289,13 @@ class AircraftTests(unittest.TestCase):
             self.assertEqual(aircraft.shape_for(code), "C750", code)
         for code in ("C172", "C130", "C17", "B738", "E170", "EC35", "CRJ2", ""):
             self.assertNotEqual(aircraft.shape_for(code), "C750", code)
+
+    def test_small_planes_share_shapes(self):
+        for code, same in (("C152", "C172"), ("C182", "C172"), ("S22T", "SR22"), ("SR20", "SR22")):
+            self.assertIs(aircraft.SHAPES[aircraft.shape_for(code)], aircraft.SHAPES[same])
+        for code in ("C172", "S22T", "PC12"):
+            self.assertEqual(poster.kind_of(code), "light")
+        self.assertEqual(aircraft.shape_for("BE36"), "")
 
     def test_regionals_wear_the_colors_of_whoever_sold_the_ticket(self):
         jet = aircraft.SHAPES["E75L"]

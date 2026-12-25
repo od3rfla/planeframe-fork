@@ -166,7 +166,13 @@ class Easel:
         self.craft, self.tilt = craft, math.radians(tilt)
         reach = craft.length * self.k
         high = max(y for _, y in craft.body + craft.fin)
-        low = min(y for _, y in craft.body + craft.nacelle)
+        low = min(y for _, y in list(craft.body) + list(craft.nacelle))
+        outer = list(craft.body + craft.fin)
+        if craft.prop:                   # small planes have more sticking out
+            outer += craft.wing + craft.tailplane + [(craft.prop[0], y) for y in craft.prop[1:]]
+            high, low = max(high, craft.prop[2]), min(low, craft.prop[1])
+            for _, foot in tuple(craft.gear) + tuple(craft.wheels):
+                low = min([low] + ([foot[1] - foot[2]] if len(foot) == 3 else [y for _, y in foot]))
         c, n = math.cos(self.tilt), math.sin(self.tilt)
         self.size = (int(reach * c + high * self.k * n) + 10,
                      int(reach * n + (high - low + 1.2) * self.k) + 8)
@@ -178,7 +184,7 @@ class Easel:
         self.late = None                 # anything that goes on over the engines
         self.badge = None                # paints each engine, before the wing covers it
         # hang the drawing from its highest point, nose near the right edge
-        tops = [s * n - y * c for s, y in ((craft.place(s), y) for s, y in craft.body + craft.fin)]
+        tops = [s * n - y * c for s, y in ((craft.place(s), y) for s, y in outer)]
         self.nose = (self.size[0] - 5, 3 - min(tops) * self.k)
 
     def at(self, s, y, fixed=False):

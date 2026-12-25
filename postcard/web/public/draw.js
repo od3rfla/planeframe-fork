@@ -169,7 +169,7 @@ function scene(d, L, theme, rng) {
 }
 
 async function aircraft(L, picture, accent, climb, scale, night) {
-  const [x, y, wide] = L.plane;
+  const [x, y, room] = L.plane, wide = room * (picture.size || 1);
   if (picture.simple) {
     const [base, mask] = await Promise.all(["", "-tint"].map((s) => load(`/simple/${picture.simple}${s}.png`)));
     const paint = document.createElement("canvas");
