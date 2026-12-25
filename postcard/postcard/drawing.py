@@ -80,6 +80,19 @@ PAINTS = {
     "crimson": (RED, BLACK, 4),
     "lilac": (WHITE, BLUE, 6),
     "pale lilac": (WHITE, BLUE, 3),
+    "scarlet": (RED, RED, 0),
+    "deep scarlet": (RED, BLACK, 5),
+    "amber": (YELLOW, RED, 5),
+    "copper": (YELLOW, RED, 5),
+    "ink blue": (BLUE, BLUE, 0),
+    "flag blue": (BLUE, BLUE, 0),
+    "sunshine": (YELLOW, YELLOW, 0),
+    "iron": (BLACK, BLACK, 0),
+    "bronze": (YELLOW, BLACK, 5, RED, 3),
+    "mint": (GREEN, WHITE, 4),
+    "ice gray": (WHITE, WHITE, 0),
+    "midnight": (BLUE, BLACK, 8),
+    "pale denim": (WHITE, BLUE, 5),
     "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
 FADE = 10                                # steps in Alaska's green and blue fades
@@ -286,7 +299,9 @@ class VectorEasel(Easel):
               "lagoon": "#0a7fb0", "leaf": "#7ac20c", "pale leaf": "#cbe07f",
               "violet": "#a23f9c", "pale violet": "#dca7d6", "pale sky": "#79bdea", "grape": "#46216f",
               "mauve": "#7d2a8a", "dusky pink": "#a63a86", "petal": "#b8588f", "rose": "#c8125c",
-              "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da", "jade": "#00a14b", "pine": "#06331f",
+              "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da", "midnight": "#15284c", "pale denim": "#9cc6d2", "scarlet": "#ee1521", "deep scarlet": "#b80d17",
+              "amber": "#f7820f", "copper": "#dc9048", "ink blue": "#0f2f96", "flag blue": "#0b47a8",
+              "sunshine": "#fcd02e", "iron": "#262d35", "bronze": "#a37a3c", "mint": "#12b5a0", "ice gray": "#dfe7eb", "jade": "#00a14b", "pine": "#06331f",
               "pine teal": "#00505a", "crimson": "#a5122b", "lilac": "#a3a9db", "pale lilac": "#cdd2f0",
               "blush 0": "#d23a55", "blush 1": "#e2566f", "blush 2": "#ea7f93", "blush 3": "#f2a8b5",
               "blush 4": "#f8cdd5", "blush 5": "#fffafa"}

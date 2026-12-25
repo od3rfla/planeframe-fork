@@ -397,7 +397,19 @@ def alaska(e, craft):
     _over_tail(e, craft, bands)
     e.only_on(craft.fin, portrait)
     e.tip = navy
-    _script(e, craft, "alaska", 4.85, craft.keel + .25 * (craft.crown - craft.keel), 8.2, navy)
+    if hasattr(craft, "HEART"):
+        _script(e, craft, "alaska", 4.85, craft.keel + .25 * (craft.crown - craft.keel), 8.2, navy)
+        return "white"
+    _script(e, craft, "alaska", 3.5, craft.keel + .30 * (craft.crown - craft.keel), 6.1, navy)
+    if e.k < CLOSE:
+        return "white"
+    e.tip = "white"
+
+    def stripes():                       # across the winglet
+        for low, high, color in ((-9, 1.42, navy), (1.42, 1.58, "azure"), (1.58, 1.80, "lime")):
+            e.shape([(15.5, low), (15.5, high - .10), (19.05, high + .12), (19.05, low)], color)
+        e.hairline(craft.wing + craft.wing[:1])
+    e.late = lambda: e.only_on([p for p in craft.wing if p[1] > .95], stripes)
     return "white"
 
 
@@ -1216,6 +1228,254 @@ def cathay(e, craft):
     return "celadon"
 
 
+# Each photographed tail has its home: the fin's top rear corner, base rear corner
+# and a point on its leading edge, in pixels of that photograph.
+def _pinned(craft, home):
+    """Moves points from a photograph's fin to this one's."""
+    return lambda points: _fit([(craft.place(s), y) for s, y in craft.FIN_FRAME], points, home)
+
+
+AVIANCA_FIN = ((42, 106), (93, 309), (226, 252.6))
+
+
+def avianca(e, craft):
+    place = _pinned(craft, AVIANCA_FIN)
+    e.tip = "scarlet"
+
+    def tail():                          # three sheets of red, darkest where they overlap
+        back = curve([(72, 90), (71, 130), (71, 165), (75, 205), (84, 240), (97, 275), (114, 312)], 4)
+        fold = curve([(20, 112), (47, 131), (69, 152), (100, 176), (140, 211), (180, 240), (215, 262)], 4)
+        front = curve([(215, 262), (222, 280), (236, 303), (252, 325)], 4)
+        e.shape(craft.fin, "white")
+        e.shape(place(back + [(206, 312), (206, 226), (215, 90)]), "scarlet", fixed=True)
+        e.shape(place([(200, 222), (208, 232), (212, 248), (216, 263), (260, 330), (114, 330), (100, 90)]),
+                "scarlet", fixed=True)
+        e.shape(place(fold + [(215, 330), (20, 330)]), "scarlet", fixed=True)
+        e.shape(place([p for p in back if p[1] > 153] + [(236, 330)] + front[::-1] + [
+            p for p in fold[::-1] if p[0] > 69]), "deep scarlet", fixed=True)
+        e.shape(place(front + [(330, 330), (330, 266), (240, 265)]), "amber", fixed=True)
+
+    def body():
+        lead = curve(_along(craft, ((.834, 1.06), (.822, .95), (.794, .70), (.75, .43), (.70, .21), (.65, .02),
+                                    (.64, -.05))), 5)
+        rear = curve(_along(craft, ((.80, -.05), (.843, .32), (.8875, .54), (.915, .80), (.93, 1.06))), 5)
+        e.shape(lead + rear, "scarlet", fixed=True)
+    e.only_on(craft.body, body)
+    e.only_on(craft.fin, tail)
+    rise = craft.crown - craft.keel
+    cap, front = .275 * rise, .149 * craft.length
+    wide = MARKS["avianca"]["wide"] * cap
+    base = craft.keel + .46 * rise
+    if craft.length > 50:                # clear of a big engine
+        base = _above_wing(craft, front, front + wide, base, 1.2 * cap)
+    aft = e.mark("avianca", front, base, cap, {"ink": "scarlet"}, script=True)
+    e.hidden.append((front - .2, max(aft, front + wide) + .3))
+    if e.k >= CLOSE:
+        _on_engines(e, craft, "avianca-bird", .42, {"ink": "white"})
+    return "scarlet"
+
+
+COPA_FIN = ((51, 155), (113, 385), (243, 329))
+
+
+def copa(e, craft):
+    place = _pinned(craft, COPA_FIN)
+    e.tip = "ink blue"
+    rise = craft.crown - craft.keel
+
+    def tail():
+        e.shape(craft.fin, "white")
+        e.shape(place([(20, 120), (72, 120), (102, 158), (249, 330), (262, 346), (302, 380), (302, 420), (100, 420)]),
+                "ink blue", fixed=True)
+        for role, loops in MARKS["copa-globe"]["parts"]:
+            e.loops([place(loop) for loop in loops], {"white": "white", "gold": "copper"}[role])
+    e.only_on(craft.fin, tail)
+    low = craft.keel + .29 * rise        # gray below a fine copper line
+
+    def belly():
+        e.shape([(-1, low), (199, low), (199, -30), (-1, -30)], "silver", fixed=True)
+        e.line([(-1, low), (199, low)], "copper", max(1.0, .07 * e.k), fixed=True)
+    e.only_on(craft.body, belly)
+    _title(e, craft, "copa", "ink blue", .1675, .175 if e.k >= CLOSE else .20)
+    return "silver"
+
+
+PAL_FIN = ((68, 140), (135, 311), (231, 262))
+
+
+def philippine(e, craft):
+    place = _pinned(craft, PAL_FIN)
+
+    def tail():
+        e.shape(craft.fin, "white")
+        e.shape(place([(112, 141), (120, 143), (280, 301), (330, 306), (330, 340), (209, 340), (209, 314),
+                       (153, 243)]), "flag blue", fixed=True)
+        for _, loops in MARKS["pal-sun"]["parts"]:
+            e.loops([place(loop) for loop in loops], "sunshine")
+        e.shape(place([(60, 128), (68, 141), (153, 243), (209, 314), (230, 341), (90, 341), (40, 150)]),
+                "crimson", fixed=True)
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "philippines", *(("slate", .128, .18) if e.k >= CLOSE else ("black", .128, .235)))
+    return "white"
+
+
+STARLUX_FIN = ((37, 129), (147, 342), (268, 282))
+
+
+def starlux(e, craft):
+    """The everyday paint. The first two A350-1000s have a dark carbon-fiber
+    weave on the tail instead."""
+    place = _pinned(craft, STARLUX_FIN)
+    e.tip = "iron"
+
+    def stripe(*points):
+        return curve(_along(craft, points), 5)
+
+    def body():
+        upper = stripe((-.03, .02), (.02, .08), (.05, .19), (.098, .30), (.131, .34), (.197, .385), (.26, .415),
+                       (.33, .43), (.39, .415), (.50, .37), (.60, .31), (.70, .305), (.77, .37), (.80, .43),
+                       (.833, .514), (.865, .676), (.888, .81), (.918, 1.05))
+        lower = stripe((.945, 1.05), (.918, .80), (.89, .66), (.868, .57), (.857, .48), (.833, .394), (.80, .33),
+                       (.77, .296), (.70, .25), (.60, .25), (.50, .325), (.39, .38), (.33, .387), (.26, .345),
+                       (.197, .26), (.131, .15), (.098, .08), (.05, -.04), (-.03, -.12))
+        e.shape(upper + lower, "bronze", fixed=True)
+        e.shape(stripe((.12, -.05), (.131, .0), (.164, .125), (.23, .254), (.33, .345), (.39, .345), (.50, .28),
+                       (.60, .18), (.70, .175), (.77, .22), (.833, .32), (.865, .415), (.90, .55), (.945, .70),
+                       (1.02, .80)) + [(199, -20), (0, -20)], "iron", fixed=True)
+
+    def tail():
+        e.shape(craft.fin, "white")
+        e.shape(place(curve([(80, 255), (111, 273), (140, 288), (170, 307), (195, 325), (222, 350)], 4)
+                      + [(222, 400), (80, 400)]), "bronze", fixed=True)
+        mark = MARKS["starlux-s"]
+        for role, loops in mark["parts"]:
+            e.loops([place([(86 + x / mark["wide"] * 109, 272.5 - y * 85.5) for x, y in loop])
+                     for loop in loops], {"gold": "bronze", "brown": "umber"}[role])
+    e.only_on(craft.body, body)
+    e.only_on(craft.fin, tail)
+    _title(e, craft, "starlux", "iron", .200, .305, .50)
+    return "iron"
+
+
+# The name covers the tail in slanting rows, white and pale blue by turns. Each:
+# how far down the row sits, then where its words start, measured along the slant.
+PORTER_ROWS = ((113, 558), (186, 457), (257, 341, 522), (328, 403, 584), (402, 299, 480, 661),
+               (478, 186, 367, 548), (550, 261, 442, 622), (628, 161, 342, 525), (696, 236, 417, 600),
+               (764, 289, 470, 651), (834, 386, 569), (909, 466, 644), (980, 517, 698), (1052, 578, 760))
+
+
+def porter(e, craft):
+    small = e.k < CLOSE                  # fewer, larger words where there are few dots
+    size, lean = 62 if small else 30, math.radians(1.3)
+    c, n = math.cos(math.radians(43)), math.sin(math.radians(43))
+
+    def spot(x, y):                      # 120 to a meter, as laid out from the photograph
+        x, y = x - 560, y - 100
+        return 42 - (130 + x * c + y * n) / 120, 8 - (48 - x * n + y * c) / 120
+
+    def words():
+        e.shape(craft.fin, "blue" if small else "midnight")
+        for row, (down, *starts) in enumerate(PORTER_ROWS):
+            if small and row % 2:
+                continue
+            for start in starts[::2] if small else starts:
+                for _, loops in MARKS["porter"]["parts"]:
+                    e.loops([[spot(start + size * (x * math.cos(lean) - y * math.sin(lean)),
+                                   down - .023 * (start - starts[0])
+                                   - size * (x * math.sin(lean) + y * math.cos(lean))) for x, y in loop]
+                             for loop in loops], "pale denim" if row % 2 else "white")
+    e.only_on(craft.fin, words)
+    rise = craft.crown - craft.keel
+    e.only_on(craft.body, lambda: e.shape([(39.7, 9), (99, 9), (99, -9), (39.5, -9)], "metal", fixed=True))
+    if not small:
+        for low in (.125, .09, .055):    # fine lines along the belly
+            e.only_on(craft.body, lambda: e.line(
+                _along(craft, ((-.1, low), (.95, low))), "metal", max(1.0, .035 * e.k), fixed=True))
+    e.mark("porter", 8.0, craft.keel + (.31 if not small else .27) * rise, .62 if not small else .72,
+           {"ink": "blue" if small else "midnight"}, lift=False)
+    if e.k >= 22:
+        e.mark("porter", 2.45, .43, .15, {"ink": "midnight"}, lift=False)
+    return "white"
+
+
+QANTAS_FIN = ((138, 237), (217, 455), (326, 387))
+
+
+def qantas(e, craft):
+    place = _pinned(craft, QANTAS_FIN)
+    e.tip = "scarlet"
+
+    # start where the fin's red ends, whatever the shape
+    (lead, _), (tail_end, _) = place([(363, 447), (217, 455)])
+    ahead, behind = lead / craft.length - .835, tail_end / craft.length - .934
+
+    def ribbon(*points):
+        return curve(_along(craft, [(s + (behind if s > .9 else ahead), h) for s, h in points]), 5)
+
+    def body():
+        rear = ribbon((.925, -.1), (.928, .40), (.936, .60), (.942, .84), (.95, 1.06))
+        e.shape(ribbon((.845, 1.06), (.832, .95), (.816, .73), (.791, .47), (.763, .235), (.738, .05), (.72, -.08))
+                + rear, "metal", fixed=True)
+        e.shape(ribbon((.848, 1.06), (.835, .95), (.82, .70), (.798, .41), (.777, .21), (.756, .06), (.74, -.08))
+                + rear, "scarlet", fixed=True)
+
+    def tail():
+        e.shape(craft.fin, "silver")
+        e.shape(place([(120, 220), (188, 238), (202, 254), (325, 398), (366, 440), (380, 480), (200, 480)]),
+                "scarlet", fixed=True)
+
+    def kangaroo():
+        for _, loops in MARKS["kangaroo"]["parts"]:
+            e.loops([place(loop) for loop in loops], "white")
+        e.shape(place([(148, 278), (157, 288), (167, 304), (180, 321), (172, 336), (155, 309)]), "white", fixed=True)
+    e.only_on(craft.body, body)
+    e.only_on(craft.fin, tail)
+    _over_tail(e, craft, kangaroo)
+    _title(e, craft, "qantas", "iron", .164, .185 if e.k >= CLOSE else .21)
+    if e.k >= 22 and not craft.UPPER:    # a blur on anything smaller
+        rise = craft.crown - craft.keel
+        e.mark("spirit-of-australia", .401 * craft.length, craft.WINDOWS[4] + .09 * rise, .10 * rise,
+               {"ink": "iron"})
+    return "white"
+
+
+ZIPAIR_FIN = ((43, 99), (125, 310), (229, 244))
+
+
+def zipair(e, craft):
+    place = _pinned(craft, ZIPAIR_FIN)
+    rise = craft.crown - craft.keel
+
+    def dashes():                        # white, black, mint, over and over
+        e.shape(craft.fin, "ice gray")
+        small = e.k < CLOSE              # half as many, twice as thick
+        for row in range(1, 11, 2) if small else range(11):
+            y, half = 97.3 + 19.8 * row, 3.6 if small else 1.6
+            for n in range(-2, 9):
+                x, tilt = 74 + 28.7 * n, .02
+                e.shape(place([(x, y - half + tilt * (x - 100)), (x + 28.7, y - half + tilt * (x - 71)),
+                               (x + 28.7, y + half + tilt * (x - 71)), (x, y + half + tilt * (x - 100))]),
+                        ("black", "mint", "white")[n % 3], fixed=True)
+    e.only_on(craft.fin, dashes)
+    low, high = craft.WINDOWS[3] - .10, craft.WINDOWS[4] + .10
+    if e.k < CLOSE:                      # wide enough to show around the windows
+        low, high = low - .12, high + .12
+    for front, aft in ((.125, .845), (.935, .972)):
+        e.only_on(craft.body, lambda: e.shape(
+            [(front * craft.length, low), (aft * craft.length, low), (aft * craft.length, high),
+             (front * craft.length, high)], "mint", fixed=True))
+    cap, base, front = .255 * rise, craft.keel + .16 * rise, .114 * craft.length
+    if e.k < CLOSE:                      # sturdier letters, and no room for the line under them
+        e.mark("zipair-small", front, base - .1, .30 * rise, {"ink": "black"}, lift=False)
+        return "white"
+    e.mark("zipair", front, base, cap, {"ink": "black"})
+    wide = MARKS["zipair"]["wide"] * cap
+    e.only_on(craft.body, lambda: e.shape(  # underlines only the AIR
+        [(front, base - .30), (front + .557 * wide, base - .30), (front + .557 * wide, base - .18),
+         (front, base - .18)], "mint", fixed=True))
+    return "white"
+
+
 def plain(tail_paint):
     """The right shape in made-up paint: white, with a tail in the airline's color."""
     def dress(e, craft):
@@ -1271,6 +1531,13 @@ LIVERIES = {
     "china-airlines": (china_airlines, "FIN_FRAME", "B77W B772 A359 A333 A21N B744"),
     "japan-airlines": (japan_airlines, "FIN_FRAME", "B77W B789 B788 A35K B763 B738"),
     "cathay-pacific": (cathay, "FIN_FRAME", "A359 A35K B77W A333 B748"),
+    "avianca": (avianca, "FIN_FRAME", "A319 A320 A20N B788"),
+    "copa": (copa, "HEART", "B737 B738 B39M"),
+    "philippine-airlines": (philippine, "FIN_FRAME", "B77W A35K A359 A333 A21N"),
+    "starlux": (starlux, "FIN_FRAME", "A359 A35K A339 A21N"),
+    "qantas": (qantas, "FIN_FRAME", "B789 A388 A333 A332"),
+    "zipair": (zipair, "AURORA", "B788 B789"),
+    "porter": (porter, "SMALL", "E295"),
 }
 # Airlines whose 747-8s carry freight.
 FREIGHT = ("ups", "atlas", "cathay-pacific")
@@ -1286,7 +1553,8 @@ AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwes
             "KLM": "klm", "SWR": "swiss", "THY": "turkish", "SIA": "singapore", "ANA": "ana",
             "KAL": "korean", "ANZ": "air-new-zealand", "HAL": "hawaiian",
             "VOI": "volaris", "EVA": "eva-air", "CAL": "china-airlines", "JAL": "japan-airlines",
-            "CPA": "cathay-pacific",
+            "CPA": "cathay-pacific", "AVA": "avianca", "CMP": "copa", "PAL": "philippine-airlines",
+            "SJX": "starlux", "QFA": "qantas", "TZP": "zipair", "POE": "porter",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
             "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express",

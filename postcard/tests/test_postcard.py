@@ -159,7 +159,7 @@ class WebVersionTests(unittest.TestCase):
 class AircraftTests(unittest.TestCase):
     LENGTHS = {"B748": 76.3, "A388": 72.7, "A319": 33.84, "A320": 37.57, "A321": 44.51, "A20N": 37.57, "A21N": 44.51,
                "B737": 33.63, "B738": 39.47, "B739": 42.11, "B38M": 39.47, "B39M": 42.11,
-               "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68,
+               "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68, "E295": 41.50,
                "B712": 37.81, "B788": 56.72, "B789": 62.81,
                "BCS1": 35.00, "BCS3": 38.71, "B752": 47.32, "B763": 54.94, "A306": 54.08,
                "C750": 22.05, "B753": 54.47, "B764": 61.37, "B78X": 68.28, "B772": 63.73,
@@ -206,6 +206,9 @@ class AircraftTests(unittest.TestCase):
                 ("CAL1", "B77L", "china-airlines"), ("JAL1", "B789", "japan-airlines"),
                 ("CPA1", "A359", "cathay-pacific"), ("CPA1", "B748", "cathay-pacific"),
                 ("QXE1", "E75L", "alaska"), ("ASA1", "E75L", "alaska"),
+                ("AVA1", "A20N", "avianca"), ("CMP1", "B39M", "copa"), ("PAL1", "A35K", "philippine-airlines"),
+                ("SJX1", "A359", "starlux"), ("QFA1", "B789", "qantas"), ("TZP1", "B788", "zipair"),
+                ("POE1", "E295", "porter"),
                 ("WJA1", "B738", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
@@ -263,7 +266,8 @@ class AircraftTests(unittest.TestCase):
     def test_wordmarks_are_crisp(self):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:
-            if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei"):
+            if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei",
+                        "copa-globe", "pal-sun", "kangaroo"):
                 continue                 # pictures, never drawn as lettering
             dots = hinted(name, 12)
             self.assertGreater(len(dots), 20, name)
