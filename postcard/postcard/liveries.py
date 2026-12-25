@@ -356,6 +356,11 @@ def alaska(e, craft):
 # -- cargo -------------------------------------------------------------------
 UPS_TOP = ((.17, 1.03), (.277, .96), (.37, .90), (.518, .80), (.592, .69), (.666, .51), (.712, .31),
            (.76, .10), (.78, -.05))
+# On a 747 the brown meets the roof halfway along; gold runs on as a thin line.
+UPS_747_TOP = ((.4985, 1.03), (.523, .985), (.573, .94), (.622, .875), (.671, .80), (.721, .646),
+               (.760, .48), (.792, .354), (.820, .20), (.845, .0))
+UPS_747_LOW = ((.375, 1.02), (.424, .992), (.474, .975), (.523, .935), (.573, .862), (.622, .765),
+               (.671, .645), (.721, .458), (.752, .28), (.775, .10), (.785, -.02))
 UPS_LOW = ((.17, 1.00), (.277, .915), (.37, .835), (.518, .673), (.573, .58), (.629, .44),
            (.684, .26), (.721, .10), (.74, -.05))
 A300_FIN = ((54.0, 11.15), (50.5, 2.72), (44.3, 4.5))
@@ -368,28 +373,32 @@ def _along(craft, points):
 
 def ups(e, craft):
     e.hidden.append((0, 99))             # freighter: no windows
+    jumbo = craft.UPPER is not None
 
     def swoosh():
-        for edge, color in ((UPS_LOW, "gold"), (UPS_TOP, "umber")):
-            if craft.UPPER:              # on over the hump, nearly to the cockpit
-                edge = ((.095, edge[0][1] + .06),) + edge
+        for edge, color in ((UPS_747_LOW, "gold"), (UPS_747_TOP, "umber")) if jumbo else \
+                ((UPS_LOW, "gold"), (UPS_TOP, "umber")):
             line = curve(_along(craft, edge), 6)
             e.shape(line + [(99, -9), (99, 20), (line[0][0], 20)], color, fixed=True)
 
     e.only_on(craft.body, swoosh)
     e.shape(craft.fin, "umber")
-    # as large as fits between the leading edge and the trailing edge
-    size, low = .47 * (craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1]), .24
-    (front, _), (rear, y) = _fin(craft, ((1, low + .50), (0, low + .10)))
-    size = min(size, .86 * abs(rear - front) / MARKS["ups"]["wide"])
-    s = craft.place((front + rear) / 2)
-    e.mark("ups", s - MARKS["ups"]["wide"] * size / 2, y, size,
+    # low on the fin, and as large as fits behind its leading edge
+    tall, wide = craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1], MARKS["ups"]["wide"]
+    (s, y), (front, _) = _fin(craft, ((.41 if jumbo else .36, .42), (1, .65)))
+    size = min(.49 * tall, 2.1 * abs(s - front) / wide)
+    e.mark("ups", craft.place(s) - wide * size / 2, y - size / 2, size,
            {"brown": "dark" if e.k < CLOSE else "umber", "gold": "gold"}, script=True)
-    middle = craft.keel + .60 * (craft.crown - craft.keel)
+    rise = craft.crown - craft.keel
+    middle = craft.keel + (.64 if jumbo else .60) * rise
+    front = (.1155 if jumbo else .145) * craft.length
     if e.k < CLOSE:
-        small_print(e, "Worldwide Services", .145 * craft.length, middle, BLACK)
+        small_print(e, "Worldwide Services", front, middle, BLACK)
     else:
-        e.mark("worldwide", .145 * craft.length, middle, .0145 * craft.length, {"ink": "umber"})
+        e.mark("worldwide", front, middle, .0165 * craft.length, {"ink": "umber"})
+        if jumbo:                        # the few windows upstairs
+            for s in (10.2, 10.8, 11.4):
+                e.shape([(s, 3.55), (s + .3, 3.55), (s + .3, 3.95), (s, 3.95)], "dark")
     return "white"
 
 
@@ -916,17 +925,23 @@ def korean(e, craft):
 
 
 def air_new_zealand(e, craft):
-    def rear():
-        _sweep(e, craft, ((.505, -.05), (.535, .15), (.58, .50), (.635, 1.05)), "black")
+    def fern():                          # it climbs from the body onto the fin
         for color, points in FERN:
             e.shape(_along(craft, points), color, fixed=True)
+
+    def rear():
+        _sweep(e, craft, ((.505, -.08), (.520, -.02), (.555, .25), (.589, .50), (.632, .77), (.677, 1.0),
+                          (.690, 1.08)), "black")
+        fern()
     e.only_on(craft.body, rear)
+    e.hidden.append((.640 * craft.length, .80 * craft.length))
     e.shape(craft.fin, "black")
     if e.k >= CLOSE:                     # the leading edge is a thin white line
         edge = [n / 12 for n in range(13)]
         e.only_on(craft.fin, lambda: e.shape(
             _fin(craft, [(.92, up) for up in edge] + [(1.5, up) for up in edge[::-1]]), "white"))
-    _emblem(e, craft, "koru", .54, (.42, .44), {"ink": "white"})
+    e.only_on(craft.fin, fern)
+    _emblem(e, craft, "koru", .53, (.46, .47), {"ink": "white"})
     _title(e, craft, "air-new-zealand", "black", .125, .225 if e.k >= CLOSE else .20)
     return "white"
 
