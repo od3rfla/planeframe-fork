@@ -23,7 +23,7 @@
     <p id="setup-note" class="note bad" role="alert" hidden></p>
     <p class="soft">Your exact location stays on this device. Only a rough area is used to look up planes.</p>
     <div id="options" hidden>
-      <p id="feed-reminder" class="note" hidden>Moving more than about 10 miles? Your computer will need a new flight feed command. It will show up here.</p>
+      <p id="feed-reminder" class="note" hidden>Moving more than about 10 miles? Pick the new place above. This page then shows how to switch the flight feed on your computer.</p>
       <div class="two">
         <label>Name on the postcard <input id="place" maxlength="18" autocomplete="off"></label>
         <label>How far to look
@@ -46,14 +46,15 @@
         <pre id="feed-command"></pre>
         <button id="feed-copy">Copy the command</button></li>
       <li id="feed-open"></li>
-      <li>Paste it and press Return.</li>
+      <li>Paste the new command and press Return.</li>
       <li>Leave that window open. Planes show up here in half a minute.</li>
     </ol>
     </div>
     <p id="feed-status" class="note" role="status" hidden></p>
     <details><summary>Good to know</summary>
       <ul>
-        <li><b>Moving more than about 10 miles?</b> Close that window and run the new command shown here.</li>
+        <li><b>To change location while it runs,</b> pick the new place in Settings, then copy the new command shown here.
+          In the running window, press Control and C, paste it, and press Return. For a move under about 10 miles, leave it running.</li>
         <li><b>To stop,</b> close the window. To start again, run the same command.</li>
         <li><b>All it does</b> is ask adsb.fi for nearby planes and send them here.</li>
       </ul>

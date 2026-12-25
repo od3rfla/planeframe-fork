@@ -91,7 +91,7 @@ $("setup-done").addEventListener("click", () => setup(false));
 // -- a feed from this person's own computer
 const WINDOWS = /Windows/.test(navigator.userAgent), PHONE = /Android|iPhone|iPad/.test(navigator.userAgent)
   || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
-let feedOpen = false, feedWanted = true, feedAsked = false, source = null;     // where planes come from, once known
+let feedOpen = false, feedWanted = true, feedAsked = false, feedWindows = WINDOWS, source = null;     // where planes come from, once known
 
 function command(windows, site, {key, lat, lon, radius}) {
   const from = `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radius}`, to = `${site}/api/feed/${key}`;
@@ -108,7 +108,7 @@ async function openFeed(windows = WINDOWS) {
   $("feed-again").hidden = true;
   $("feed-mac").setAttribute("aria-pressed", String(!windows));
   $("feed-win").setAttribute("aria-pressed", String(windows));
-  $("feed-open").textContent = windows ? "Click Start, type PowerShell, and open it." : "Press Command and Space, type Terminal, press Return.";
+  feedWindows = windows;
   explain();
   try {
     const reply = await fetch(`/api/feed-key?lat=${settings.lat.toFixed(1)}&lon=${settings.lon.toFixed(1)}`);
@@ -123,8 +123,11 @@ function explain() {
   const {fed} = settings, moved = fed && distance(fed.lat, fed.lon, settings.lat, settings.lon) > FEED_NM;
   const running = source === "feed", stopped = fed && !moved && !running && source !== null;
   $("feed-title").textContent = running ? "A flight feed is running" : moved ? "New location, new command" : stopped ? "Your flight feed has stopped" : "Start your flight feed";
+  $("feed-open").textContent = moved
+    ? `Go to the window that is running and press Control and C to stop it. If you closed it, open ${feedWindows ? "PowerShell" : "Terminal"} again.`
+    : feedWindows ? "Click Start, type PowerShell, and open it." : "Press Command and Space, type Terminal, press Return.";
   $("feed-why").textContent = running ? "Planes are coming in. There is nothing to do."
-    : moved ? `Your last feed was for ${fed.place === "Home" ? "another place" : fed.place}. Close its window and start a new one for ${here()}.`
+    : moved ? `Your computer is still set to ${fed.place === "Home" ? "your last place" : fed.place}. Swap its command to see planes over ${here()}.`
     : stopped ? "No planes are coming in. Check that its window is open and the computer is awake, or start it again."
       : "This site can't always get live flights, so your computer fetches them. There is nothing to install.";
 }
