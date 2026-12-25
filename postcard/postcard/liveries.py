@@ -2172,7 +2172,8 @@ def etihad(e, craft):
     e.tip = "desert gold"
 
     def cabin():
-        e.shape(craft.body, "desert sand")
+        for n, high in enumerate((1.2, .93, .80, .64, .49, .35, .22, .10)):       # light rolling off metal
+            e.shape(_along(craft, ((-.1, high), (1.1, high), (1.1, -.5), (-.1, -.5))), "champagne %d" % n, fixed=True)
         for color, points in ETIHAD_CABIN_FACETS:
             e.shape(_along(craft, [((1963 - x) / 1815, 1 - (y - 350 + .11 * (x - 600)) / 200) for x, y in points]),
                     color, fixed=True)
@@ -2189,7 +2190,7 @@ def etihad(e, craft):
         base = craft.WINDOWS[4] + .06 * rise
     else:
         base = craft.WINDOWS[4] + .07 * rise
-    ink = {"ink": "desert gold" if e.k >= CLOSE else "desert dark"}
+    ink = {"ink": "desert bronze" if e.k >= CLOSE else "desert dark"}
     aft = e.mark("etihad-arabic", .112 * craft.length, base, cap * 1.25, ink, script=True)
     e.mark("etihad", aft + .13 * rise, base, cap, ink, lift=True)
     return "white"

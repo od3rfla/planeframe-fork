@@ -100,6 +100,7 @@ PAINTS = {
     "savoy light": (BLUE, WHITE, 3),
     "savoy pale": (BLUE, WHITE, 6),
     "glass": (WHITE, BLACK, 5),
+    "desert bronze": (RED, YELLOW, 5, BLACK, 3),
     "calypso": (RED, BLUE, 8),
     "carnival purple": (RED, BLUE, 8),
     "carnival pink": (RED, WHITE, 5),
@@ -161,6 +162,7 @@ PAINTS.update({"hula %d" % n: (RED, BLUE, 2 + n) if n < 6 else (BLUE, RED, 13 - 
                for n in range(FADE)})
 PAINTS.update({"blush %d" % n: (RED, WHITE, (0, 3, 6, 9, 12, 16)[n]) for n in range(6)})
 PAINTS.update({"savoy %d" % n: (BLUE, WHITE, max(0, 3 - n // 2)) for n in range(FADE)})
+PAINTS.update({"champagne %d" % n: (WHITE, YELLOW, (3, 1, 2, 4, 5, 6, 7, 8)[n]) for n in range(8)})
 PAINTS.update({"twilight %d" % n: (WHITE, BLUE, max(0, 5 - n // 2)) for n in range(FADE)})
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
@@ -372,10 +374,12 @@ class VectorEasel(Easel):
               "mauve": "#7d2a8a", "dusky pink": "#a63a86", "petal": "#b8588f", "rose": "#c8125c",
               "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da",
               "sas blue": "#10309c", "mist gray": "#e9e9e7", "pewter": "#b4b4b6", "savoy": "#1560c4",
-              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "savoy mid": "#3d80d6", "glass": "#8fa9bc",
+              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "savoy mid": "#3d80d6", "glass": "#8fa9bc", "desert bronze": "#a8691c",
+              **{"champagne %d" % n: color for n, color in enumerate((      # metal: bright near the top, deep below
+                  "#ecd6a6", "#f8e9c6", "#f3deb0", "#ebd09a", "#e1c186", "#d4b073", "#c49d60", "#af874b"))},
               "calypso": "#82308a", "carnival purple": "#9c1c8a", "carnival pink": "#ea3f9f", "carnival red": "#e5141c",
               "carnival gold": "#f7dc2c", "carnival lime": "#8edc3a", "carnival sky": "#6fd0f2", "latam navy": "#14176e",
-              "latam red": "#f5384c", "desert sand": "#dccfbd", "desert pale": "#f4f1ed", "desert mist": "#c4beb9",
+              "latam red": "#f5384c", "desert sand": "#ead3a2", "desert pale": "#f4f1ed", "desert mist": "#c4beb9",
               "desert gold": "#e2a233", "desert brown": "#9b6424", "desert dark": "#431e1b", "vista red": "#da0e29",
               "vista shade": "#a01c30", "vista gold": "#cba567", "vista bronze": "#a88a5e", "vista purple": "#4d2465",
               "vista violet": "#30205a", "tap lime": "#cfd935", "tap green": "#3fae3d", "tap red": "#e3202a",
