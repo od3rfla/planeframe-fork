@@ -57,11 +57,17 @@ PAINTS = {
     "flag red": (RED, RED, 0),
     "ice": (WHITE, BLUE, 4),
     "vivid": (BLUE, BLUE, 0),
+    "lagoon": (BLUE, WHITE, 4),
     "deep blue": (BLUE, BLUE, 0),
     "ba blue": (BLUE, BLUE, 0),
     "flag green": (GREEN, GREEN, 0),
     "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
+FADE = 10                                # steps in Alaska's green and blue fades
+PAINTS.update({"aurora %d" % n: (BLACK, GREEN, 5 + n) if n < 4 else (GREEN, BLACK, 9 - n) if n < 8 else
+               (GREEN, WHITE, (n - 7) * 2) for n in range(FADE)})
+PAINTS.update({"dusk %d" % n: (BLUE, GREEN, 1 + n) if n < 7 else (GREEN, BLUE, 9 - n)
+               for n in range(FADE)})
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
 LINE = 1.15                              # outline, in screen pixels
@@ -233,6 +239,11 @@ def _trim_bumps(inside, w, h):
             x += 1
 
 
+def _between(low, high, share):
+    pairs = zip(ImageColor.getrgb(low), ImageColor.getrgb(high))
+    return "#%02x%02x%02x" % tuple(round(a + (b - a) * share) for a, b in pairs)
+
+
 class VectorEasel(Easel):
     """Writes strokes down as SVG instead of painting them."""
 
@@ -248,7 +259,10 @@ class VectorEasel(Easel):
               "red": "#c01933", "deep red": "#8a1428", "blue": "#003a70", "navy": "#003366",
               "green": "#2e7d4f", "yellow": "#f2c230",
               "cyan": "#35b2e8", "sand": "#cba052", "plum": "#3b1a4d", "flag red": "#dd1f2d", "flag green": "#0a8f3d",
-              "ice": "#6fd0f2", "vivid": "#0b62c6", "deep blue": "#10297c", "ba blue": "#0f4ea0"}
+              "ice": "#6fd0f2", "vivid": "#0b62c6", "deep blue": "#10297c", "ba blue": "#0f4ea0",
+              "lagoon": "#0a7fb0"}
+    COLORS.update({"%s %d" % (name, n): _between(low, high, n / (FADE - 1)) for name, low, high in (
+        ("aurora", "#04231f", "#0aa696"), ("dusk", "#062f57", "#0aa696")) for n in range(FADE)})
 
     def __init__(self, craft, wide, tilt):
         super().__init__(craft, wide, tilt)

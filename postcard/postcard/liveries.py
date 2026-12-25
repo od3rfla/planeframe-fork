@@ -5,8 +5,9 @@ depict the real aircraft, for personal use.
 """
 import math
 
-from .drawing import BLACK, BLUE, CLOSE, MARKS, curve, small_print
-from .traced import (A320_HOME, A333_HOME, B789_HOME, BA_CONE, BA_FLAG, DISCOVER_LINE, FERN,
+from .drawing import BLACK, BLUE, CLOSE, FADE, MARKS, curve, small_print
+from .traced import (A320_HOME, A333_HOME, ASA_BANDS, AURORA, AURORA_BRIGHT, AURORA_DARK,
+                     AURORA_FIN, AURORA_GLOW, AURORA_NAVY, B789_HOME, BA_CONE, BA_FLAG, DISCOVER_LINE, FERN,
                      GLOBE, GLOBE_ARC, ICE_LIGHT, ICE_NAVY, MAX_HOME, RIBBON, SUN, TULIP, UAE,
                      UAE_FIN)
 
@@ -369,20 +370,13 @@ def allegiant(e, craft):
 # 737-800 meters.
 def alaska(e, craft):
     navy = "blue" if e.k < CLOSE else "navy"
-    front_edge = ((29.9, 2.7), (28.6, 1.1), (26.3, -.33), (22.8, -1.6))
 
     def bands():
-        for back, color in ((0, "lime"), (.62, "sky"), (1.30, "azure"), (2.0, navy)):
-            edge = [(craft.tuck(s), y) for s, y in
-                    curve([(s + back, y) for s, y in front_edge], 6)]
-            e.shape([(99, 2.7)] + edge + [(99, -1.6)], color)
+        for color, edge in ASA_BANDS:
+            line = _from_photo(craft, MAX_HOME, curve(edge, 4))
+            e.shape(line + [(199, line[-1][1]), (199, line[0][1])], color or navy, fixed=True)
 
-    def tail():
-        e.shape(craft.fin, navy)
-        e.shape(craft.DORSAL, "white")
-        # the bands carry on up the root of the fin
-        for a, b, color in ((29.3, 28.9, "sky"), (30.6, 30.1, "azure"), (31.6, 31.0, navy)):
-            e.shape([(a, 2.2), (b + 1.2, 4.1), (99, 4.1), (99, 2.2)], color)
+    def portrait():
         for role, loops in MARKS["alaska-tail"]["parts"]:
             if role != "face":
                 for loop in loops:
@@ -390,11 +384,56 @@ def alaska(e, craft):
         for role, loops in MARKS["alaska-tail"]["parts"]:
             if role == "face":
                 e.loops(loops, "white", fixed=False)
-    e.only_on(craft.body, bands)
-    e.only_on(craft.fin, tail)
+    _over_tail(e, craft, bands)
+    e.only_on(craft.fin, portrait)
     e.tip = navy
-    aft = e.mark("alaska", 5.2, -.10, 1.75, {"ink": navy}, script=True)
-    e.hidden.append((3.0, aft + .3))
+    _script(e, craft, "alaska", 4.85, craft.keel + .25 * (craft.crown - craft.keel), 8.2, navy)
+    return "white"
+
+
+def _script(e, craft, name, front, base, wide, ink):
+    aft = e.mark(name, front, base, wide / MARKS[name]["wide"], {"ink": ink}, script=True)
+    e.hidden.append((front - 2.2, aft + .3))
+
+
+def alaska_787(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+
+    def place(points):
+        return _from_photo(craft, B789_HOME, points)
+
+    def above(edge, color):
+        line = place(curve(edge, 4))
+        e.shape(line + [(line[-1][0], 40), (199, 40)], color, fixed=True)
+
+    def aurora():                        # dark at the belly, bright under a navy crest
+        e.shape(place(_smooth(AURORA)), "aurora 0", fixed=True)
+        for n in range(1, FADE):
+            above([(s, low + (high - low) * n / (FADE - 1)) for (s, low), (_, high)
+                   in zip(AURORA_DARK, AURORA_BRIGHT)], "aurora %d" % n)
+        above(AURORA_NAVY, navy)
+        roof = place(_smooth(AURORA[:1]))
+        e.shape(roof + [(roof[-1][0] - 60, roof[-1][1]), (roof[-1][0] - 60, 60), (199, 60)], "white",
+                fixed=True)
+        low = place(_smooth(AURORA[1:2]))
+        e.shape([(-60, low[0][1])] + low + [(low[-1][0], -40), (-60, -40)], "white", fixed=True)
+
+    def feathers():                      # two, bright at their lower edge and fading upward
+        e.shape(craft.fin, navy)
+        for edge, reach in zip(AURORA_FIN, (.50, .20)):
+            lower = curve(edge, 4)
+            for n in range(FADE):
+                up = reach * (1 - n / FADE) ** 1.3
+                e.shape(place(lower + [(s, h + up) for s, h in lower[::-1]]), "dusk %d" % n, fixed=True)
+    e.only_on(craft.body, aurora)
+    e.only_on(craft.fin, feathers)
+    _over_tail(e, craft, lambda: e.shape(place(_smooth(AURORA_GLOW)), "lagoon", fixed=True))
+    e.only_on(craft.fin, lambda: e.shape(
+        _fin(craft, [(.93, n / 10) for n in range(11)] + [(1.5, n / 10) for n in range(10, -1, -1)]),
+        "white"))
+    e.tip = navy
+    _script(e, craft, "alaska", .137 * craft.length, craft.keel + .40 * (craft.crown - craft.keel),
+            .178 * craft.length, navy)
     return "white"
 
 
@@ -1027,6 +1066,7 @@ LIVERIES = {
     "jetblue": (jetblue, "BILLBOARD", "A320 A321 A21N BCS3"),
     "allegiant": (allegiant, "BILLBOARD", "A319 A320 B38M"),
     "alaska": (alaska, "HEART", "B737 B738 B739 B38M B39M"),
+    "alaska-787": (alaska_787, "AURORA", "B789"),
     "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744 B748"),
     "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
     "private": (private, "PRIVATE", "C750"),
@@ -1099,4 +1139,6 @@ def livery_for(callsign, craft, sold_by=""):
     name = brand_for(callsign, sold_by)
     if name == "delta-connection" and not (hasattr(craft, "DELTA") or hasattr(craft, "TINY")):
         return ""
+    if name == "alaska" and hasattr(craft, "AURORA"):
+        name = "alaska-787"
     return name if name and hasattr(craft, LIVERIES[name][1]) else ""

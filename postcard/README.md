@@ -38,7 +38,7 @@ private jet.
 Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
 whoever sold the ticket. Every Frontier tail has a different animal; ours all
 carry Grizwald the Bear. JetBlue and Icelandair planes come in several paint
-schemes; ours all wear one. Sun Country and Atlas also fly planes painted for
+schemes; ours all wear one. Alaska's 787s wear their own aurora paint. Sun Country and Atlas also fly planes painted for
 Amazon and DHL, which are drawn in Sun Country's and Atlas's own colors. Other
 airlines get the right shape with a plain colored tail, and other aircraft get
 a simpler drawing.

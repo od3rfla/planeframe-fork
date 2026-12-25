@@ -341,6 +341,7 @@ class B717(Craft):
 class B787(Craft):
     """787-8; the -9 adds three meters each side of the wing."""
 
+    AURORA = True                        # wears Alaska's long-haul paint
     LENGTH, JOINTS = 56.72, (12, 39.95)
     WINDOWS = (7.4, 41.2, .61, 1.45, 1.95, .30)
     STRIPES = dict(top=12.18, first=1.02, band=1.30, bottom=.70,

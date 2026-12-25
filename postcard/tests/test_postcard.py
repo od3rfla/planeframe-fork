@@ -174,7 +174,7 @@ class AircraftTests(unittest.TestCase):
                 ("DAL1", "B712", "delta"), ("EDV1", "CRJ9", "delta-connection"),
                 ("AAL1", "E145", ""), ("SWA1", "A320", ""), ("RPA1", "E75L", ""),
                 ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"), ("AAY1", "B38M", "allegiant"),
-                ("ASA1", "B739", "alaska"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
+                ("ASA1", "B739", "alaska"), ("ASA1", "B789", "alaska-787"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
                 ("BAW1", "B77W", "british-airways"), ("QTR1", "A359", "qatar"),
                 ("EIN1", "A21N", "aer-lingus"), ("DLH1", "A359", "lufthansa"),
                 ("OCN1", "A333", "discover"), ("ICE1", "B38M", "icelandair"), ("ACA1", "B789", "air-canada"),
