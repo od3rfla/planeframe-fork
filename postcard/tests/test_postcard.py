@@ -12,7 +12,7 @@ from unittest import mock
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from postcard import aircraft, lcd, poster, source, vivid, web
 from postcard.app import App, in_quiet_hours
@@ -72,6 +72,27 @@ class PosterTests(unittest.TestCase):
         img.putpixel((599, 0), poster.RED)              # top right becomes top left
         self.assertEqual(poster.pack(img)[0], 0x31)
         self.assertEqual(poster.pack(img, True)[-1], 0x13)
+
+    def test_wide_postcards_set_words_in_two_columns(self):
+        for scale in (1, vivid.F):
+            for city in ("Rome", "Fort Lauderdale", "Dallas-Fort Worth Metroplex", "Llanfairpwllgwyn"):
+                p, d = source.DEMO[0]
+                d = dict(d, origin="Salt Lake City", destination=city, far=city)
+                canvas = ImageDraw.Draw(Image.new("L", (10, 10)))
+                heads, column = [], []
+                for role, text, f, x, y, anchor in poster.set_words(
+                        canvas, p, d, poster.LANDSCAPE, scale):
+                    box = canvas.textbbox((x, y), text, font=f, anchor=anchor)
+                    (heads if role == "headline" else column).append(box)
+                self.assertEqual(len(column), 4)
+                self.assertLess(max(b[2] for b in heads), min(b[0] for b in column))
+                self.assertLessEqual(max(b[2] for b in column), 587 * scale)
+                for boxes in (heads, column):           # inside the band, never overlapping
+                    self.assertGreater(boxes[0][1], 272 * scale)
+                    self.assertLess(boxes[-1][3], 400 * scale)
+                    for above, below in zip(boxes, boxes[1:]):
+                        self.assertLessEqual(above[3], below[1] + 1)
+                self.assertEqual(len(heads), 2 if city.startswith(("Fort", "Dallas")) else 1)
 
     def test_words(self):
         p, d = source.DEMO[9]                           # Republic, sold as United

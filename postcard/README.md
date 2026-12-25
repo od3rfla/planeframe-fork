@@ -223,6 +223,9 @@ switched off, so a faint glow remains. Touch is not used.
 3. Airline, flight number, aircraft and height
 4. When the plane was there, in the time zone of the computer or Pi
 
+A wide postcard puts the large letters on the left and the rest in a column on
+the right.
+
 The flight number is the one on the ticket, such as AA1612, when the airline's
 code is known. Otherwise it is the plane's own callsign. If no route is known,
 the airline and aircraft take the first two lines.
