@@ -202,7 +202,11 @@ class AircraftTests(unittest.TestCase):
                 ("KLM1", "B78X", "klm"), ("SWR1", "B77W", "swiss"), ("THY1", "B77W", "turkish"),
                 ("SIA1", "A359", "singapore"), ("ANA1", "B77W", "ana"), ("KAL1", "B77W", "korean"),
                 ("ANZ1", "B789", "air-new-zealand"),
-                ("EJA1", "C750", "private"), ("VOI1", "A320", ""), ("", "A320", "")):
+                ("EJA1", "C750", "private"), ("VOI1", "A20N", "volaris"), ("EVA1", "B77W", "eva-air"),
+                ("CAL1", "B77L", "china-airlines"), ("JAL1", "B789", "japan-airlines"),
+                ("CPA1", "A359", "cathay-pacific"), ("CPA1", "B748", "cathay-pacific"),
+                ("QXE1", "E75L", "alaska"), ("ASA1", "E75L", "alaska"),
+                ("WJA1", "B738", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
 
@@ -259,8 +263,8 @@ class AircraftTests(unittest.TestCase):
     def test_wordmarks_are_crisp(self):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:
-            if name == "alaska-tail":
-                continue
+            if name in ("alaska-tail", "hawaiian-tail", "hawaiian-flowers", "hawaiian-lei"):
+                continue                 # pictures, never drawn as lettering
             dots = hinted(name, 12)
             self.assertGreater(len(dots), 20, name)
         rows = [y for _, y in hinted("fedex", 14)]
@@ -279,7 +283,7 @@ class AircraftTests(unittest.TestCase):
     def test_regionals_wear_the_colors_of_whoever_sold_the_ticket(self):
         jet = aircraft.SHAPES["E75L"]
         for sold_by, livery in (("AA", "american-eagle"), ("DL", "delta-connection"),
-                                ("UA", "united-express"), ("AS", ""), ("", "")):
+                                ("UA", "united-express"), ("AS", "alaska"), ("", "")):
             self.assertEqual(aircraft.livery_for("RPA4449", jet, sold_by), livery)
         legs = [{"flight": "UA5625"}, {"flight": "UA3574"}, {"flight": 5}, None]
         self.assertEqual(source.FlightSource.sold_by("RPA3574", {"legs": legs}), "UA")
@@ -297,6 +301,9 @@ class AircraftTests(unittest.TestCase):
             p = plane(callsign=callsign, type=kind)
             self.assertEqual(poster.words(p, details)[0], name)
             self.assertEqual(poster.flight_number(p, details), number)
+        for kind, livery in (("A332", "hawaiian"), ("A21N", "hawaiian"), ("B712", "hawaiian"),
+                             ("B738", "alaska"), ("B789", "alaska-787")):
+            self.assertEqual(aircraft.livery_for("ASA1", aircraft.SHAPES[kind], "", kind), livery)
 
     def test_exports_are_valid_and_can_share_a_page(self):
         ids = []
