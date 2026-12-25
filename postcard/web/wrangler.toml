@@ -1,0 +1,26 @@
+name = "flight-postcard"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Everything goes through the Worker, so nothing is served without an invite.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = true
+
+[build]
+command = "node build.mjs"
+
+# One object asks for all flight data, so friends share one polite queue.
+[[durable_objects.bindings]]
+name = "SKY"
+class_name = "Sky"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sky"]
+
+# Requests carry a rough location, so keep no logs of them.
+[observability]
+enabled = false

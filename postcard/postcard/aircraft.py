@@ -57,16 +57,13 @@ def designs():
 
 def _paint(e, livery, tail_paint):
     craft = e.craft
+    if e.outlined:                       # first, so paint hides the half that falls inside
+        for edge in (craft.fin, craft.body):
+            e.line(edge + edge[:1], "dark", 6)
     e.shape(craft.fin, "white")
     e.shape(craft.body, "white")
     dress = LIVERIES[livery][0] if livery else plain(tail_paint)
-    if e.outlined:       # its outline goes under wing and engine
-        engine = dress(e, craft)
-        for edge in (craft.fin, craft.body):
-            e.line(edge + edge[:1], "dark", 3)
-    else:
-        engine = dress(e, craft)
-
+    engine = dress(e, craft)
     _openings(e, craft)
     e.shape(craft.tailplane, "shade" if craft.engine_first else "white")
     e.line(craft.tailplane + craft.tailplane[:1], "dark", LINE)

@@ -10,6 +10,8 @@ The same postcards on an LCD:
 
 ![Six sample postcards in full color, four tall and two wide](sample-lcd.png)
 
+There is also a [web version](web/README.md) to share with friends by invitation.
+
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 

@@ -1,0 +1,196 @@
+// The page itself: where you are, the flights overhead, and the postcard.
+import {HOLD_S, Memory, Rules, badge, choose, follow, overhead} from "./brain.js";
+import {draw} from "./draw.js";
+
+const MILE = .868976;                    // in nautical miles
+const $ = (id) => document.getElementById(id), POLL_MS = 20000;
+const now = () => Math.floor(Date.now() / 1000);
+const store = {
+  get(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } },
+  put(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: fine */ } },
+};
+const settings = {lat: null, lon: null, place: "Home", radius: 10, wide: null, ...store.get("settings", {})};
+let rules, memory, flights = new Map(), shown = null, best = null, lastLook = 0, timer, awake, busy = false;
+
+const save = () => store.put("settings", settings);
+const isWide = () => settings.wide ?? innerWidth > innerHeight;
+
+// -- where you are
+function setup(open) {
+  $("setup").hidden = !open;
+  $("live").hidden = settings.lat === null;
+  $("place-button").hidden = open || settings.lat === null;
+  $("setup-done").hidden = settings.lat === null;
+  $("place-button").textContent = `Over ${settings.place}`;
+  $("place").value = settings.place === "Home" ? "" : settings.place;
+  $("place").placeholder = "Home";
+  $("radius").value = settings.radius;
+}
+
+function complain(text) {
+  $("setup-note").textContent = text;
+  $("setup-note").hidden = !text;
+}
+
+function settle(lat, lon) {
+  Object.assign(settings, {lat, lon});
+  save(); complain(""); setup(false);
+  [flights, shown, best] = [new Map(), null, null];
+  look();
+}
+
+$("locate").addEventListener("click", () => {
+  if (!navigator.geolocation) { complain("This browser cannot share a location. Try an airport code."); return; }
+  $("locate").disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    ({coords}) => { $("locate").disabled = false; settle(coords.latitude, coords.longitude); },
+    () => { $("locate").disabled = false; complain("Your location was not shared. Try an airport code."); },
+    {timeout: 15000, maximumAge: 600000});
+});
+$("airport-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const reply = await fetch("/api/airport?code=" + encodeURIComponent($("airport").value.trim()));
+    const port = await reply.json();
+    if (!reply.ok) { complain(port.error); return; }
+    if (settings.place === "Home") { settings.place = port.city.slice(0, 18); }
+    settle(...port.spot);
+  } catch { complain("That did not go through. Try again."); }
+});
+$("place").addEventListener("change", () => {
+  settings.place = $("place").value.replace(/\s+/g, " ").trim().slice(0, 18) || "Home";
+  save(); redraw();
+});
+$("radius").addEventListener("change", () => { settings.radius = Number($("radius").value); save(); flights = new Map(); look(); });
+$("place-button").addEventListener("click", () => setup(true));
+$("setup-done").addEventListener("click", () => setup(false));
+
+// -- the sky
+async function look() {
+  clearTimeout(timer);
+  if (settings.lat === null || document.hidden || busy) { return; }
+  busy = true;
+  let wait = POLL_MS;
+  try {
+    // Rounded here, so the exact spot never leaves this device.
+    const reply = await fetch(`/api/sky?lat=${settings.lat.toFixed(1)}&lon=${settings.lon.toFixed(1)}`);
+    if (reply.status === 401) { location.replace("/join"); return; }
+    const sky = await reply.json();
+    if (!reply.ok) { throw new Error(sky.error); }
+    const t = lastLook = now();
+    flights = follow(flights, sky.planes, settings, settings.radius * MILE, t);
+    for (const f of flights.values()) {
+      if (f.heard === t && !f.met) { f.met = true; f.first = memory.meet(f, t); }
+    }
+    remember(t);
+    store.put("memory", memory.box);
+    if (sky.more) { wait = 6000; }
+    list();
+    await next();
+    $("status").textContent = `Checked at ${new Date().toLocaleTimeString()}.`;
+  } catch (error) {
+    $("status").textContent = error.message && !/fetch|JSON/i.test(error.message)
+      ? error.message : "Flight data is out of reach. It will try again.";
+    wait = 45000;
+  } finally {
+    busy = false;
+    timer = setTimeout(look, wait);
+  }
+}
+
+function remember(t) {                   // the most special flight of the day
+  const day = new Date().toDateString();
+  best = best || memory.box.best;
+  if (best && best.day !== day) { best = null; }
+  for (const f of overhead(flights, t)) {
+    if (f.details && memory.rules.airline(f) && memory.reason(f)) {
+      const score = memory.score(f);
+      if (!best || score > best.score || f.id === best.plane.id) { best = {day, score, plane: {...f}}; }
+    }
+  }
+  memory.box.best = best;
+}
+
+async function next() {
+  const pick = choose(flights, memory, shown, now(), best);
+  if (pick) { await show(pick.plane, {isCatch: pick.catch}); }
+  if (!shown) { waiting(); }
+}
+
+function waiting() {
+  const near = overhead(flights, lastLook).filter((f) => f.details && rules.airline(f))
+    .sort((a, b) => memory.score(b) - memory.score(a))[0];
+  if (near) { show(near, {}); }          // better than an empty frame on the first visit
+}
+
+async function show(f, {isCatch = false, hold = 0}) {
+  const live = flights.get(f.id);
+  if (live) { live.shown = true; }
+  shown = {id: f.id, at: now(), holdUntil: now() + hold, score: isCatch ? -99 : memory.score(f),
+           flight: {plane: f, details: f.details || {}, at: f.heard, catch: isCatch}};
+  await redraw();
+  list();
+}
+
+async function redraw() {
+  if (!shown) { return; }
+  $("live").classList.toggle("wide", isWide());
+  try {
+    await draw($("card"), rules, shown.flight, {wide: isWide(), place: settings.place});
+    $("save").disabled = false;
+  } catch { $("status").textContent = "That postcard could not be drawn."; }
+}
+
+function list() {
+  const rows = overhead(flights, lastLook).sort((a, b) => memory.score(b) - memory.score(a));
+  $("count").textContent = rows.length;
+  $("sky").replaceChildren(...rows.map((f) => {
+    const make = (tag, text, name) => Object.assign(document.createElement(tag), {textContent: text, className: name || ""});
+    const words = rules.words(f, f.details || {}), routed = f.details && f.details.org;
+    const li = document.createElement("li"), box = document.createElement("div");
+    const title = make("b", routed ? words.line : words.headline);
+    const why = shown && shown.id === f.id ? "On the postcard" : badge(f, f.details || {}) || memory.reason(f);
+    if (why) { title.append(make("em", why, shown && shown.id === f.id ? "tag on" : "tag")); }
+    box.append(title, make("span", (routed ? words.facts : [words.line, ...words.facts]).join(" \u2022 ")),
+               make("span", `${(f.dist / MILE).toFixed(1)} miles away`));
+    const button = make("button", "Show");
+    button.setAttribute("aria-label", "Show " + (f.callsign || f.reg || "this plane"));
+    button.addEventListener("click", () => { show(f, {hold: HOLD_S}); $("card").scrollIntoView({behavior: "smooth", block: "nearest"}); });
+    li.append(box, button);
+    return li;
+  }));
+  if (!rows.length) { $("sky").append(Object.assign(document.createElement("li"), {textContent: "Nothing overhead at the moment."})); }
+}
+
+// -- the buttons
+async function stayAwake() {
+  try { awake = await navigator.wakeLock.request("screen"); } catch { /* not every browser can */ }
+}
+$("full").addEventListener("click", async () => {
+  stayAwake();
+  try { await $("card").requestFullscreen(); } catch { $("card").classList.add("filling"); }     // iPhones
+});
+$("card").addEventListener("click", () => {
+  if (document.fullscreenElement) { document.exitFullscreen(); }
+  $("card").classList.remove("filling");
+  if (awake) { awake.release(); awake = null; }
+});
+$("turn").addEventListener("click", () => { settings.wide = !isWide(); save(); redraw(); });
+$("save").addEventListener("click", () => $("card").toBlob(async (blob) => {
+  const file = new File([blob], "postcard.png", {type: "image/png"});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file]}); } catch { /* they changed their mind */ }
+    return;
+  }
+  const link = Object.assign(document.createElement("a"), {href: URL.createObjectURL(blob), download: file.name});
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { look(); if (awake) { stayAwake(); } } });
+addEventListener("resize", () => { if (settings.wide === null) { redraw(); } });
+
+rules = new Rules(await (await fetch("/data.json")).json());
+memory = new Memory(rules, store.get("memory", {}));
+setup(settings.lat === null);
+list();
+look();

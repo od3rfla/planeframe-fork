@@ -1,0 +1,3 @@
+{"name": "Flight postcard", "short_name": "Postcard", "start_url": "/", "display": "standalone",
+ "background_color": "#f4f0e3", "theme_color": "#f4f0e3",
+ "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"}]}

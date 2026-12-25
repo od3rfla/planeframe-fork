@@ -1,0 +1,504 @@
+{
+"airlines": {
+"AAL": "american",
+"AAY": "allegiant",
+"ACA": "air-canada",
+"AFR": "air-france",
+"AMX": "aeromexico",
+"ANA": "ana",
+"ANZ": "air-new-zealand",
+"ASA": "alaska",
+"BAW": "british-airways",
+"CCA": "air-china",
+"DAL": "delta",
+"DLH": "lufthansa",
+"EDV": "delta-connection",
+"EIN": "aer-lingus",
+"ENY": "american-eagle",
+"FDX": "fedex",
+"FFT": "frontier",
+"GJS": "united-express",
+"GTI": "atlas",
+"ICE": "icelandair",
+"JBU": "jetblue",
+"JIA": "american-eagle",
+"JSX": "jsx",
+"JZA": "air-canada-express",
+"KAL": "korean",
+"KLM": "klm",
+"MXY": "breeze",
+"OCN": "discover",
+"PDT": "american-eagle",
+"QTR": "qatar",
+"SCX": "sun-country",
+"SIA": "singapore",
+"SWA": "southwest",
+"SWR": "swiss",
+"THY": "turkish",
+"UAE": "emirates",
+"UAL": "united",
+"UCA": "united-express",
+"UPS": "ups",
+"VIR": "virgin-atlantic"
+},
+"brands": {
+"air-canada-express": "Air Canada Express",
+"american-eagle": "American Eagle",
+"delta-connection": "Delta Connection",
+"united-express": "United Express"
+},
+"climb": 7.125016348901798,
+"designs": {
+"A19N": {
+"allegiant": "allegiant-a319",
+"american": "american-a319",
+"delta": "delta-a319",
+"united": "united-a319"
+},
+"A20N": {
+"aer-lingus": "aer-lingus-a320neo",
+"delta": "delta-a320neo",
+"frontier": "frontier-a320neo",
+"lufthansa": "lufthansa-a320neo",
+"swiss": "swiss-a320neo"
+},
+"A21N": {
+"aer-lingus": "aer-lingus-a321neo",
+"american": "american-a321neo",
+"delta": "delta-a321neo",
+"frontier": "frontier-a321neo",
+"icelandair": "icelandair-a321neo",
+"jetblue": "jetblue-a321neo",
+"lufthansa": "lufthansa-a321neo",
+"turkish": "turkish-a321neo",
+"united": "united-a321neo"
+},
+"A21X": {
+"aer-lingus": "aer-lingus-a321neo",
+"american": "american-a321neo",
+"delta": "delta-a321neo",
+"frontier": "frontier-a321neo",
+"icelandair": "icelandair-a321neo",
+"jetblue": "jetblue-a321neo",
+"lufthansa": "lufthansa-a321neo",
+"turkish": "turkish-a321neo",
+"united": "united-a321neo"
+},
+"A306": {
+"ups": "ups-a300-600"
+},
+"A319": {
+"allegiant": "allegiant-a319",
+"american": "american-a319",
+"delta": "delta-a319",
+"united": "united-a319"
+},
+"A320": {
+"aer-lingus": "aer-lingus-a320",
+"air-canada": "air-canada-a320",
+"allegiant": "allegiant-a320",
+"american": "american-a320",
+"delta": "delta-a320",
+"discover": "discover-a320",
+"frontier": "frontier-a320",
+"jetblue": "jetblue-a320",
+"lufthansa": "lufthansa-a320",
+"united": "united-a320"
+},
+"A321": {
+"air-canada": "air-canada-a321",
+"american": "american-a321",
+"delta": "delta-a321",
+"frontier": "frontier-a321",
+"jetblue": "jetblue-a321"
+},
+"A332": {
+"aer-lingus": "aer-lingus-a330-200",
+"air-france": "air-france-a330-200",
+"delta": "delta-a330-200",
+"discover": "discover-a330-200",
+"klm": "klm-a330-200",
+"turkish": "turkish-a330-200"
+},
+"A333": {
+"aer-lingus": "aer-lingus-a330-300",
+"air-canada": "air-canada-a330-300",
+"air-china": "air-china-a330-300",
+"delta": "delta-a330-300",
+"discover": "discover-a330-300",
+"klm": "klm-a330-300",
+"lufthansa": "lufthansa-a330-300",
+"swiss": "swiss-a330-300",
+"turkish": "turkish-a330-300",
+"virgin-atlantic": "virgin-atlantic-a330-300"
+},
+"A339": {
+"delta": "delta-a330-900neo",
+"virgin-atlantic": "virgin-atlantic-a330-900neo"
+},
+"A359": {
+"air-china": "air-china-a350-900",
+"air-france": "air-france-a350-900",
+"delta": "delta-a350-900",
+"emirates": "emirates-a350-900",
+"lufthansa": "lufthansa-a350-900",
+"qatar": "qatar-a350-900",
+"singapore": "singapore-a350-900",
+"swiss": "swiss-a350-900",
+"turkish": "turkish-a350-900"
+},
+"A35K": {
+"british-airways": "british-airways-a350-1000",
+"qatar": "qatar-a350-1000",
+"virgin-atlantic": "virgin-atlantic-a350-1000"
+},
+"A388": {
+"emirates": "emirates-a380",
+"korean": "korean-a380",
+"singapore": "singapore-a380"
+},
+"B37M": {
+"alaska": "alaska-737-700",
+"southwest": "southwest-737-700",
+"united": "united-737-700"
+},
+"B38M": {
+"aeromexico": "aeromexico-737-max8",
+"air-canada": "air-canada-737-max8",
+"alaska": "alaska-737-max8",
+"allegiant": "allegiant-737-max8",
+"american": "american-737-max8",
+"icelandair": "icelandair-737-max8",
+"southwest": "southwest-737-max8",
+"united": "united-737-max8"
+},
+"B39M": {
+"aeromexico": "aeromexico-737-max9",
+"alaska": "alaska-737-max9",
+"icelandair": "icelandair-737-max9",
+"united": "united-737-max9"
+},
+"B712": {
+"delta": "delta-717"
+},
+"B737": {
+"alaska": "alaska-737-700",
+"southwest": "southwest-737-700",
+"united": "united-737-700"
+},
+"B738": {
+"aeromexico": "aeromexico-737-800",
+"alaska": "alaska-737-800",
+"american": "american-737-800",
+"delta": "delta-737-800",
+"southwest": "southwest-737-800",
+"sun-country": "sun-country-737-800",
+"united": "united-737-800"
+},
+"B739": {
+"alaska": "alaska-737-900er",
+"delta": "delta-737-900er",
+"sun-country": "sun-country-737-900er",
+"united": "united-737-900er"
+},
+"B744": {
+"atlas": "atlas-747-400",
+"lufthansa": "lufthansa-747-400",
+"ups": "ups-747-400"
+},
+"B748": {
+"air-china": "air-china-747-8",
+"atlas": "atlas-747-8",
+"korean": "korean-747-8",
+"lufthansa": "lufthansa-747-8",
+"ups": "ups-747-8"
+},
+"B752": {
+"delta": "delta-757-200",
+"fedex": "fedex-757-200",
+"icelandair": "icelandair-757-200",
+"united": "united-757-200",
+"ups": "ups-757-200"
+},
+"B753": {
+"delta": "delta-757-300",
+"united": "united-757-300"
+},
+"B763": {
+"atlas": "atlas-767-300",
+"delta": "delta-767-300",
+"fedex": "fedex-767-300",
+"icelandair": "icelandair-767-300",
+"united": "united-767-300",
+"ups": "ups-767-300"
+},
+"B764": {
+"delta": "delta-767-400er",
+"united": "united-767-400er"
+},
+"B772": {
+"air-france": "air-france-777-200",
+"american": "american-777-200",
+"british-airways": "british-airways-777-200",
+"fedex": "fedex-777-200",
+"klm": "klm-777-200",
+"united": "united-777-200"
+},
+"B77L": {
+"air-france": "air-france-777-200",
+"american": "american-777-200",
+"british-airways": "british-airways-777-200",
+"fedex": "fedex-777-200",
+"klm": "klm-777-200",
+"united": "united-777-200"
+},
+"B77W": {
+"air-canada": "air-canada-777-300er",
+"air-china": "air-china-777-300er",
+"air-france": "air-france-777-300er",
+"air-new-zealand": "air-new-zealand-777-300er",
+"american": "american-777-300er",
+"ana": "ana-777-300er",
+"british-airways": "british-airways-777-300er",
+"emirates": "emirates-777-300er",
+"klm": "klm-777-300er",
+"korean": "korean-777-300er",
+"qatar": "qatar-777-300er",
+"singapore": "singapore-777-300er",
+"swiss": "swiss-777-300er",
+"turkish": "turkish-777-300er",
+"united": "united-777-300er"
+},
+"B788": {
+"aeromexico": "aeromexico-787-8",
+"air-canada": "air-canada-787-8",
+"american": "american-787-8",
+"ana": "ana-787-8",
+"british-airways": "british-airways-787-8",
+"united": "united-787-8"
+},
+"B789": {
+"aeromexico": "aeromexico-787-9",
+"air-canada": "air-canada-787-9",
+"air-china": "air-china-787-9",
+"air-france": "air-france-787-9",
+"air-new-zealand": "air-new-zealand-787-9",
+"alaska-787": "alaska-787-787-9",
+"american": "american-787-9",
+"ana": "ana-787-9",
+"british-airways": "british-airways-787-9",
+"klm": "klm-787-9",
+"korean": "korean-787-9",
+"lufthansa": "lufthansa-787-9",
+"qatar": "qatar-787-9",
+"turkish": "turkish-787-9",
+"united": "united-787-9",
+"virgin-atlantic": "virgin-atlantic-787-9"
+},
+"B78X": {
+"ana": "ana-787-10",
+"british-airways": "british-airways-787-10",
+"klm": "klm-787-10",
+"korean": "korean-787-10",
+"united": "united-787-10"
+},
+"BCS1": {
+"delta": "delta-a220-100"
+},
+"BCS3": {
+"air-canada": "air-canada-a220-300",
+"breeze": "breeze-a220-300",
+"delta": "delta-a220-300",
+"jetblue": "jetblue-a220-300"
+},
+"C750": {
+"private": "private-citation-x"
+},
+"CRJ2": {
+"delta-connection": "delta-connection-crj200",
+"united-express": "united-express-crj200"
+},
+"CRJ7": {
+"american-eagle": "american-eagle-crj700",
+"delta-connection": "delta-connection-crj700",
+"united-express": "united-express-crj700"
+},
+"CRJ9": {
+"air-canada-express": "air-canada-express-crj900",
+"american-eagle": "american-eagle-crj900",
+"delta-connection": "delta-connection-crj900"
+},
+"E145": {
+"american-eagle": "american-eagle-e145",
+"jsx": "jsx-e145",
+"united-express": "united-express-e145"
+},
+"E170": {
+"american-eagle": "american-eagle-e170",
+"delta-connection": "delta-connection-e170",
+"united-express": "united-express-e170"
+},
+"E45X": {
+"american-eagle": "american-eagle-e145",
+"jsx": "jsx-e145",
+"united-express": "united-express-e145"
+},
+"E75L": {
+"air-canada-express": "air-canada-express-e175",
+"american-eagle": "american-eagle-e175",
+"delta-connection": "delta-connection-e175",
+"united-express": "united-express-e175"
+},
+"E75S": {
+"air-canada-express": "air-canada-express-e175",
+"american-eagle": "american-eagle-e175",
+"delta-connection": "delta-connection-e175",
+"united-express": "united-express-e175"
+},
+"MD11": {
+"fedex": "fedex-md-11"
+}
+},
+"fixed": {
+"PBI": "West Palm Beach",
+"RFD": "Rockford",
+"TTN": "Trenton"
+},
+"parents": {
+"air-canada-express": "air-canada",
+"american-eagle": "american",
+"delta-connection": "delta",
+"united-express": "united"
+},
+"patterns": {
+"helicopter": "EC\\d|H1[2-7]\\d|A109|A139|A169|A189|B06|B407|B412|B429|R22|R44|R66|S76|S92|AS\\d|UH|H60|H47|H64|MI\\d|EH10|NH90",
+"light": "C1[5-9]\\d|C20\\d|C208|P28|PA\\d|SR2|DA\\d|BE3|BE5|M20|RV\\d|PC12|TBM|DR4|GLID|C42",
+"narrow": "A(318|319|320|321|19N|20N|21N)",
+"private": "C(25|5[0-9]|56|68|70|75)|CL(30|35|60)|GLF|G280|GLEX|GL[57]T|GA[5-8]C|LJ|E(50|55|545|35L)|H25|BE4|BE40|HDJT|PC24|E5",
+"prop": "AT[4-7]|DH8|SF34|SB20|JS|E120|D328|F50|C130|C30J|A400|BE20|B190|B350|BE9|DHC6|AN\\d|P3$|CN35|C295",
+"quad": "A34|A38|B74|B70|A124|IL76|IL96|C17|B52",
+"rear": "CRJ|E13|E14|E45|MD8|MD9|B71|F70|F100|GL[F5-7]|GLEX|CL\\d|C25|C5\\d|C6\\d|C7\\d|F2TH|F900|FA\\d|LJ|H25|E55|E50|BE40|PC24|HDJT",
+"wide": "A3[0-9][0-9]?$|B7[4678]|A33|A34|A35|A38|MD11|DC10|C17|IL96"
+},
+"shapes": {
+"A19N": "a319",
+"A20N": "a320neo",
+"A21N": "a321neo",
+"A21X": "a321neo",
+"A306": "a300-600",
+"A319": "a319",
+"A320": "a320",
+"A321": "a321",
+"A332": "a330-200",
+"A333": "a330-300",
+"A339": "a330-900neo",
+"A359": "a350-900",
+"A35K": "a350-1000",
+"A388": "a380",
+"B37M": "737-700",
+"B38M": "737-max8",
+"B39M": "737-max9",
+"B712": "717",
+"B737": "737-700",
+"B738": "737-800",
+"B739": "737-900er",
+"B744": "747-400",
+"B748": "747-8",
+"B752": "757-200",
+"B753": "757-300",
+"B763": "767-300",
+"B764": "767-400er",
+"B772": "777-200",
+"B77L": "777-200",
+"B77W": "777-300er",
+"B788": "787-8",
+"B789": "787-9",
+"B78X": "787-10",
+"BCS1": "a220-100",
+"BCS3": "a220-300",
+"C750": "citation-x",
+"CRJ2": "crj200",
+"CRJ7": "crj700",
+"CRJ9": "crj900",
+"E145": "e145",
+"E170": "e170",
+"E45X": "e145",
+"E75L": "e175",
+"E75S": "e175",
+"MD11": "md-11"
+},
+"shared": {
+"AEP": "Buenos Aires",
+"ARN": "Stockholm",
+"AVV": "Melbourne",
+"BGY": "Milan",
+"BKK": "Bangkok",
+"BMA": "Stockholm",
+"BVA": "Paris",
+"CDG": "Paris",
+"CGH": "S\u00e3o Paulo",
+"CGK": "Jakarta",
+"CIA": "Rome",
+"DAL": "Dallas",
+"DCA": "Washington",
+"DFW": "Dallas",
+"DME": "Moscow",
+"DMK": "Bangkok",
+"DWC": "Dubai",
+"DXB": "Dubai",
+"EZE": "Buenos Aires",
+"FCO": "Rome",
+"GIG": "Rio de Janeiro",
+"GMP": "Seoul",
+"GRU": "S\u00e3o Paulo",
+"HLP": "Jakarta",
+"HND": "Tokyo",
+"HOU": "Houston",
+"IAD": "Washington",
+"IAH": "Houston",
+"ICN": "Seoul",
+"IST": "Istanbul",
+"ITM": "Osaka",
+"JFK": "New York",
+"KIX": "Osaka",
+"LCY": "London",
+"LGA": "New York",
+"LGW": "London",
+"LHR": "London",
+"LIN": "Milan",
+"LTN": "London",
+"MCO": "Orlando",
+"MDW": "Chicago",
+"MEL": "Melbourne",
+"MEX": "Mexico City",
+"MXP": "Milan",
+"NLU": "Mexico City",
+"NRT": "Tokyo",
+"NYO": "Stockholm",
+"ORD": "Chicago",
+"ORY": "Paris",
+"PEK": "Beijing",
+"PKX": "Beijing",
+"PVG": "Shanghai",
+"SAW": "Istanbul",
+"SDU": "Rio de Janeiro",
+"SEN": "London",
+"SFB": "Orlando",
+"SHA": "Shanghai",
+"SIG": "San Juan",
+"SJU": "San Juan",
+"STN": "London",
+"SVO": "Moscow",
+"TPE": "Taipei",
+"TSA": "Taipei",
+"VCP": "S\u00e3o Paulo",
+"VKO": "Moscow",
+"YTZ": "Toronto",
+"YYZ": "Toronto"
+},
+"soldBy": {
+"AA": "american-eagle",
+"DL": "delta-connection",
+"UA": "united-express"
+}
+}
