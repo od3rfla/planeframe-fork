@@ -614,21 +614,20 @@ def caravan(e, craft):
 
 def cherokee(e, craft):
     def paint():
-        e.shape(curve([(-.2, -.12), (.5, -.13), (1.2, -.18), (2.0, -.20), (2.8, -.25), (3.6, -.33)], 5)
-                + curve([(3.6, -.33), (2.9, -.42), (2.4, -.55), (2.2, -.9)], 5) + [(-.2, -.9)], "savoy")
-        e.shape([(6.05, -.30), (6.45, .16), (7, .16), (7, -.30)], "savoy")
+        # all along the belly, then up into the tail
+        e.shape(curve([(-.2, -.12), (.5, -.14), (1.5, -.21), (2.6, -.24), (3.5, -.29), (4.2, -.37), (5.0, -.29), (5.7, -.15),
+                       (6.1, .03), (6.35, .22)], 5) + [(7.2, .22), (7.2, -.9), (-.2, -.9)], "savoy")
 
     def tail():
         e.shape([(6.12, .74), (7.20, 1.27), (7.2, 1.4), (6.1, 1.4)], "savoy")
-        e.shape([(6.92, .52), (6.45, .16), (6.45, -.1), (7, -.1)], "savoy")
+        e.shape([(6.92, .52), (6.40, .255), (6.2, .08), (6.2, -.1), (7, -.1)], "savoy")
 
-    def tips():                          # wingtip and wheel covers
-        _wing_in(e, craft, "savoy", "navy")
+    def covers():
         for _, foot in craft.gear:
             e.only_on(foot, lambda: e.shape([(0, -.81), (4, -.81), (4, -.5), (0, -.5)], "savoy"))
             e.line(foot, "dark", LINE)
     e.only_on(craft.fin, tail)
-    e.late = tips
+    e.late = covers
     return _small(e, craft, paint, "white")
 
 
