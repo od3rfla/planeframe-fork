@@ -398,10 +398,15 @@ def fedex(e, craft):
     e.only_on(craft.body, purple)
     e.shape(craft.fin, "purple")
     colors = {"fed": "blue", "ex": "red"} if e.k < CLOSE else {"fed": "purple", "ex": "orange"}
-    e.mark("fedex", 7.4, craft.keel + .43 * (craft.crown - craft.keel), 2.0, colors)
-    (s, y), = _fit(craft.FIN_FRAME, [(49.4, 6.4)], A300_FIN)
+    big = hasattr(craft, "TAIL_MARK")
+    e.mark("fedex", 7.4, craft.keel + (.36 if big else .43) * (craft.crown - craft.keel),
+           2.8 if big else 2.0, colors)
     colors = {"fed": "white", "ex": "gold" if e.k < CLOSE else "orange"}
-    e.mark("fedex", craft.place(s) - 1.95, y - .5, 1.13, colors)
+    if hasattr(craft, "TAIL_MARK"):
+        e.mark("fedex", *craft.TAIL_MARK, colors)
+    else:
+        (s, y), = _fit(craft.FIN_FRAME, [(49.4, 6.4)], A300_FIN)
+        e.mark("fedex", craft.place(s) - 1.95, y - .5, 1.13, colors)
     return "white"
 
 
@@ -416,6 +421,282 @@ def private(e, craft, color="navy"):
     return "white"
 
 
+# -- the rest of the world -----------------------------------------------------
+# Drawn from photographs. Most of a livery is the same few moves: paint sweeping
+# up the tail, an emblem on the fin, and a name along the cabin.
+def _sweep(e, craft, edge, color):
+    """Paint everything behind a line given as shares of length and height."""
+    line = curve(_along(craft, edge), 6)
+    low, high = min(line, key=lambda p: p[1]), max(line, key=lambda p: p[1])
+    e.shape(line + [(high[0], 30), (99, 30), (99, -9), (low[0], -9)], color, fixed=True)
+
+
+def _belly(e, craft, height, color, start=0.0, stop=1.1):
+    s = [(start, -1), (start + .02, height * .8), (start + .06, height), (stop, height), (stop, -1)]
+    e.only_on(craft.body, lambda: e.shape(_along(craft, s), color, fixed=True))
+
+
+def _fin(craft, points):
+    """Fin positions: 0 to 1 from trailing edge to leading edge, and from the
+    root to the tip."""
+    top, base = craft.FIN_FRAME[0][1], craft.FIN_FRAME[1][1]
+    ring, out = craft.fin + craft.fin[:1], []
+    for along, up in points:
+        y = base + up * (top - base)
+        level = min(max(y, base + .05 * (top - base)), top - .03 * (top - base))
+        hits = [a + (level - ay) / (by - ay) * (b - a)
+                for (a, ay), (b, by) in zip(ring, ring[1:]) if (ay - level) * (by - level) < 0]
+        rear, front = max(hits), min(hits)
+        out.append((rear + along * (front - rear), y))
+    return out
+
+
+def _emblem(e, craft, name, size, middle, colors, whole=False):
+    """An emblem on the fin, `size` as a share of fin height. `whole` lets it
+    run off the edges, as the big ones do."""
+    (s, y), = _fin(craft, [middle])
+    size *= craft.FIN_FRAME[0][1] - craft.FIN_FRAME[1][1]
+    front, base = craft.place(s) - MARKS[name]["wide"] * size / 2, y - size / 2
+    if not whole:
+        return e.mark(name, front, base, size, colors, script=True)
+
+    def place():
+        aft = front + MARKS[name]["wide"] * size
+        for role, loops in MARKS[name]["parts"]:
+            e.loops([[(aft - x * size, base + y * size) for x, y in loop] for loop in loops],
+                    colors[role])
+    return e.only_on(craft.fin, place)
+
+
+def _title(e, craft, name, ink, front, cap, base=None, role="ink", script=False):
+    """The airline's name. `front` and `cap` are shares of length and height;
+    with no `base` it sits above the windows, otherwise it replaces them."""
+    rise = craft.crown - craft.keel
+    front, cap = front * craft.length, cap * rise
+    if base is None:
+        room = (craft.UPPER[3] if craft.UPPER else craft.crown) - craft.WINDOWS[4]
+        return e.mark(name, front, craft.WINDOWS[4] + max(.12, (room - cap) * .35), cap,
+                      {role: ink}, lift=True)
+    aft = e.mark(name, front, craft.keel + base * rise, cap, {role: ink}, script)
+    e.hidden.append((0, aft + .4))
+    return aft
+
+
+def british(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    _belly(e, craft, .27, navy)
+    e.only_on(craft.body, lambda: _sweep(e, craft, ((.945, -.1), (.95, .5), (.955, 1.1)), "red"))
+
+    def flag():
+        for color, points in (
+                ("red", ((-.1, .84), (.35, .82), (.7, .82), (1.1, .78), (1.1, .48), (.7, .51),
+                         (.4, .62), (.15, .61), (-.1, .56))),
+                (navy, ((-.1, .43), (.25, .46), (.5, .41), (.70, .37), (.97, .37), (.78, .29),
+                        (.5, .22), (.25, .14), (-.1, .17))),
+                ("red", ((1.1, .29), (.85, .25), (.60, .12), (.40, .0), (-.1, -.08), (1.1, -.1)))):
+            e.shape(_fin(craft, points), color)
+    e.only_on(craft.fin, flag)
+    front, rise = .068 * craft.length, craft.crown - craft.keel
+    size = .27 * rise
+    aft = e.mark("ba-ribbon", front, craft.keel + .60 * rise, size, {"red": "red", "blue": navy},
+                 script=True)
+    e.hidden.append((0, aft + .3))
+    if e.k < CLOSE:                      # a little larger, to stay readable
+        _title(e, craft, "british-airways", navy, .100, .205, .35)
+    else:
+        _title(e, craft, "british-airways", navy, .137, .16, .36)
+    return navy
+
+
+def qatar(e, craft):
+    e.shape(craft.body, "silver")
+    e.shape(craft.fin, "silver")
+    e.tip = "burgundy"
+    _emblem(e, craft, "oryx", .98, (.46, .50), {"ink": "burgundy"}, whole=True)
+    _title(e, craft, "qatar", "burgundy", .135, .34, .42)
+    return "silver"
+
+
+def aer_lingus(e, craft):
+    e.tip = "peacock"
+
+    def tail():
+        _sweep(e, craft, ((.665, -.05), (.725, .2), (.785, .6), (.825, 1.05)), "lime")
+        _sweep(e, craft, ((.695, -.05), (.750, .2), (.805, .6), (.842, 1.05)), "peacock")
+    e.only_on(craft.body, tail)
+    e.shape(craft.fin, "peacock")
+    leaf = "gold" if e.k < CLOSE else "lime"
+    _emblem(e, craft, "shamrock", .47, (.47, .46), {"leaf": leaf, "edge": leaf})
+    cap = .17 * (craft.crown - craft.keel)
+    aft = e.mark("shamrock", .118 * craft.length, craft.WINDOWS[4] + .15, cap,
+                 {"leaf": "green", "edge": "green"})
+    e.mark("aer-lingus", aft + .5 * cap, craft.WINDOWS[4] + .15, cap, {"ink": "peacock"})
+    return "peacock"
+
+
+def lufthansa(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    e.only_on(craft.body, lambda: _sweep(
+        e, craft, ((.785, -.05), (.815, .3), (.845, .75), (.862, 1.05)), navy))
+    e.shape(craft.fin, navy)
+    _emblem(e, craft, "crane", .42 if e.k >= CLOSE else .50, (.47, .43), {"ink": "white"})
+    _title(e, craft, "lufthansa", navy, .135, .235 if e.k < CLOSE else .20)
+    return "silver"
+
+
+def icelandair(e, craft):
+    e.tip = "blue"
+
+    def tail():
+        _sweep(e, craft, ((.785, -.05), (.81, .3), (.845, 1.05)), "sky")
+        _sweep(e, craft, ((.825, -.05), (.85, .3), (.880, 1.05)), "blue")
+    e.only_on(craft.body, tail)
+
+    def fin():
+        e.shape(craft.fin, "sky")
+        e.shape(_fin(craft, ((-.2, .90), (.62, .90), (.70, .5), (.74, .2), (.76, -.1), (-.2, -.1))),
+                "blue")
+        if hasattr(craft, "DORSAL"):
+            e.shape(craft.DORSAL, "white")
+    e.only_on(craft.fin, fin)
+    _emblem(e, craft, "ice-flag", .30, (.38, .36), {"ink": "white"})
+    _title(e, craft, "icelandair", "blue", .165, .28, .50)
+    return "blue"
+
+
+def air_canada(e, craft, express=False):
+    _belly(e, craft, .13, "black", .03)
+    e.shape(craft.fin, "black")
+    if hasattr(craft, "DORSAL"):
+        e.shape(craft.DORSAL, "white")
+    # the black mask around the cockpit
+    spots = [p for pane in craft.panes for p in pane]
+    left, right = min(s for s, _ in spots) - .15, max(s for s, _ in spots) + .45
+    low, high = min(y for _, y in spots) - .10, max(y for _, y in spots) + .12
+    e.only_on(craft.body, lambda: e.shape(
+        curve([(left, low), (right - .3, low), (right, (low + high) / 2), (right - .6, high),
+               (left + .7, high), (left, low)], 5), "black"))
+    _emblem(e, craft, "rondel", .74 if hasattr(craft, "TINY") else .46, (.47, .47), {"ink": "red"})
+    if not express:
+        _title(e, craft, "air-canada", "black", .135, .20)
+        return "black"
+    _title(e, craft, "air-canada", "black", .205, .20)
+    base, front = craft.WINDOWS[3] - .85, .205 * craft.length
+    aft = e.mark("rondel", front, base - .10, .78, {"ink": "red"}, script=True)
+    if e.k < CLOSE:
+        small_print(e, "EXPRESS", aft + .4, base, BLACK)
+    else:
+        e.mark("express", aft + .4, base, .50, {"ink": "slate"})
+    return "black"
+
+
+def air_canada_express(e, craft):
+    return air_canada(e, craft, express=True)
+
+
+def aeromexico(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    e.tip = navy
+
+    def comb():                          # navy teeth over pink ones, all pointing forward
+        for i in range(-1, 11):
+            y = i / 10
+            back = .615 + .165 * y
+            for reach, low, high, color in ((.055, .02, .05, "magenta"), (.03, .0, .055, navy)):
+                e.shape(_along(craft, ((back - reach, y + low), (1.1, y + low), (1.1, y + high),
+                                       (back - reach, y + high))), color, fixed=True)
+        _sweep(e, craft, ((.61, -.05), (.70, .5), (.79, 1.05)), navy)
+    e.only_on(craft.body, comb)
+    e.shape(craft.fin, navy)
+    _emblem(e, craft, "eagle-knight", .42, (.48, .38), {"ink": "white"})
+    _title(e, craft, "aeromexico", navy, .165, .20)
+    return "silver"
+
+
+def sun_country(e, craft):
+    e.tip = "blue"
+    top = ((.375, 1.05), (.43, .90), (.50, .62), (.57, .42), (.64, .36), (.70, .46), (.747, .63),
+           (.79, 1.05))
+    low = ((.52, -.05), (.60, .05), (.66, .10), (.71, .20), (.747, .34), (.78, .55), (.805, .85),
+           (.82, 1.05))
+
+    def body():
+        e.shape(craft.body, "ember")
+        e.shape(curve(_along(craft, top), 6), "white", fixed=True)
+        _sweep(e, craft, low, "royal")
+
+    def fin():
+        e.shape(craft.fin, "royal")
+        e.shape(_fin(craft, ((1.3, .55), (.86, .42), (.80, .2), (.86, -.1), (1.3, -.1))), "ember")
+        e.shape(craft.DORSAL, "white")
+    e.only_on(craft.body, body)
+    e.only_on(craft.fin, fin)
+    _emblem(e, craft, "compass", 1.28, (.42, .41), {"sun": "ember", "s": "royal"}, whole=True)
+    _title(e, craft, "sun-country", "white", .150, .42, .45)
+    return "royal"
+
+
+def breeze(e, craft):
+    e.tip = "royal"
+
+    def body():
+        e.shape(craft.body, "breeze")
+        _sweep(e, craft, ((.735, -.05), (.745, .5), (.775, 1.05)), "royal")
+        _sweep(e, craft, ((.800, -.05), (.780, .5), (.795, 1.05)), "white")
+        _sweep(e, craft, ((.800, -.05), (.845, .45), (.93, 1.05)), "royal")
+
+    def fin():
+        e.shape(craft.fin, "royal")
+        e.shape(_fin(craft, ((1.3, .10), (.75, .30), (.40, .56), (.10, .66), (-.1, .66), (.02, .36),
+                             (.20, .06), (.42, -.2), (1.3, -.2))), "white")
+    e.only_on(craft.body, body)
+    e.only_on(craft.fin, fin)
+    rise = craft.crown - craft.keel
+    e.mark("breeze", .105 * craft.length, craft.keel + .29 * rise, .29 * rise, {"ink": "white"})
+    return "royal"
+
+
+def atlas(e, craft):
+    navy = "blue" if e.k < CLOSE else "navy"
+    e.hidden.append((0, 99))
+    e.only_on(craft.body, lambda: _sweep(
+        e, craft, ((.62, -.05), (.70, .32), (.765, .72), (.80, 1.05)), navy))
+    e.shape(craft.fin, navy)
+    _emblem(e, craft, "titan", 1.0, (.42, .50), {"ink": "gold"}, whole=True)
+    _title(e, craft, "atlas", navy, .17, .36, .42, script=True)
+    return navy
+
+
+# Measured from a side-on photograph: the fin's corners, then the split X.
+JSX_FIN = ((1046, 92), (1022, 198), (946, 145))
+JSX_CHEVRONS = (
+    ((965, 122), (990, 100), (1003, 124), (1028, 88), (1050, 88), (1040, 110), (1006, 152)),
+    ((1000, 157), (943, 246), (973, 246), (1003, 186), (1020, 202), (1030, 190)))
+
+
+def jsx(e, craft):
+    e.shape(craft.body, "white")
+    e.only_on(craft.body, lambda: e.shape(((0, -9), (0, craft.body[0][1] + .05), (1.5, craft.keel + .5),
+                                           (3.6, craft.keel - .1), (3.6, -9)), "red"))
+
+    def chevrons(edge):
+        for points in JSX_CHEVRONS:
+            e.shape(_fit(craft.FIN_FRAME, points, JSX_FIN), "red")
+        if edge:                         # a red line up the front of the fin
+            rim = [p for p in craft.fin if p[1] < craft.FIN_FRAME[0][1] + .3]
+            e.line(sorted(rim)[:7], "red", max(3.0, .34 * e.k))
+    e.only_on(craft.body, lambda: chevrons(False))
+    e.only_on(craft.fin, lambda: chevrons(True))
+    rise = craft.crown - craft.keel
+    aft = e.mark("jsx-x", .215 * craft.length, craft.keel + .28 * rise, .58 * rise, {"x": "red"})
+    e.hidden.append((.215 * craft.length - .4, aft + .4))
+    front, back = min(s for s, _ in craft.nacelle), max(s for s, _ in craft.nacelle)
+    middle = (max(y for _, y in craft.nacelle) + min(y for _, y in craft.nacelle)) / 2
+    e.late = lambda: e.mark("jsx", craft.place((front + back) / 2) - 1.05, middle - .36, .70,
+                            {"ink": "slate" if e.k >= CLOSE else "dark", "x": "red"})
+    return "white"
+
+
 # -- everyone else, for now ----------------------------------------------------
 def plain(tail_paint):
     """The right shape in made-up paint: white, with a tail in the airline's color."""
@@ -427,32 +708,49 @@ def plain(tail_paint):
 
 # livery name: (painter, what a shape must have to wear it, fleet to export)
 LIVERIES = {
-    "american": (american, "BILLBOARD", "A319 A320 A321 A21N B738 B38M B788 B789"),
+    "american": (american, "BILLBOARD", "A319 A320 A321 A21N B738 B38M B788 B789 B772 B77W"),
     "american-eagle": (eagle, "SMALL", "E145 CRJ7 CRJ9 E170 E75L"),
-    "delta": (delta, "DELTA", "A319 A320 A321 A20N A21N B738 B739 B712 BCS1 BCS3 B752 B763"),
-    "delta-connection": (delta, "FIN_FRAME", "CRJ7 CRJ9 E170 E75L"),
-    "united": (united, "BILLBOARD", "A319 A320 A21N B737 B738 B739 B38M B39M B788 B789 B752 B763"),
-    "united-express": (united_express, "SMALL", "E145 CRJ7 E170 E75L"),
+    "delta": (delta, "DELTA", "A319 A320 A321 A20N A21N B738 B739 B712 BCS1 BCS3 B752 B753 B763 B764 A332 A333 A339 A359"),
+    "delta-connection": (delta, "FIN_FRAME", "CRJ2 CRJ7 CRJ9 E170 E75L"),
+    "united": (united, "BILLBOARD", "A319 A320 A21N B737 B738 B739 B38M B39M B788 B789 B78X B752 B753 B763 B764 B772 B77W"),
+    "united-express": (united_express, "SMALL", "E145 CRJ2 CRJ7 E170 E75L"),
     "southwest": (southwest, "HEART", "B737 B738 B38M"),
     "frontier": (frontier, "BEAR", "A320 A321 A20N A21N"),
     "jetblue": (jetblue, "BILLBOARD", "A320 A321 A21N BCS3"),
     "allegiant": (allegiant, "BEAR", "A319 A320"),
     "alaska": (alaska, "HEART", "B737 B738 B739 B38M B39M"),
-    "ups": (ups, "FIN_FRAME", "B752 B763 A306"),
-    "fedex": (fedex, "FIN_FRAME", "B752 B763"),
+    "ups": (ups, "FIN_FRAME", "B752 B763 A306 B744"),
+    "fedex": (fedex, "FIN_FRAME", "B752 B763 B772 MD11"),
     "private": (private, "PRIVATE", "C750"),
+    "british-airways": (british, "BILLBOARD", "B772 B77W B788 B789 B78X A35K"),
+    "qatar": (qatar, "BILLBOARD", "A359 A35K B77W B789"),
+    "aer-lingus": (aer_lingus, "FIN_FRAME", "A21N A20N A320 A332 A333"),
+    "lufthansa": (lufthansa, "FIN_FRAME", "A359 A333 B744 B789 A320 A20N A21N"),
+    "icelandair": (icelandair, "BILLBOARD", "B38M B39M B752 B763 A21N"),
+    "air-canada": (air_canada, "FIN_FRAME", "A320 A321 BCS3 B38M B788 B789 B77W A333"),
+    "air-canada-express": (air_canada_express, "FIN_FRAME", "CRJ9 E75L"),
+    "aeromexico": (aeromexico, "FIN_FRAME", "B738 B38M B39M B788 B789"),
+    "sun-country": (sun_country, "HEART", "B738 B739"),
+    "breeze": (breeze, "FIN_FRAME", "BCS3"),
+    "atlas": (atlas, "FIN_FRAME", "B763 B744"),
+    "jsx": (jsx, "SMALL", "E145"),
 }
 
 AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwest",
             "FFT": "frontier", "JBU": "jetblue", "AAY": "allegiant", "ASA": "alaska",
             "UPS": "ups", "FDX": "fedex",
+            "BAW": "british-airways", "QTR": "qatar", "EIN": "aer-lingus", "DLH": "lufthansa",
+            "ICE": "icelandair", "ACA": "air-canada", "JZA": "air-canada-express",
+            "AMX": "aeromexico", "SCX": "sun-country", "MXY": "breeze", "GTI": "atlas",
+            "JSX": "jsx",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
             "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express"}
 # Republic, SkyWest and others fly for several; the ticket says which.
 SOLD_BY = {"AA": "american-eagle", "DL": "delta-connection", "UA": "united-express"}
 BRANDS = {"american-eagle": "American Eagle", "delta-connection": "Delta Connection",
-          "united-express": "United Express"}
+          "united-express": "United Express",
+          "air-canada-express": "Air Canada Express"}
 
 
 def brand_for(callsign, sold_by=""):

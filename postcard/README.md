@@ -4,23 +4,37 @@ A small e-paper picture that turns planes passing over your home into
 travel-poster postcards. It runs on a Raspberry Pi Zero W with a Waveshare
 4" six-color screen plugged into it.
 
-![Twelve sample postcards](sample.png)
+![Sixteen sample postcards](sample.png)
 
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
-**True to scale:** Airbus A220-100 and -300, A300-600, A319, A320, A321 and
-neos; Boeing 717, 737-700, -800, -900ER, MAX 8 and MAX 9, 757-200, 767-300,
-787-8 and 787-9; Embraer E145, E170 and E175; CRJ700 and CRJ900; and a
-Cessna Citation X, which also stands in for similar private jets.
+**True to scale:** 37 aircraft.
 
-**Real liveries:** American, Delta, United, Southwest, Frontier, JetBlue,
-Allegiant, Alaska, UPS and FedEx, plus American Eagle, Delta Connection and
-United Express. Republic, SkyWest and Mesa fly for several airlines, so they
-wear the colors of whoever sold the ticket. Every Frontier tail has a different
-animal; ours all carry Grizwald the Bear. All JetBlues wear the newest paint,
-though some real ones do not yet. Other airlines get the right shape with a
-plain colored tail, and other aircraft get a simpler drawing.
+- **Airbus:** A220-100 and -300; A300-600; A319, A320, A321 and neos; A330-200,
+  -300 and -900neo; A350-900 and -1000.
+- **Boeing:** 717; 737-700, -800, -900ER, MAX 8 and MAX 9; 747-400; 757-200 and
+  -300; 767-300 and -400ER; 777-200 and -300ER; 787-8, -9 and -10; MD-11.
+- **Regional:** Embraer E145, E170 and E175; CRJ200, CRJ700 and CRJ900.
+- **Private:** a Cessna Citation X, which also stands in for similar jets.
+
+**Real liveries:** 21 airlines, plus four regional brands and a generic
+private jet.
+
+- **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
+  Alaska, Allegiant, Breeze, Sun Country and JSX, with American Eagle, Delta
+  Connection and United Express.
+- **Everywhere else:** British Airways, Qatar Airways, Aer Lingus, Lufthansa,
+  Icelandair, Aeromexico, Air Canada and Air Canada Express.
+- **Cargo:** UPS, FedEx and Atlas Air.
+
+Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
+whoever sold the ticket. Every Frontier tail has a different animal; ours all
+carry Grizwald the Bear. JetBlue and Icelandair planes come in several paint
+schemes; ours all wear one. Sun Country and Atlas also fly planes painted for
+Amazon and DHL, which are drawn in Sun Country's and Atlas's own colors. Other
+airlines get the right shape with a plain colored tail, and other aircraft get
+a simpler drawing.
 
 Shapes live in `postcard/shapes.py` and paint in `postcard/liveries.py`. They
 combine on their own, so a new livery fits every shape that airline flies.
@@ -87,7 +101,7 @@ Press Ctrl+C in the terminal to stop. Only your own computer can open this
 page. Settings are kept in `.postcard` in your home folder; delete that folder
 to start over.
 
-To save twelve sample postcards into a `demo` folder instead, end the last
+To save sixteen sample postcards into a `demo` folder instead, end the last
 command with `demo` in place of `laptop`.
 
 ### If something goes wrong
@@ -216,7 +230,8 @@ Airline names, logos and liveries are trademarks of their owners. They are here
 only to identify real aircraft, are not covered by the Apache license, and imply
 no endorsement. `postcard/marks.json` holds simplified outlines taken from
 [Soaring Symbols](https://github.com/soaring-symbols/soaring-symbols) and, for
-FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). A few plain
+FedEx, [Simple Icons](https://github.com/simple-icons/simple-icons). JSX and Sun
+Country were traced from their published logos. A few plain
 words are set in Open Sans (SIL Open Font License). Alaska's tail was traced
 from the paint of a flight simulator model, so check its terms before reusing
 that one elsewhere.

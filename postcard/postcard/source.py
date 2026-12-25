@@ -311,5 +311,13 @@ DEMO = [
           "Republic Airways", "Embraer E175", sold_by="UA"),
     _demo(8, "DAL800", "B712", "N800AT", 5400, 17, "Chicago", "Memphis",
           "Delta Air Lines", "Boeing 717-200"),
+    _demo(13, "BAW650", "B772", "G-BAAA", 5200, 18, "Chicago", "Reykjavik",
+          "British Airways", "Boeing 777-200"),
+    _demo(14, "EIN450", "A21N", "EI-AAA", 6800, 12, "Boston", "Dublin",
+          "Aer Lingus", "Airbus A321neo"),
+    _demo(15, "SCX550", "B738", "N550SY", 7400, 23, "Chicago", "Minneapolis",
+          "Sun Country Airlines", "Boeing 737-800"),
+    _demo(16, "JSX950", "E145", "N950JX", 5900, 14, "Chicago", "Dallas",
+          "JSX", "Embraer ERJ-145"),
     _demo(9, "", "EC35", "N900MH", 900, 9, "", "", "", "Eurocopter EC135", "helicopter"),
 ]

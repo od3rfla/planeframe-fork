@@ -82,7 +82,9 @@ class AircraftTests(unittest.TestCase):
                "E145": 29.87, "CRJ7": 32.31, "CRJ9": 36.24, "E170": 29.90, "E75L": 31.68,
                "B712": 37.81, "B788": 56.72, "B789": 62.81,
                "BCS1": 35.00, "BCS3": 38.71, "B752": 47.32, "B763": 54.94, "A306": 54.08,
-               "C750": 22.05}
+               "C750": 22.05, "B753": 54.47, "B764": 61.37, "B78X": 68.28, "B772": 63.73,
+               "B77W": 73.86, "A332": 58.82, "A333": 63.66, "A339": 63.66, "A359": 66.80,
+               "A35K": 73.79, "B744": 70.66, "CRJ2": 26.77, "MD11": 61.21}
 
     def test_published_lengths(self):
         for kind, length in self.LENGTHS.items():
@@ -109,6 +111,12 @@ class AircraftTests(unittest.TestCase):
                 ("AAL1", "E145", ""), ("SWA1", "A320", ""), ("RPA1", "E75L", ""),
                 ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"),
                 ("ASA1", "B739", "alaska"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
+                ("BAW1", "B77W", "british-airways"), ("QTR1", "A359", "qatar"),
+                ("EIN1", "A21N", "aer-lingus"), ("DLH1", "A359", "lufthansa"),
+                ("ICE1", "B38M", "icelandair"), ("ACA1", "B789", "air-canada"),
+                ("JZA1", "CRJ9", "air-canada-express"), ("AMX1", "B38M", "aeromexico"),
+                ("SCX1", "B738", "sun-country"), ("MXY1", "BCS3", "breeze"),
+                ("GTI1", "B744", "atlas"), ("JSX1", "E145", "jsx"), ("FDX1", "MD11", "fedex"),
                 ("EJA1", "C750", "private"), ("VOI1", "A320", ""), ("", "A320", "")):
             self.assertEqual(aircraft.livery_for(callsign, aircraft.SHAPES[kind]), livery)
             poster.pack(poster.draw_poster(plane(callsign=callsign, type=kind), {}))
