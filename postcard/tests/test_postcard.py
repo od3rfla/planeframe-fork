@@ -208,6 +208,13 @@ class AircraftTests(unittest.TestCase):
                 self.assertLess(box[3], plain.height * .12)
                 self.assertLessEqual(box[2], layout.art[2] * plain.width / layout.width)
 
+    def test_shortened_bodies_do_not_fold_back(self):
+        for kind in ("A319", "B737", "CRJ7", "BCS1", "A332"):
+            craft = aircraft.SHAPES[kind]
+            placed = [(craft.place(s), s) for s, _ in craft.body]
+            for (at, s), (nxt, t) in zip(placed, placed[1:]):
+                self.assertGreaterEqual((nxt - at) * (t - s), -1e-6, kind)
+
     def test_wordmarks_are_crisp(self):
         from postcard.drawing import MARKS, hinted
         for name in MARKS:

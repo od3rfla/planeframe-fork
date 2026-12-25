@@ -23,6 +23,17 @@ class Craft:
     def __init__(self, ahead=0.0, behind=0.0):
         self.ahead, self.behind = ahead, behind
         self.length = self.LENGTH + ahead + behind
+        if min(ahead, behind) < 0:
+            self.body = [(self.tuck(s), y) for s, y in self.body]
+
+    def tuck(self, s):
+        """A shorter version loses some cabin. Anything drawn on the part that
+        goes moves to the cut, or the outline would double back on itself."""
+        front, rear = self.JOINTS
+        for joint, gone in ((front, self.ahead), (rear, self.behind)):
+            if joint + gone < s <= joint:
+                return joint + gone
+        return s
 
     def place(self, s):
         front, rear = self.JOINTS
@@ -739,7 +750,7 @@ class B747(FourEngined):
     BELLY = ((1.5, -1.0), (9.0, -1.9), (45.0, -1.9), (51.0, -1.2))
     BILLBOARD = (11.5, -.45, 2.4, (11.0, 2.6))
     TIP = 1.8
-    doors = ((9.0, 1.07, -.65, 1.28), (17.6, 1.07, -.65, 1.28), (57.5, 1.07, -.45, 1.45))
+    doors = ((9.0, 1.07, -.65, 1.28), (17.6, 1.07, -.65, 1.28), (57.5, 1.07, .25, 2.15))
     panes = (((4.42, 3.30), (4.92, 3.82), (5.30, 3.98), (5.28, 3.36)),
              ((5.42, 3.38), (5.44, 4.02), (6.00, 4.10), (6.42, 3.86), (6.36, 3.46)))
 
@@ -774,12 +785,12 @@ class B748(B747):
 
     LENGTH = 76.50
     WINDOWS = (9.5, 66.0, .508, .62, 1.0, .27)
-    UPPER = (8.6, 27.4, .508, 3.05, 3.42, .27)
+    UPPER = (9.4, 24.3, .508, 3.20, 3.58, .27)
     FIN_FRAME = ((76.4, 14.30), (68.75, 4.20), (63.55, 7.0))
     BELLY = ((1.5, -1.0), (9.0, -1.9), (50.0, -1.9), (57.0, -1.2))
     TIP = None
-    doors = ((9.0, 1.07, -.65, 1.28), (23.2, 1.07, -.65, 1.28), (35.0, 1.07, -.65, 1.28),
-             (46.6, 1.07, -.65, 1.28), (61.0, 1.07, -.45, 1.45))
+    doors = ((8.6, 1.07, -.65, 1.28), (22.2, 1.07, -.65, 1.28), (34.5, 1.07, -.65, 1.28),
+             (46.1, 1.07, -.65, 1.28), (60.8, 1.07, -.45, 1.45), (14.6, 1.0, 2.50, 4.30))
 
     HUMP = [(33.1, 4.32), (31.7, 4.58), (28.06, 4.96), (24.28, 5.16), (12.68, 5.14)]
     NOSE = [(10.08, 5.08), (6.74, 4.8), (5.98, 4.6), (5.16, 4.1), (4.28, 3.36), (1.14, 1.64),

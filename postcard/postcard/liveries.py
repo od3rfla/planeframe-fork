@@ -92,6 +92,19 @@ def _flag_tail(e, craft):
     e.only_on(craft.fin, fin_rows)
 
 
+def _above_wing(craft, front, aft, base, top):
+    """`base`, raised if need be so that a name from `front` to `aft` stands
+    clear of the wing and engines, as far as the roof allows."""
+    high = base
+    for part in (craft.wing, craft.nacelle, craft.OUTER["nacelle"] if craft.OUTER else ()):
+        ring = [(craft.place(s), y) for s, y in part]
+        for (a, ya), (b, yb) in zip(ring, ring[1:] + ring[:1]):
+            for n in range(9):
+                if front <= a + (b - a) * n / 8 <= aft:
+                    high = max(high, ya + (yb - ya) * n / 8 + .12)
+    return max(base, min(high, craft.crown - .14 * (craft.crown - craft.keel) - top))
+
+
 def american(e, craft, eagle=False):
     e.shape(craft.body, "silver")
     _flag_tail(e, craft)
@@ -101,7 +114,9 @@ def american(e, craft, eagle=False):
         front, base, tall, (s, y) = craft.BILLBOARD
         if e.k < CLOSE:                  # keep the letters clear of a big engine
             base = max(base, max(y for _, y in craft.nacelle) + .6)
-        aft = e.mark("american", front, base, tall * (.86 if e.k < CLOSE else .95),
+        cap = tall * (.86 if e.k < CLOSE else .95)
+        base = _above_wing(craft, front, front + MARKS["american"]["wide"] * cap, base, cap)
+        aft = e.mark("american", front, base, cap,
                      {"ink": "blue" if e.k < CLOSE else "slate"})
         e.hidden.append((0 if e.k < CLOSE else front - 2.6, aft + .4))
         size = 1.17 * tall
@@ -329,7 +344,8 @@ def alaska(e, craft):
 
     def bands():
         for back, color in ((0, "lime"), (.62, "sky"), (1.30, "azure"), (2.0, navy)):
-            edge = curve([(s + back, y) for s, y in front_edge], 6)
+            edge = [(craft.tuck(s), y) for s, y in
+                    curve([(s + back, y) for s, y in front_edge], 6)]
             e.shape([(99, 2.7)] + edge + [(99, -1.6)], color)
 
     def tail():
@@ -490,7 +506,8 @@ def _title(e, craft, name, ink, front, cap, base=None, role="ink", script=False)
         room = (craft.UPPER[3] if craft.UPPER else craft.crown) - craft.WINDOWS[4]
         return e.mark(name, front, craft.WINDOWS[4] + max(.12, (room - cap) * .35), cap,
                       {role: ink}, lift=True)
-    aft = e.mark(name, front, craft.keel + base * rise, cap, {role: ink}, script)
+    base = _above_wing(craft, front, front + MARKS[name]["wide"] * cap, craft.keel + base * rise, cap)
+    aft = e.mark(name, front, base, cap, {role: ink}, script)
     e.hidden.append((0, aft + .4))
     return aft
 
@@ -515,7 +532,7 @@ def british(e, craft):
                  script=True)
     e.hidden.append((0, aft + .3))
     if e.k < CLOSE:                      # a little larger, to stay readable
-        _title(e, craft, "british-airways", navy, .100, .205, .35)
+        _title(e, craft, "british-airways", navy, .100, .205 if craft.length > 60 else .165, .35)
     else:
         _title(e, craft, "british-airways", navy, .137, .16, .36)
     return navy
@@ -790,18 +807,26 @@ def emirates(e, craft):
 def air_china(e, craft):
     row = ((craft.WINDOWS[3] + craft.WINDOWS[4]) / 2 - craft.keel) / (craft.crown - craft.keel)
     navy = "blue" if e.k < CLOSE else "cobalt"
+    _band(e, craft, "silver", ((-.1, -.3), (1.1, -.3), (1.1, row), (-.1, row)))
     _band(e, craft, navy, ((-.1, row - .055), (1.1, row - .055), (1.1, row + .055), (-.1, row + .055)))
-    _band(e, craft, navy, ((-.1, row + .085), (1.1, row + .085), (1.1, row + .11), (-.1, row + .11)))
-    _emblem(e, craft, "phoenix", .52, (.36, .40), {"ink": "red"})
-    rise, base = craft.crown - craft.keel, craft.keel + (row + .145) * (craft.crown - craft.keel)
-    cap = .13 * rise
-    aft = e.mark("air-china", .215 * craft.length, base, cap, {"ink": "black"})
     if e.k >= CLOSE:
-        e.mark("air-china-hanzi", aft + .035 * craft.length, base, cap * 1.05, {"ink": "black"})
-        s = .165 * craft.length
-        e.shape([(s, base), (s + 1.5 * cap, base), (s + 1.5 * cap, base + cap), (s, base + cap)],
-                "red", fixed=True)
-        star = [(s + 1.2 * cap + cap * (.2 if n % 2 == 0 else .08) * math.sin(math.radians(n * 36)),
+        _band(e, craft, navy, ((-.1, row + .085), (1.1, row + .085), (1.1, row + .11),
+                              (-.1, row + .11)))
+    _emblem(e, craft, "phoenix", .55, (.41, .42), {"ink": "flag red"})
+    rise, base = craft.crown - craft.keel, craft.keel + (row + .143) * (craft.crown - craft.keel)
+    cap = .150 * rise if craft.UPPER else .165 * rise
+    if e.k < CLOSE:                      # larger, and without the row upstairs
+        cap, base = .235 * rise, base - .03 * rise
+        if craft.UPPER:
+            e.hidden.append((0, .33 * craft.length, craft.UPPER[3]))
+    aft = e.mark("air-china", .210 * craft.length, base, cap, {"ink": "black"})
+    if e.k >= CLOSE:
+        e.mark("air-china-hanzi", aft + .032 * craft.length, base, cap, {"ink": "black"})
+        s, cap = .147 * craft.length, .87 * cap
+        base += .1 * cap
+        e.shape([(s, base), (s + 1.8 * cap, base), (s + 1.8 * cap, base + cap), (s, base + cap)],
+                "flag red", fixed=True)
+        star = [(s + 1.45 * cap + cap * (.2 if n % 2 == 0 else .08) * math.sin(math.radians(n * 36)),
                  base + .7 * cap + cap * (.2 if n % 2 == 0 else .08) * math.cos(math.radians(n * 36)))
                 for n in range(10)]
         e.shape(star, "gold", fixed=True)
@@ -882,7 +907,13 @@ def singapore(e, craft):
         e.shape(_fin(craft, ((-.3, .04), (1.6, .15), (1.6, 1.2), (-.3, 1.2))), navy),
         e.shape(_fin(craft, ((-.3, .04), (.09, .04), (.13, 1.1), (-.3, 1.1))), "gold")))
     _emblem(e, craft, "silver-kris", .60, (.50, .42), {"ink": gold})
-    _title(e, craft, "singapore", navy, .149, .165 if e.k >= CLOSE else .20)
+    if craft.UPPER:
+        rise = craft.crown - craft.keel
+        cap = min(.165 * rise, .80 * (craft.UPPER[3] - craft.WINDOWS[4]) - .3)
+        e.mark("singapore", .149 * craft.length, craft.keel + (row + .10) * rise, cap, {"ink": navy},
+               lift=False)
+    else:
+        _title(e, craft, "singapore", navy, .149, .165 if e.k >= CLOSE else .20)
     return "white"
 
 
