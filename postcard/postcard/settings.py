@@ -24,12 +24,14 @@ DEFAULTS = {
     "theme": "auto",
     "screen": "eink",       # or "lcd": full color, and no waiting between pictures
     "lcd_model": "a",       # which start-up values it needs; see lcd.py
-    "lcd_turn": "upright",
+    "orientation": "portrait",
+    "turn": "upright",
 }
 SHOW = ("airliners", "all")
 THEMES = ("auto", "dawn", "day", "sunset", "night")
 SCREENS = ("eink", "lcd")
 LCD_MODELS = ("a", "b", "b2")
+ORIENTATIONS = ("portrait", "landscape")
 TURNS = ("upright", "flipped")
 WAYS = ("in", "out", "either")
 HOURS = (0, 1, 2, 3, 4, 6, 8, 12, 24)
@@ -84,7 +86,8 @@ def validate(raw):
     if None not in (out["min_ft"], out["max_ft"]) and out["min_ft"] >= out["max_ft"]:
         raise Invalid("Lowest height must be below highest height.")
     for key, allowed in (("show", SHOW), ("theme", THEMES), ("way", WAYS),
-                         ("screen", SCREENS), ("lcd_model", LCD_MODELS), ("lcd_turn", TURNS)):
+                         ("screen", SCREENS), ("lcd_model", LCD_MODELS), ("turn", TURNS),
+                         ("orientation", ORIENTATIONS)):
         value = raw.get(key, DEFAULTS[key])
         if value not in allowed:
             raise Invalid("Unknown choice for %s." % key)

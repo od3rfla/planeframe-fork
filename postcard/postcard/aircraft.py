@@ -4,11 +4,11 @@ import re
 from PIL import Image, ImageDraw
 
 from .drawing import CLOSE, LINE, ColorEasel, Easel, VectorEasel
-from .liveries import BRANDS, LIVERIES, brand_for, livery_for, plain
+from .liveries import BRANDS, LIVERIES, brand_for, livery_for, plain, sold_as
 from .shapes import FILE_NAMES, SHAPES
 
 __all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",
-           "draw_color",           "livery_for", "shape_for", "svg"]
+           "draw_color",           "livery_for", "shape_for", "sold_as", "svg"]
 
 
 def draw(kind, livery, wide, tilt, tail_paint="blue", edge=0):

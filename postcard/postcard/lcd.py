@@ -44,6 +44,8 @@ _GRAIN = bytes((0, 4, 1, 5, 6, 2, 7, 3, 1, 5, 0, 4, 7, 3, 6, 2))
 
 def to_565(picture):
     """RGB picture to the LCD's own bytes: 5 bits red, 6 green, 5 blue."""
+    if picture.size == (HEIGHT, WIDTH):  # wide: turn it onto its side
+        picture = picture.transpose(Image.ROTATE_90)
     if picture.size != (WIDTH, HEIGHT):
         raise ValueError("expected a %dx%d picture" % (WIDTH, HEIGHT))
     tile = Image.frombytes("L", (4, 4), _GRAIN)

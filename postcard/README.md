@@ -8,7 +8,7 @@ plugged into it: six-color e-ink, or a full-color LCD.
 
 The same postcards on an LCD:
 
-![Eight sample postcards in full color](sample-lcd.png)
+![Six sample postcards in full color, four tall and two wide](sample-lcd.png)
 
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
@@ -178,10 +178,13 @@ Under **Screen** on the control page, pick e-ink or LCD and save. The postcard
 on show is redrawn in the new style. Pick the one that is really plugged in,
 and unplug the Pi before swapping them.
 
+**Orientation** makes the postcard tall or wide on either screen, and **Which
+way up** turns it over to suit how the screen is mounted.
+
 If an LCD looks wrong:
 
 - **White, or colors like a photo negative:** try another **LCD model**.
-- **Upside down:** change **LCD direction**.
+- **Upside down:** change **Which way up**.
 
 Do not install the "LCD-show" driver that comes with these screens. The app
 talks to the LCD itself, and that driver takes over the same pins.
@@ -204,6 +207,20 @@ switched off, so a faint glow remains. Touch is not used.
 - **Lowest and highest height** use the plane's height at its closest point.
 - **Watch live** shows just the postcard and reloads itself, so a tablet or
   spare monitor can stand in for the screen.
+
+## What the postcard says
+
+1. The far end of the trip, in large letters
+2. The full route
+3. Airline, flight number, aircraft and height
+4. When the plane was there, in the time zone of the computer or Pi
+
+The flight number is the one on the ticket, such as AA1612, when the airline's
+code is known. Otherwise it is the plane's own callsign. If no route is known,
+the airline and aircraft take the first two lines.
+
+The data credits are on the control page and under **Watch live**. If you show
+the postcards to the public, keep those credits with them.
 
 ## How it behaves
 

@@ -31,6 +31,7 @@ def main():
     test.add_argument("--out", help="save the picture here instead")
     demo = sub.add_parser("demo", help="save sample postcards as image files")
     demo.add_argument("--out", default="demo")
+    demo.add_argument("--orientation", choices=("portrait", "landscape"), default="portrait")
     demo.add_argument("--screen", choices=("eink", "lcd"), default="eink")
     export = sub.add_parser("export", help="save the aircraft drawings as SVG and PNG")
     export.add_argument("--out", default="designs")
@@ -42,7 +43,7 @@ def main():
         for i, (plane, details) in enumerate(DEMO, 1):
             path = os.path.join(args.out, "postcard-%d.png" % i)
             draw = vivid.draw if args.screen == "lcd" else poster.draw_poster
-            draw(plane, details, count=23).convert("RGB").save(path)
+            draw(plane, details, layout=poster.LAYOUTS[args.orientation]).convert("RGB").save(path)
             print(path)
     elif args.command == "export":
         os.makedirs(args.out, exist_ok=True)

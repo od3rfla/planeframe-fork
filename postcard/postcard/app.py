@@ -136,24 +136,25 @@ class App:
 
     @staticmethod
     def _style(s):
-        return "eink" if s["screen"] == "eink" else "lcd %s %s" % (s["lcd_model"], s["lcd_turn"])
+        return " ".join((s["screen"], s["lcd_model"] if s["screen"] == "lcd" else "-",
+                         s["orientation"], s["turn"]))
 
-    def _paint(self, plane, details, count, s):
+    def _paint(self, plane, details, s):
         """Draw one postcard, put it on the screen, and keep a copy."""
-        words = plane, details, count, s["place"], s["theme"]
+        layout = poster.LAYOUTS[s["orientation"]]
         if s["screen"] == "lcd":
-            img = vivid.draw(*words)
+            img = vivid.draw(plane, details, s["place"], s["theme"], layout)
             frame = img.reduce(2)
         else:
-            img = poster.draw_poster(*words)
-            frame = poster.pack(img)
+            img = poster.draw_poster(plane, details, s["place"], s["theme"], layout)
+            frame = poster.pack(img, s["turn"] == "flipped")
         # Noted before the screen starts, so a crash cannot cause rapid redraws.
         self.store.put("last_refresh", self.clock())
         self._panel(s).show(frame)
         out = io.BytesIO()
         img.convert("RGB").save(out, "PNG")
         write_private(self.picture_path, out.getvalue())
-        self.store.put("last_shown", json.dumps([plane, details, count]))
+        self.store.put("last_shown", json.dumps([plane, details]))
         self.store.put("last_style", self._style(s))
         self.stale = self.dark = False
 
@@ -163,13 +164,13 @@ class App:
         if now < self.repaint_after:
             return False
         lcd_lost_it = s["screen"] == "lcd" and self.stale
-        if not lcd_lost_it and self.store.get("last_style", "eink") == self._style(s):
+        if not lcd_lost_it and self.store.get("last_style") == self._style(s):
             return False
         shown = self.store.get("last_shown")
         if not shown:
             return False
         self.repaint_after = now + 60    # if this fails, do not try again at once
-        self._paint(*json.loads(shown), s)
+        self._paint(*json.loads(shown)[:2], s)
         self.repaint_after = 0
         return True
 
@@ -235,9 +236,8 @@ class App:
                 self.not_before = now + max(RETRY_S, err.retry)
                 return False
             details = {}
-        count = self.store.count(s["show"], now - 86400, match)
         self.not_before = now + RETRY_S
-        self._paint(plane, details, count, s)
+        self._paint(plane, details, s)
         self.store.mark_drawn(plane["id"])
         self.store.put("last_draw", now)
         self.status = "Drew %s." % (plane["callsign"] or plane["reg"] or "a flight")

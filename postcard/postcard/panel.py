@@ -150,14 +150,14 @@ class Screens:
 
     def select(self, s):
         lcd = s["screen"] == "lcd"
-        key = ("lcd", s["lcd_model"], s["lcd_turn"]) if lcd else ("eink",)
+        key = ("lcd", s["lcd_model"], s["turn"]) if lcd else ("eink",)
         if key != self.key:
             if self.now:
                 self.now.release()
             self.key = self.now = None
             if lcd:
                 from .lcd import Lcd
-                self.now = Lcd(s["lcd_model"], s["lcd_turn"] == "flipped")
+                self.now = Lcd(s["lcd_model"], s["turn"] == "flipped")
             else:
                 self.now = Panel()
             self.key = key

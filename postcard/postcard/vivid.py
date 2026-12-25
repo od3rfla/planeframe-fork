@@ -1,7 +1,7 @@
 """The same postcard in full color, for an LCD, a phone or a laptop.
 
-Laid out in the e-ink poster's 400x600 units, so both stay in step, then
-painted at 640x960 with smooth edges. A 320x480 LCD shows it at half size.
+Uses the e-ink poster's layouts, so both stay in step, painted 1.6 times as
+large with smooth edges. A 320x480 LCD shows it at half size.
 """
 import math
 import random
@@ -10,10 +10,8 @@ import time
 from PIL import Image, ImageColor, ImageDraw
 
 from . import aircraft, poster
-from .source import CREDIT_SHORT
 
-WIDTH, HEIGHT = 640, 960
-F = WIDTH / poster.WIDTH                 # poster units to pixels
+F = 1.6                                  # layout units to pixels
 FINE = 2                                 # the picture is painted this much larger
 PAPER, INK = "#f6f1e4", "#1f1d22"
 
@@ -53,8 +51,8 @@ def accent_for(details, rng):
     return rng.choice(("#b3262e", "#1d4f91", "#23704b"))
 
 
-def draw(plane, details, count=0, place="Home", theme="auto"):
-    """Return a 640x960 full-color picture."""
+def draw(plane, details, place="Home", theme="auto", layout=poster.PORTRAIT):
+    """Return a full-color picture, 640x960 or 960x640."""
     hour = plane.get("hour")
     if hour is None:
         hour = time.localtime(plane.get("closest_at", time.time())).tm_hour
@@ -66,25 +64,25 @@ def draw(plane, details, count=0, place="Home", theme="auto"):
     sky, rays, sun_color, hills = THEMES[theme]
     accent = accent_for(details, rng)
     k = F * FINE
-    x0, y0, x1, y1 = poster.ART
+    x0, y0, x1, y1 = layout.art
 
     def at(x, y):
         return (x - x0) * k, (y - y0) * k
 
     art = _sky((round((x1 - x0) * k), round((y1 - y0) * k)), sky)
     d = ImageDraw.Draw(art)
-    sun = (rng.randint(150, 270), rng.randint(225, 265))
+    sun = (rng.randint(*layout.sun_x), rng.randint(*layout.sun_y))
     if theme == "night":
-        sun = (rng.choice((90, 310)), 92)
+        sun = (rng.choice(layout.moon_x), layout.moon_y)
         for _ in range(90):
-            x, y, r = rng.uniform(x0, x1), rng.uniform(y0, 320), rng.choice((.4, .5, .7, 1.0))
+            x, y, r = rng.uniform(x0, x1), rng.uniform(y0, layout.stars + 20), rng.choice((.4, .5, .7, 1.0))
             d.ellipse((*at(x - r, y - r), *at(x + r, y + r)),
                       fill=rng.choice(("#ffffff", "#cfdcf5", "#ffe9b0")))
-        halo, r = Image.new("L", art.size, 0), 74
+        halo, r = Image.new("L", art.size, 0), layout.moon_r * 1.85
         ImageDraw.Draw(halo).ellipse((*at(sun[0] - r, sun[1] - r), *at(sun[0] + r, sun[1] + r)),
                                      fill=26)
         art.paste(sun_color, (0, 0), halo)
-        moon = [at(*p) for p in _crescent(sun, 38)]
+        moon = [at(*p) for p in _crescent(sun, layout.moon_r - 2)]
         d.polygon(moon, fill=sun_color)
     else:
         beams = Image.new("L", art.size, 0)
@@ -95,16 +93,15 @@ def draw(plane, details, count=0, place="Home", theme="auto"):
             b.polygon([at(*sun), at(sun[0] + 700 * math.cos(a), sun[1] + 700 * math.sin(a)),
                        at(sun[0] + 700 * math.cos(c), sun[1] + 700 * math.sin(c))], fill=46)
         art.paste(rays, (0, 0), beams)
-        for r, strength in ((86, 60), (74, 90), (62, 255)):
+        for r, strength in ((layout.sun_r + 24, 60), (layout.sun_r + 12, 90), (layout.sun_r, 255)):
             disc = Image.new("L", art.size, 0)
             ImageDraw.Draw(disc).ellipse((*at(sun[0] - r, sun[1] - r),
                                           *at(sun[0] + r, sun[1] + r)), fill=strength)
             art.paste(sun_color, (0, 0), disc)
         cloud = _mix("#ffffff", sky[2], .12)
-        for x, y, size in ((rng.randint(70, 130), rng.randint(95, 125), 96),
-                           (rng.randint(300, 340), rng.randint(128, 146), 70)):
-            poster._cloud(d, *at(x, y), size * k, cloud)
-    for color, base, swing in zip(hills, (356, 384, 410), (26, 20, 14)):
+        for across, down, size in layout.clouds:
+            poster._cloud(d, *at(rng.randint(*across), rng.randint(*down)), size * k, cloud)
+    for color, (base, swing) in zip(hills, layout.far_hills):
         a, b, c = (rng.uniform(0, 6.3) for _ in range(3))
         ridge = [at(x, base - swing * (.55 * math.sin(3.1 * x / 400 + a)
                                        + .3 * math.sin(7.3 * x / 400 + b)
@@ -112,15 +109,15 @@ def draw(plane, details, count=0, place="Home", theme="auto"):
                  for x in range(x0, x1 + 4, 3)]
         d.polygon([at(x0, y1 + 4)] + ridge + [at(x1 + 4, y1 + 4)], fill=color)
 
-    _aircraft(art, plane, details, accent, "#e8edf7" if theme == "night" else INK, k)
+    _aircraft(art, plane, details, accent, "#e8edf7" if theme == "night" else INK, k, layout)
 
-    page = Image.new("RGB", (WIDTH, HEIGHT), PAPER)
+    page = Image.new("RGB", (round(layout.width * F), round(layout.height * F)), PAPER)
     small = art.resize((round((x1 - x0) * F), round((y1 - y0) * F)), Image.BOX)
     left, top = round(x0 * F), round(y0 * F)
     page.paste(small, (left, top))
     d = ImageDraw.Draw(page)
     d.rectangle((left, top, left + small.width - 1, top + small.height - 1), outline=INK, width=3)
-    _words(d, plane, poster.branded(plane, details), count, place, accent, left, top)
+    _words(d, plane, details, place, accent, left, top, layout)
     return page
 
 
@@ -135,52 +132,52 @@ def _crescent(center, r):
     return points
 
 
-def _aircraft(art, plane, details, accent, edge, k):
-    x0, y0 = poster.ART[:2]
+def _aircraft(art, plane, details, accent, edge, k, layout):
+    (x0, y0), (x, y, wide) = layout.art[:2], layout.plane
     shape = aircraft.shape_for(plane["type"])
     if shape:
         livery = aircraft.livery_for(plane["callsign"], aircraft.SHAPES[shape],
                                      details.get("sold_by", ""))
-        picture, mask = aircraft.draw_color(shape, livery, round(352 * k), poster.CLIMB, accent, edge)
+        picture, mask = aircraft.draw_color(shape, livery, round(wide * k), poster.CLIMB, accent, edge)
         box = mask.getbbox()
         picture, mask = picture.crop(box), mask.crop(box)
-        spot = (round((200 - x0) * k - picture.width / 2), round((226 - y0) * k - picture.height / 2))
+        spot = (round((x - x0) * k - picture.width / 2), round((y - y0) * k - picture.height / 2))
         return art.paste(picture, spot, mask)
     # The simpler stand-ins are drawn in ink numbers, then colored.
     own = 9
-    layer = Image.new("L", (round(poster.WIDTH * k), round(poster.HEIGHT * k)), 255)
+    layer = Image.new("L", (round(layout.width * k), round(layout.height * k)), 255)
     poster.stand_in(ImageDraw.Draw(layer), poster.kind_of(plane["type"], details.get("category", "")),
-                    own, k)
+                    own, layout, k)
     layer = layer.crop((round(x0 * k), round(y0 * k),
                         round(x0 * k) + art.width, round(y0 * k) + art.height))
     for ink, color in ((poster.BLACK, INK), (poster.WHITE, "#ffffff"), (own, accent)):
         art.paste(color, (0, 0), layer.point([255 if v == ink else 0 for v in range(256)]))
 
 
-def _words(d, plane, details, count, place, accent, left, top):
-    def put(text, y, name, size, smallest, color):
-        text, chosen = poster.fit(d, text, name, round(size * F), room, round(smallest * F))
-        d.text((mid, y * F), text, font=chosen, fill=color, anchor="mm")
-    room, mid = WIDTH - 32 * F, WIDTH / 2
+def _words(d, plane, details, place, accent, left, top, layout):
     label, chosen = poster.fit(d, ("Seen over " + place).upper(), poster.TITLE, round(22 * F), 330 * F)
     d.rectangle((left, top, left + d.textlength(label, font=chosen) + 20 * F, top + 28 * F), fill=INK)
     d.text((left + 10 * F, top + 15 * F), label, font=chosen, fill=PAPER, anchor="lm")
-    headline, line, about = poster.words(plane, details, count)
-    put(headline.upper(), 482, poster.TITLE, 92, 30, INK)
-    put(line.upper(), 531, poster.TEXT, 22, 13, accent)
-    put(about, 556, poster.TEXT, 18, 13, INK)
-    put(CREDIT_SHORT, 582, poster.TEXT, 13, 11, "#6b665c")
+    headline, line, facts = poster.words(plane, details)
+    for text, (y, size, smallest), name, color in (
+            (headline.upper(), layout.headline, poster.TITLE, INK),
+            (line.upper(), layout.line, poster.TEXT, accent),
+            (facts, layout.facts, poster.TEXT, INK),
+            (poster.stamp(plane), layout.stamp, poster.TEXT, "#6b665c")):
+        text, chosen = poster.fit(d, text, name, round(size * F), (layout.width - 32) * F,
+                                  round(smallest * F))
+        d.text((layout.width * F / 2, y * F), text, font=chosen, fill=color, anchor="mm")
 
 
 def test_pattern():
     """Bars with their names: proves the wiring, the colors and which way is up."""
-    img = Image.new("RGB", (WIDTH, HEIGHT))
+    img = Image.new("RGB", (640, 960))
     d = ImageDraw.Draw(img)
     bars = (("RED", "#ff0000"), ("GREEN", "#00ff00"), ("BLUE", "#0000ff"), ("YELLOW", "#ffff00"),
             ("WHITE", "#ffffff"), ("BLACK", "#000000"))
     for i, (name, color) in enumerate(bars):
-        d.rectangle((0, i * 160, WIDTH, i * 160 + 159), fill=color)
-        d.text((WIDTH // 2, i * 160 + 80), name, font=poster.font(poster.TITLE, 80), anchor="mm",
+        d.rectangle((0, i * 160, 640, i * 160 + 159), fill=color)
+        d.text((320, i * 160 + 80), name, font=poster.font(poster.TITLE, 80), anchor="mm",
                fill="#ffffff" if name in ("RED", "BLUE", "BLACK") else "#000000")
     d.text((20, 14), "TOP LEFT", font=poster.font(poster.TITLE, 44), fill="#ffffff")
     return img
