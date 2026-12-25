@@ -5,8 +5,8 @@ const DAYS = 180, text = new TextEncoder();
 
 export const ready = (env) => typeof env.INVITE === "string" && env.INVITE.length >= 16;
 
-async function key(env) {
-  return crypto.subtle.importKey("raw", text.encode("postcard cookie " + env.INVITE),
+async function key(env, use = "cookie") {
+  return crypto.subtle.importKey("raw", text.encode(`postcard ${use} ` + env.INVITE),
                                  {name: "HMAC", hash: "SHA-256"}, false, ["sign", "verify"]);
 }
 
@@ -34,4 +34,19 @@ export async function admitted(env, header, now = Date.now()) {
   if (!match || Number(match[1]) * 1000 < now) { return false; }
   const sign = Uint8Array.from(match[2].match(/../g), (b) => parseInt(b, 16));
   return crypto.subtle.verify("HMAC", await key(env), sign, text.encode(match[1]));
+}
+
+// A feed key lets one computer send planes for one rounded spot, and no more.
+const FEED_DAYS = 180;
+
+export async function feedKey(env, lat, lon, now = Date.now()) {
+  const what = `${lat}_${lon}_${Math.floor(now / 1000) + FEED_DAYS * 86400}`;
+  return what + "_" + hex(await crypto.subtle.sign("HMAC", await key(env, "feed"), text.encode(what))).slice(0, 40);
+}
+
+export async function feedSpot(env, given, now = Date.now()) {
+  const match = /^((-?\d{1,2}(?:\.\d)?)_(-?\d{1,3}(?:\.\d)?)_(\d{10,12}))_([0-9a-f]{40})$/.exec(given);
+  if (!match || Number(match[4]) * 1000 < now) { return null; }
+  const sign = hex(await crypto.subtle.sign("HMAC", await key(env, "feed"), text.encode(match[1]))).slice(0, 40);
+  return await same(sign, match[5]) ? {lat: Number(match[2]), lon: Number(match[3])} : null;
 }

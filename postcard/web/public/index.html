@@ -28,6 +28,24 @@
     </div>
     <p id="setup-note" class="note bad" role="alert" hidden></p>
     <button id="setup-done" class="quiet" hidden>Done</button>
+    <button id="feed-link" class="quiet" hidden>Use my own flight feed</button>
+  </section>
+
+  <section id="feed" class="card" hidden>
+    <h2 id="feed-title">Start your flight feed</h2>
+    <p>Your own computer fetches the planes and passes them here. There is nothing to install.</p>
+    <p id="feed-phone" class="note" hidden>Open this page on a computer for this part. Once it is running, your phone shows the planes too.</p>
+    <div class="row"><button id="feed-mac" class="second">Mac</button><button id="feed-win" class="second">Windows</button></div>
+    <ol>
+      <li id="feed-open"></li>
+      <li>Paste this and press Return:
+        <pre id="feed-command"></pre>
+        <button id="feed-copy">Copy</button></li>
+      <li>Leave that window open. Planes show up here within half a minute.</li>
+    </ol>
+    <p class="soft">What it does: every 20 seconds it asks adsb.fi for planes near <span id="feed-spot"></span> and sends the list to this page. It reads nothing on your computer. To stop, close the window.</p>
+    <p id="feed-status" class="soft" role="status"></p>
+    <button id="feed-close" class="quiet">Close</button>
   </section>
 
   <div id="live" class="cols" hidden>
@@ -47,7 +65,7 @@
     </section>
   </div>
   <footer>
-    <a href="https://adsb.fi/" rel="noreferrer">Live flight data: adsb.fi, for personal non-commercial use</a><br>
+    Live flight data: <a href="https://adsb.fi/" rel="noreferrer">adsb.fi</a> (personal, non-commercial use), <a href="https://adsb.lol/" rel="noreferrer">adsb.lol</a> (ODbL 1.0) and <a href="https://flightportrait.com/network" rel="noreferrer">FlightPortrait</a> (CC BY-NC 4.0)<br>
     <a href="https://flightportrait.com/network" rel="noreferrer">Routes: (c) FlightPortrait network feeders and credited sources, ODbL 1.0</a><br>
     Airline names and logos belong to their owners.
   </footer>

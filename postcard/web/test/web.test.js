@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
 import {Memory, Rules, badge, choose, follow, overhead} from "../public/brain.js";
-import {clean, details, distance, knownRoutes, planes, soldBy} from "../src/flights.js";
-import {COOKIE, admitted, opens, pass, ready} from "../src/gate.js";
+import {LIVE, clean, details, distance, knownRoutes, planes, soldBy} from "../src/flights.js";
+import {COOKIE, admitted, feedKey, feedSpot, opens, pass, ready} from "../src/gate.js";
 
 const data = JSON.parse(readFileSync(new URL("../src/data.json", import.meta.url)));
 const rules = new Rules(data), INVITE = "a-long-enough-invite";
@@ -94,4 +94,19 @@ test("nothing is a first on a new device", () => {
   const memory = new Memory(rules);
   assert.equal(memory.meet(plane("aaaaaa", "BAW6", "A35K"), T), "");
   assert.equal(memory.meet(plane("aaaaab", "QTR6", "A359"), T + 4 * 86400), "", "too few flights to know");
+});
+
+test("only a rounded spot is ever asked about", () => {
+  for (const {url} of LIVE) { assert.match(url(1.4, 103.8, 35), /^https:\/\/[a-z.]+\/[a-z0-9/]+\/1\.4\/(lon\/)?103\.8\/(dist\/)?35$/); }
+});
+
+test("a feed key works for its own spot only", async () => {
+  const env = {INVITE}, key = await feedKey(env, 1.4, -103.8);
+  assert.deepEqual(await feedSpot(env, key), {lat: 1.4, lon: -103.8});
+  for (const bad of ["", "x", key.replace("1.4", "1.5"), key.slice(0, -1) + (key.endsWith("0") ? "1" : "0"), key + "0"]) {
+    assert.equal(await feedSpot(env, bad), null);
+  }
+  assert.equal(await feedSpot({INVITE: "another-long-invite"}, key), null);
+  assert.equal(await feedSpot(env, key, Date.now() + 181 * 86400000), null);
+  assert.ok(!await admitted(env, `${COOKIE}=${key.split("_").slice(2).join(".")}`), "and is not a pass");
 });

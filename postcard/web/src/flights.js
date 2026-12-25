@@ -3,7 +3,12 @@
 import data from "./data.json" with {type: "json"};
 
 const LOW_FT = 6000, NEAR_NM = 45, NAMES = "https://data.flightportrait.com";
-export const LIVE = "https://opendata.adsb.fi/api/v3/lat/";
+// Where the Worker looks when nobody nearby is running a feed. adsb.lol allows
+// 500 requests a day for each address. FlightPortrait hears fewer places.
+export const LIVE = [
+  {name: "adsb.lol", url: (lat, lon, r) => `https://api.adsb.lol/v2/point/${lat}/${lon}/${r}`},
+  {name: "FlightPortrait", url: (lat, lon, r) => `${NAMES}/v2/point/${lat}/${lon}/${r}`},
+];
 
 export function clean(value, limit = 40) {
   if (typeof value !== "string") { return ""; }

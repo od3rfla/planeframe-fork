@@ -2,14 +2,16 @@
 // and fetches flights for everyone through one polite queue.
 import {DurableObject} from "cloudflare:workers";
 import {LIVE, airport, details, distance, planes} from "./flights.js";
-import {admitted, opens, pass, ready} from "./gate.js";
+import {admitted, feedKey, feedSpot, opens, pass, ready} from "./gate.js";
 
 const RADIUS_NM = 35;                    // always the same, so neighbors share an answer
-const FRESH_MS = 15000;                  // how long one look at the sky lasts
-const GAP_MS = 1200;                     // adsb.fi allows one request a second
+const FRESH_MS = 28000;                  // how long one look at the sky lasts
+const GAP_MS = 1200;                     // the sources are free: about one request a second
 const MAX_WAITING = 20;
 const LOOKUPS = 35;                      // to the names service, for each request
 const AT_ONCE = 5, PATIENCE_MS = 4000;    // look several up together, and send what is ready
+const FEED_MS = 75000, FEED_GAP_MS = 8000;       // a feed counts as live this long; no faster than this
+const FEED_NM = 10;                      // a feed also serves people this close to its spot
 const MAX_BODY = 3 * 1024 * 1024;
 const OPEN = new Set(["/join", "/join.js", "/style.css", "/icon.svg"]);
 const SAFE = {
@@ -48,16 +50,21 @@ export default {
       return await opens(env, code)
         ? reply(null, 204, {"Set-Cookie": await pass(env)}) : json({error: "That invite does not work."}, 403);
     }
+    if (path.startsWith("/api/feed/") && request.method === "POST") {
+      return receive(env, request, path.slice("/api/feed/".length));
+    }
     if (request.method !== "GET" && request.method !== "HEAD") { return reply("", 405); }
     if (OPEN.has(path)) { return asset(env, request, path === "/join" ? "/join.html" : path); }
     if (!await admitted(env, request.headers.get("Cookie"))) {
       return path === "/" ? reply(null, 302, {Location: "/join"}) : reply("", 401);
     }
-    if (path === "/api/sky") {
+    if (path === "/api/sky" || path === "/api/feed-key") {
       const lat = Number(url.searchParams.get("lat") || NaN), lon = Number(url.searchParams.get("lon") || NaN);
       if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) { return json({error: "Where?"}, 400); }
       // Only a spot rounded to a tenth of a degree goes any further.
-      return answer(env, "sky", Number(lat.toFixed(1)), Number(lon.toFixed(1)));
+      const spot = [Number(lat.toFixed(1)), Number(lon.toFixed(1))];
+      return path === "/api/sky" ? answer(env, "sky", ...spot)
+        : json({key: await feedKey(env, ...spot), lat: spot[0], lon: spot[1], radius: RADIUS_NM});
     }
     if (path === "/api/airport") {
       const code = (url.searchParams.get("code") || "").toUpperCase();
@@ -66,6 +73,25 @@ export default {
     return asset(env, request, path);
   },
 };
+
+// Planes sent by a friend's own computer. The reply is plain words, because it
+// shows up in their Terminal window.
+async function receive(env, request, key) {
+  const say = (words, status) => reply(words + "\n", status, {"Content-Type": "text/plain"});
+  const spot = await feedSpot(env, key);
+  if (!spot) { return say("This command is out of date. Copy a new one from the website.", 403); }
+  if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) { return say("Too much at once.", 413); }
+  let list;
+  try {
+    const body = await request.text();
+    if (body.length > MAX_BODY) { return say("Too much at once.", 413); }
+    list = planes(JSON.parse(body)).slice(0, 400);
+  } catch {
+    return say("No flight data came through this time. Trying again shortly.", 400);
+  }
+  await env.SKY.get(env.SKY.idFromName("sky")).feed(spot.lat, spot.lon, list);
+  return say(`Sent ${list.length} plane${list.length === 1 ? "" : "s"}. Leave this window open.`, 200);
+}
 
 async function answer(env, what, ...args) {
   try {
@@ -81,11 +107,12 @@ export class Sky extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.skies = new Map();              // rounded spot -> {at, promise}
+    this.feeds = new Map();              // rounded spot -> {at, lat, lon, list}
     this.names = new Map();              // address -> {until, value}
     this.known = new Map();              // plane + callsign + spot -> {at, value}
     this.line = Promise.resolve();
     this.waiting = 0;
-    this.pausedUntil = 0;
+    this.paused = new Map();             // source -> until when, after it says no
   }
 
   async get(url) {
@@ -94,7 +121,8 @@ export class Sky extends DurableObject {
     if (got.status === 404) { return null; }
     if (!got.ok) {
       const error = new Error("HTTP " + got.status);
-      error.retry = Math.min(3600, Math.max(30, Number(got.headers.get("Retry-After")) || 60));
+      error.retry = Math.min(3600, Math.max(30, Number(got.headers.get("Retry-After"))
+        || Number(got.headers.get("X-RateLimit-Reset")) || 60));
       throw error;
     }
     const body = await got.text();
@@ -104,18 +132,29 @@ export class Sky extends DurableObject {
     return value;
   }
 
-  // Live requests go out one at a time with a pause after each.
-  live(url) {
-    if (this.waiting >= MAX_WAITING || Date.now() < this.pausedUntil) {
-      return Promise.reject(new Error("busy"));
+  // The first source that answers. One that says no is left alone for a while.
+  async first(lat, lon) {
+    const why = [];
+    for (const {name, url} of LIVE) {
+      if (Date.now() < (this.paused.get(name) || 0)) { why.push(name + " is resting"); continue; }
+      try {
+        return {source: name, list: planes(await this.get(url(lat, lon, RADIUS_NM)) || {})};
+      } catch (error) {
+        why.push(`${name}: ${/^HTTP \d+$/.test(error.message) ? error.message : "no answer"}`);
+        // A plain refusal is an answer: do not keep asking.
+        this.paused.set(name, Date.now() + (error.message === "HTTP 403" ? 3600 : error.retry || 30) * 1000);
+      }
     }
+    throw new Error(why.join(", "));
+  }
+
+  // Looks at the sky go out one at a time with a pause after each.
+  look(lat, lon) {
+    if (this.waiting >= MAX_WAITING) { return Promise.reject(new Error("too many visitors at once")); }
     this.waiting++;
     const turn = this.line.then(async () => {
       try {
-        return await this.get(url);
-      } catch (error) {
-        if (error.retry) { this.pausedUntil = Date.now() + error.retry * 1000; }
-        throw error;
+        return await this.first(lat, lon);
       } finally {
         this.waiting--;
       }
@@ -138,20 +177,37 @@ export class Sky extends DurableObject {
     };
   }
 
+  feed(lat, lon, list) {
+    const spot = lat + "," + lon, now = Date.now(), held = this.feeds.get(spot);
+    if (held && now - held.at < FEED_GAP_MS) { return; }
+    for (const [old, {at}] of this.feeds) { if (now - at > FEED_MS) { this.feeds.delete(old); } }
+    if (this.feeds.size < 200 || held) { this.feeds.set(spot, {at: now, lat, lon, list}); }
+  }
+
+  // The nearest live feed that still covers this spot, or null.
+  fed(lat, lon, now) {
+    let best = null, least = FEED_NM;
+    for (const feed of this.feeds.values()) {
+      const away = distance(lat, lon, feed.lat, feed.lon);
+      if (now - feed.at < FEED_MS && away <= least) { [best, least] = [feed, away]; }
+    }
+    return best;
+  }
+
   async sky(lat, lon) {
-    const spot = lat + "," + lon, now = Date.now();
-    let look = this.skies.get(spot);
-    if (!look || now - look.at > FRESH_MS) {
+    const spot = lat + "," + lon, now = Date.now(), feed = this.fed(lat, lon, now);
+    let look = feed ? {at: feed.at, promise: Promise.resolve({source: "feed", list: feed.list})} : this.skies.get(spot);
+    if (!feed && (!look || now - look.at > FRESH_MS)) {
       if (this.skies.size > 200) { this.skies.clear(); }
-      look = {at: now, promise: this.live(`${LIVE}${lat}/lon/${lon}/dist/${RADIUS_NM}`).then((r) => planes(r || {}))};
+      look = {at: now, promise: this.look(lat, lon)};
       this.skies.set(spot, look);
       look.promise.catch(() => { if (this.skies.get(spot) === look) { this.skies.delete(spot); } });
     }
-    let list;
+    let list, source;
     try {
-      list = await look.promise;
-    } catch {
-      return {status: 503, body: {error: "Flight data is busy. It will try again shortly."}};
+      ({list, source} = await look.promise);
+    } catch (error) {
+      return {status: 503, body: {error: "No flight data yet.", why: error.message}};
     }
     const airline = (p) => /^[A-Z]{3}\d/.test(p.callsign), away = (p) => distance(lat, lon, p.lat, p.lon);
     list = [...list].sort((a, b) => airline(b) - airline(a) || away(a) - away(b)).slice(0, 80);
@@ -172,7 +228,7 @@ export class Sky extends DurableObject {
     await Promise.all(Array.from({length: AT_ONCE}, worker));
     const more = list.some(old);
     const out = list.map((plane) => ({...plane, details: (this.known.get(id(plane)) || {}).value || null}));
-    return {status: 200, body: {at: look.at, more, planes: out}};
+    return {status: 200, body: {at: look.at, source, more, planes: out}};
   }
 
   async port(code) {

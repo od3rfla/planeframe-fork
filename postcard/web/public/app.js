@@ -3,7 +3,7 @@ import {HOLD_S, Memory, Rules, badge, choose, follow, overhead} from "./brain.js
 import {draw} from "./draw.js";
 
 const MILE = .868976;                    // in nautical miles
-const $ = (id) => document.getElementById(id), POLL_MS = 20000;
+const $ = (id) => document.getElementById(id), POLL_MS = 30000;
 const now = () => Math.floor(Date.now() / 1000);
 const store = {
   get(key, other) { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } },
@@ -18,9 +18,10 @@ const isWide = () => settings.wide ?? innerWidth > innerHeight;
 // -- where you are
 function setup(open) {
   $("setup").hidden = !open;
-  $("live").hidden = settings.lat === null;
+  $("live").hidden = settings.lat === null || (feedOpen && !flights.size);
   $("place-button").hidden = open || settings.lat === null;
   $("setup-done").hidden = settings.lat === null;
+  $("feed-link").hidden = settings.lat === null;
   $("place-button").textContent = `Over ${settings.place}`;
   $("place").value = settings.place === "Home" ? "" : settings.place;
   $("place").placeholder = "Home";
@@ -36,6 +37,7 @@ function settle(lat, lon) {
   Object.assign(settings, {lat, lon});
   save(); complain(""); setup(false);
   [flights, shown, best] = [new Map(), null, null];
+  feedWanted = true; closeFeed();
   look();
 }
 
@@ -65,6 +67,59 @@ $("radius").addEventListener("change", () => { settings.radius = Number($("radiu
 $("place-button").addEventListener("click", () => setup(true));
 $("setup-done").addEventListener("click", () => setup(false));
 
+// -- a feed from this person's own computer
+const WINDOWS = /Windows/.test(navigator.userAgent), PHONE = /Android|iPhone|iPad/.test(navigator.userAgent)
+  || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+let feedOpen = false, feedWanted = true;
+
+function command(windows, site, {key, lat, lon, radius}) {
+  const from = `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radius}`, to = `${site}/api/feed/${key}`;
+  return windows
+    ? `while(1){curl.exe -sfA flight-postcard -o "$env:TEMP\\sky.json" "${from}"; if($?){curl.exe -sX POST --data-binary "@$env:TEMP\\sky.json" "${to}"}; sleep 20}`
+    : `while :; do curl -sfA flight-postcard "${from}" | curl -sX POST --data-binary @- "${to}"; sleep 20; done`;
+}
+
+async function openFeed(windows = WINDOWS) {
+  feedOpen = true;
+  $("feed").hidden = false;
+  $("feed-phone").hidden = !PHONE;
+  $("feed-mac").setAttribute("aria-pressed", String(!windows));
+  $("feed-win").setAttribute("aria-pressed", String(windows));
+  $("feed-open").textContent = windows ? "Click Start, type PowerShell, and open it." : "Press Command and Space, type Terminal, and press Return.";
+  try {
+    const reply = await fetch(`/api/feed-key?lat=${settings.lat.toFixed(1)}&lon=${settings.lon.toFixed(1)}`);
+    if (!reply.ok) { throw new Error(); }
+    const got = await reply.json();
+    $("feed-command").textContent = command(windows, location.origin, got);
+    $("feed-spot").textContent = `${got.lat}, ${got.lon} (rounded)`;
+  } catch { $("feed-status").textContent = "The command could not be made. Reload the page to try again."; }
+}
+function closeFeed() { feedOpen = false; $("feed").hidden = true; $("live").hidden = settings.lat === null; }
+
+$("feed-mac").addEventListener("click", () => openFeed(false));
+$("feed-win").addEventListener("click", () => openFeed(true));
+$("feed-close").addEventListener("click", () => { feedWanted = false; closeFeed(); });
+$("feed-link").addEventListener("click", () => { feedWanted = true; setup(false); openFeed(); });
+$("feed-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("feed-command").textContent);
+    $("feed-copy").textContent = "Copied";
+    setTimeout(() => { $("feed-copy").textContent = "Copy"; }, 2000);
+  } catch { getSelection().selectAllChildren($("feed-command")); }
+});
+
+// Offers the feed when the site has nothing better, and says when it is working.
+function minding(source) {
+  if (source === "feed") {
+    if (feedOpen) { closeFeed(); }
+  } else if (feedWanted && !feedOpen && source !== "adsb.lol") {
+    openFeed();
+  }
+  $("feed-status").textContent = source === "FlightPortrait" ? "Showing a backup source for now. It misses many planes."
+    : source ? "" : "Waiting for your computer...";
+  $("live").hidden = !source && !flights.size && feedOpen;
+}
+
 // -- the sky
 async function look() {
   clearTimeout(timer);
@@ -76,6 +131,8 @@ async function look() {
     const reply = await fetch(`/api/sky?lat=${settings.lat.toFixed(1)}&lon=${settings.lon.toFixed(1)}`);
     if (reply.status === 401) { location.replace("/join"); return; }
     const sky = await reply.json();
+    minding(reply.ok ? sky.source : "");
+    if (feedOpen) { wait = 8000; }
     if (!reply.ok) { throw new Error(sky.error); }
     const t = lastLook = now();
     flights = follow(flights, sky.planes, settings, settings.radius * MILE, t);
@@ -84,14 +141,15 @@ async function look() {
     }
     remember(t);
     store.put("memory", memory.box);
+    if (sky.source === "feed") { wait = 15000; }
     if (sky.more) { wait = 6000; }
     list();
     await next();
-    $("status").textContent = `Checked at ${new Date().toLocaleTimeString()}.`;
+    $("status").textContent = `Checked at ${new Date().toLocaleTimeString()}${sky.source === "feed" ? ", from your feed" : ""}.`;
   } catch (error) {
     $("status").textContent = error.message && !/fetch|JSON/i.test(error.message)
       ? error.message : "Flight data is out of reach. It will try again.";
-    wait = 45000;
+    wait = feedOpen ? 8000 : 45000;
   } finally {
     busy = false;
     timer = setTimeout(look, wait);

@@ -32,3 +32,6 @@ button.quiet{background:none;border-color:transparent;color:var(--blue);padding:
 .tag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;font-size:12px;font-style:normal;
 font-weight:700;background:#f3d98a;color:#4a3800}.tag.on{background:var(--red);color:#fff}
 footer{font-size:13px;color:var(--soft);margin-top:32px}
+ol{padding-left:22px}ol li{margin:0 0 12px}
+pre{margin:8px 0;padding:12px;background:#1c1b1e;color:#f4f0e3;border-radius:6px;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+button[aria-pressed=true]{background:var(--blue);color:#fff}
