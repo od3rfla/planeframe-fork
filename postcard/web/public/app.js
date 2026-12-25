@@ -250,7 +250,7 @@ function caption() {
 
 function redrawLabel() {
   $("look").textContent = settings.look === "ink" ? "Color look" : "E-ink look";
-  $("turn").textContent = isWide() ? "Make it tall" : "Make it wide";
+  $("turn").textContent = isWide() ? "Portrait" : "Landscape";
 }
 
 async function redraw() {
