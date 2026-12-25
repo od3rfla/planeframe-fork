@@ -3,17 +3,22 @@ import re
 
 from PIL import Image, ImageDraw
 
-from .drawing import BIG, CLOSE, LINE, Easel, VectorEasel
-from .liveries import BRANDS, LIVERIES, brand_for, livery_for, plain
+from .drawing import CLOSE, LINE, ColorEasel, Easel, VectorEasel
+from .liveries import BRANDS, LIVERIES, brand_for, livery_for, plain, sold_as
 from .shapes import FILE_NAMES, SHAPES
 
 __all__ = ["BRANDS", "CLOSE", "FILE_NAMES", "LIVERIES", "SHAPES", "brand_for", "designs", "draw",
-           "livery_for", "shape_for", "svg"]
+           "draw_color",           "livery_for", "shape_for", "sold_as", "svg"]
 
 
 def draw(kind, livery, wide, tilt, tail_paint="blue", edge=0):
     """Panel inks and a mask, `wide` pixels from nose to tail."""
     return _paint(Easel(SHAPES[kind], wide, tilt), livery, tail_paint).finish(edge)
+
+
+def draw_color(kind, livery, wide, tilt, accent, edge):
+    """Full color and a mask, for a screen that has it."""
+    return _paint(ColorEasel(SHAPES[kind], wide, tilt, accent), livery, "accent").finish(edge)
 
 
 def svg(kind, livery, tail_paint="white"):
@@ -50,7 +55,7 @@ def _paint(e, livery, tail_paint):
     e.shape(craft.fin, "white")
     e.shape(craft.body, "white")
     dress = LIVERIES[livery][0] if livery else plain(tail_paint)
-    if isinstance(e, VectorEasel):       # its outline goes under wing and engine
+    if e.outlined:       # its outline goes under wing and engine
         engine = dress(e, craft)
         for edge in (craft.fin, craft.body):
             e.line(edge + edge[:1], "dark", 3)
@@ -105,7 +110,7 @@ def _openings(e, craft):
             continue
         outline = [e.at(*p) for p in part + part[:1]]
         pen.polygon(outline, fill=255)
-        pen.line(outline, fill=255, width=round(3.4 * BIG), joint="curve")
+        pen.line(outline, fill=255, width=round(3.4 * e.big), joint="curve")
     for s, low, high, wide in craft.window_spots():
         if any(a < s < b for a, b in e.hidden):
             continue

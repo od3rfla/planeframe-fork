@@ -1,11 +1,14 @@
 """Ties it together: listen for flights, decide when to draw, draw."""
 import io
+import json
 import logging
 import os
 import threading
 import time
 
-from . import poster
+from PIL import Image
+
+from . import lcd, poster, vivid
 from .settings import Settings, write_private
 from .source import FlightSource, Unavailable, uses_airport
 from .store import Store
@@ -16,6 +19,8 @@ LISTEN_EVERY_S = 60
 LIVE_LISTEN_S = 20              # live mode looks more often, to catch planes passing
 LIVE_REDRAW_S = 120
 MIN_REDRAW_S = 180              # what Waveshare asks for; holds whoever is asking
+LCD_REST_S = 3                  # an LCD does not mind being redrawn
+AWAKE_S = 600                   # how long an LCD stays lit when asked in quiet hours
 OVERHEAD_NM = 2.5
 LOOKUPS = 4                     # new flight numbers looked up at a time
 RETRY_S = 600
@@ -40,6 +45,8 @@ class App:
         self.stop = threading.Event()
         self.changed = threading.Event()     # new settings: look again soon
         self.not_before = 0
+        self.dark, self.awake_until = False, 0       # an LCD goes black in quiet hours
+        self.stale, self.repaint_after = True, 0     # an LCD forgets when power is lost
         self.port = None                     # (as typed, usual code, position)
 
     def has_picture(self):
@@ -111,12 +118,73 @@ class App:
         gone = self.clock() - float(self.store.get(what, "0"))
         return gone if gone >= 0 else 1e9    # the clock jumped back: ignore
 
+    def _rest(self, s):
+        return LCD_REST_S if s["screen"] == "lcd" else self.rest
+
     def request_draw(self):
-        wait = self.rest - self._since("last_refresh")
+        s = self.settings.load()
+        wait = self._rest(s) - self._since("last_refresh")
         self.wanted.set()
         if wait > 0:
             return "Will draw in about %d seconds, to be gentle on the screen." % (wait + 1)
-        return "Drawing now. A real screen takes about half a minute."
+        return "Drawing now." if s["screen"] == "lcd" else \
+            "Drawing now. A real screen takes about half a minute."
+
+    def _panel(self, s):
+        select = getattr(self.panel, "select", None)
+        return select(s) if select else self.panel
+
+    @staticmethod
+    def _style(s):
+        return " ".join((s["screen"], s["lcd_model"] if s["screen"] == "lcd" else "-",
+                         s["orientation"], s["turn"]))
+
+    def _paint(self, plane, details, s):
+        """Draw one postcard, put it on the screen, and keep a copy."""
+        layout = poster.LAYOUTS[s["orientation"]]
+        if s["screen"] == "lcd":
+            img = vivid.draw(plane, details, s["place"], s["theme"], layout)
+            frame = img.reduce(2)
+        else:
+            img = poster.draw_poster(plane, details, s["place"], s["theme"], layout)
+            frame = poster.pack(img, s["turn"] == "flipped")
+        # Noted before the screen starts, so a crash cannot cause rapid redraws.
+        self.store.put("last_refresh", self.clock())
+        self._panel(s).show(frame)
+        out = io.BytesIO()
+        img.convert("RGB").save(out, "PNG")
+        write_private(self.picture_path, out.getvalue())
+        self.store.put("last_shown", json.dumps([plane, details]))
+        self.store.put("last_style", self._style(s))
+        self.stale = self.dark = False
+
+    def _repaint(self, s, now):
+        """Show the current postcard again: after switching screens, or when an
+        LCD has been off. True if it did."""
+        if now < self.repaint_after:
+            return False
+        lcd_lost_it = s["screen"] == "lcd" and self.stale
+        if not lcd_lost_it and self.store.get("last_style") == self._style(s):
+            return False
+        shown = self.store.get("last_shown")
+        if not shown:
+            return False
+        self.repaint_after = now + 60    # if this fails, do not try again at once
+        self._paint(*json.loads(shown)[:2], s)
+        self.repaint_after = 0
+        return True
+
+    def _sleeping(self, s, now):
+        """An LCD goes black in quiet hours. True while it is."""
+        if s["screen"] != "lcd" or self.wanted.is_set() or now < self.awake_until \
+                or not in_quiet_hours(time.localtime(now).tm_hour, s["quiet_from"], s["quiet_to"]):
+            if self.dark:
+                self.dark, self.stale = False, True
+            return False
+        if not self.dark:
+            self.dark = True
+            self._panel(s).show(Image.new("RGB", (lcd.WIDTH, lcd.HEIGHT)))
+        return True
 
     def _passing(self, s, now):
         """Live mode: the latest matching plane that is overhead, or has just
@@ -134,8 +202,12 @@ class App:
         """Draw when asked or when it is time. True if the screen changed."""
         now, s = self.clock(), self.settings.load()
         asked, live = self.wanted.is_set(), not s["hours_between"]
-        if self._since("last_refresh") < self.rest:
+        if self._since("last_refresh") < self._rest(s) or self._sleeping(s, now):
             return False
+        if asked:
+            self.awake_until = now + AWAKE_S
+        elif self._repaint(s, now):
+            return True
         if not asked:
             hour = time.localtime(now).tm_hour
             if in_quiet_hours(hour, s["quiet_from"], s["quiet_to"]):
@@ -164,15 +236,8 @@ class App:
                 self.not_before = now + max(RETRY_S, err.retry)
                 return False
             details = {}
-        count = self.store.count(s["show"], now - 86400, match)
-        img = poster.draw_poster(plane, details, count, s["place"], s["theme"])
         self.not_before = now + RETRY_S
-        # Noted before the screen starts, so a crash cannot cause rapid redraws.
-        self.store.put("last_refresh", now)
-        self.panel.show(poster.pack(img))
-        out = io.BytesIO()
-        img.convert("RGB").save(out, "PNG")
-        write_private(self.picture_path, out.getvalue())
+        self._paint(plane, details, s)
         self.store.mark_drawn(plane["id"])
         self.store.put("last_draw", now)
         self.status = "Drew %s." % (plane["callsign"] or plane["reg"] or "a flight")

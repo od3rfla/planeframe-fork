@@ -11,13 +11,13 @@ import os
 import random
 import re
 import time
+from collections import namedtuple
 
 from PIL import Image, ImageDraw, ImageFont
 
 from . import aircraft
-from .source import CREDIT_SHORT
 
-WIDTH, HEIGHT = 400, 600
+PANEL = (400, 600)                       # the e-ink panel, held upright
 
 # Palette positions are the panel's own color codes. 4 does not exist.
 BLACK, WHITE, YELLOW, RED, BLUE, GREEN = 0, 1, 2, 3, 5, 6
@@ -30,7 +30,21 @@ FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
 TITLE = "BebasNeue-Regular.ttf"
 TEXT = "BarlowCondensed-SemiBold.ttf"
 
-ART = (14, 14, WIDTH - 14, 432)          # the picture; words go below
+# Where everything goes. `art` is the picture; words go below it as
+# (middle height, largest size, smallest size).
+Layout = namedtuple("Layout", "width height art sun_x sun_y sun_r moon_x moon_y moon_r stars clouds "
+                              "hills far_hills plane headline line facts stamp")
+PORTRAIT = Layout(
+    400, 600, (14, 14, 386, 432), (150, 270), (225, 265), 62, (90, 310), 92, 40, 300,
+    (((70, 130), (95, 125), 96), ((300, 340), (128, 146), 70)),
+    ((372, 26), (404, 16)), ((356, 26), (384, 20), (410, 14)), (200, 226, 352),
+    (482, 92, 30), (532, 21, 12), (556, 19, 12), (582, 15, 10))
+LANDSCAPE = Layout(
+    600, 400, (14, 14, 586, 272), (210, 390), (138, 160), 60, (250, 430), 58, 28, 190,
+    (((205, 265), (48, 60), 84), ((455, 525), (56, 72), 66)),
+    ((232, 20), (254, 11)), ((222, 20), (240, 14), (257, 9)), (300, 150, 470),
+    (308, 70, 30), (346, 22, 12), (367, 19, 12), (387, 15, 10))
+LAYOUTS = {"portrait": PORTRAIT, "landscape": LANDSCAPE}
 
 # sky top, sky bottom, sun, far hills, near hills
 THEMES = {
@@ -97,8 +111,8 @@ def fit(draw, text, name, size, room, smallest=12):
     return text, chosen
 
 
-def new_canvas():
-    img = Image.new("P", (WIDTH, HEIGHT), WHITE)
+def new_canvas(size=PANEL):
+    img = Image.new("P", size, WHITE)
     table = []
     for i in range(256):
         table += INK.get(i, INK[WHITE])
@@ -106,9 +120,9 @@ def new_canvas():
     return img
 
 
-def _sky(img, theme, sun, rays):
+def _sky(img, theme, sun, rays, layout):
     top, bottom = THEMES[theme][:2]
-    x0, y0, x1, y1 = ART
+    x0, y0, x1, y1 = layout.art
     px = img.load()
     height = y1 - y0
     for y in range(y0, y1):
@@ -122,12 +136,12 @@ def _sky(img, theme, sun, rays):
             px[x, y] = bottom if level > BAYER[row + (x & 7)] + 0.5 else top
 
 
-def _hills(draw, rng, color, base, swing):
-    x0, _, x1, y1 = ART
+def _hills(draw, rng, color, base, swing, layout):
+    x0, _, x1, y1 = layout.art
     a, b, c = (rng.uniform(0, 6.3) for _ in range(3))
     points = [(x0, y1)]
     for x in range(x0, x1 + 1, 3):
-        t = x / WIDTH
+        t = x / 400
         points.append((x, base - swing * (0.55 * math.sin(3.1 * t + a)
                                           + 0.3 * math.sin(7.3 * t + b)
                                           + 0.15 * math.sin(17 * t + c))))
@@ -162,8 +176,8 @@ class Pen:
     """Draws in aircraft units (length 1, nose at the right, y up), turned
     to the climb angle and placed on the page."""
 
-    def __init__(self, draw, center, length, angle):
-        self.d, self.c, self.n = draw, center, length
+    def __init__(self, draw, center, length, angle, thick=1):
+        self.d, self.c, self.n, self.thick = draw, center, length, thick
         self.cos, self.sin = math.cos(angle), math.sin(angle)
 
     def at(self, x, y):
@@ -175,10 +189,12 @@ class Pen:
         spots = [self.at(*p) for p in points]
         self.d.polygon(spots, fill=fill)
         if outline is not None:
-            self.d.line(spots + spots[:2], fill=outline, width=width, joint="curve")
+            self.d.line(spots + spots[:2], fill=outline, width=round(width * self.thick),
+                        joint="curve")
 
     def line(self, points, fill, width):
-        self.d.line([self.at(*p) for p in points], fill=fill, width=width, joint="curve")
+        self.d.line([self.at(*p) for p in points], fill=fill, width=round(width * self.thick),
+                    joint="curve")
 
     def capsule(self, x, y, long, r, fill, outline=BLACK):
         pts = []
@@ -225,11 +241,12 @@ def _airliner(pen, kind, accent):
     for i in range(spots):
         x = 0.21 + i * (0.65 / spots)
         a, b = pen.at(x, r * .22), pen.at(x + 0.010, r * .22)
-        pen.d.line((a, b), fill=BLACK, width=3)
+        pen.d.line((a, b), fill=BLACK, width=round(3 * pen.thick))
     if kind == "quad":                                  # upper deck
         for i in range(6):
             x = 0.70 + i * 0.028
-            pen.d.line((pen.at(x, r * .62), pen.at(x + .009, r * .62)), fill=BLACK, width=2)
+            pen.d.line((pen.at(x, r * .62), pen.at(x + .009, r * .62)), fill=BLACK,
+                       width=round(2 * pen.thick))
     if not (rear or prop):
         pen.shape([(0.145, r * .55), (0.03, r * .12), (-0.045, r * .12), (0.04, r * .62)], WHITE)
     if rear:
@@ -291,6 +308,20 @@ def _helicopter(pen, accent):
     pen.line([(-0.02, .19), (-0.02, .01)], BLACK, 3)
 
 
+def stand_in(d, kind, accent, layout=PORTRAIT, scale=1):
+    """A simpler aircraft, for types with no true-to-scale shape yet."""
+    size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286}.get(kind, 232)
+    tilt = math.radians({"helicopter": -4, "light": 8}.get(kind, 14))
+    x, y, wide = layout.plane
+    pen = Pen(d, ((x + 4) * scale, y * scale), size * wide / 352 * scale, tilt, scale)
+    if kind == "light":
+        _light(pen, accent)
+    elif kind == "helicopter":
+        _helicopter(pen, accent)
+    else:
+        _airliner(pen, kind, accent)
+
+
 def theme_for(hour):
     if 5 <= hour < 8:
         return "dawn"
@@ -311,8 +342,8 @@ def _accent(details, theme, rng):
 CLIMB = math.degrees(math.atan(1 / 8))
 
 
-def draw_poster(plane, details, count=0, place="Home", theme="auto"):
-    """Return a 400x600 image using only the six panel colors."""
+def draw_poster(plane, details, place="Home", theme="auto", layout=PORTRAIT):
+    """Return an image using only the six panel colors."""
     hour = plane.get("hour")
     if hour is None:
         hour = time.localtime(plane.get("closest_at", time.time())).tm_hour
@@ -321,20 +352,20 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
     rng = random.Random("%s|%s|%s" % (plane["hex"], plane["callsign"],
                                       plane.get("closest_at", 0)))
     sun_ink, far, near = THEMES[theme][2:]
-    x0, y0, x1, y1 = ART
+    x0, y0, x1, y1 = layout.art
 
-    img = new_canvas()
+    img = new_canvas((layout.width, layout.height))
     d = ImageDraw.Draw(img)
     d.fontmode = "1"                    # crisp text, no gray edges
 
-    sun_r = 62 if theme != "night" else 40
-    sun = (rng.randint(150, 270), rng.randint(225, 265))
+    sun_r = layout.sun_r if theme != "night" else layout.moon_r
+    sun = (rng.randint(*layout.sun_x), rng.randint(*layout.sun_y))
     if theme == "night":
-        sun = (rng.choice((90, 310)), 92)
-    _sky(img, theme, sun, 0 if theme == "night" else 5.4)
+        sun = (rng.choice(layout.moon_x), layout.moon_y)
+    _sky(img, theme, sun, 0 if theme == "night" else 5.4, layout)
     if theme == "night":
         for _ in range(70):
-            x, y = rng.randint(x0 + 4, x1 - 5), rng.randint(y0 + 4, 300)
+            x, y = rng.randint(x0 + 4, x1 - 5), rng.randint(y0 + 4, layout.stars)
             size = rng.choice((0, 0, 1))
             d.rectangle((x, y, x + size, y + size), fill=rng.choice((WHITE, WHITE, YELLOW)))
     if theme == "night":
@@ -342,10 +373,10 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
     else:
         d.ellipse((sun[0] - sun_r, sun[1] - sun_r, sun[0] + sun_r, sun[1] + sun_r),
                   fill=sun_ink)
-        _cloud(d, rng.randint(70, 130), rng.randint(95, 125), 96, WHITE)
-        _cloud(d, rng.randint(300, 340), rng.randint(128, 146), 70, WHITE)
-    _hills(d, rng, far, 372, 26)
-    _hills(d, rng, near, 404, 16)
+        for across, down, size in layout.clouds:
+            _cloud(d, rng.randint(*across), rng.randint(*down), size, WHITE)
+    for color, (base, swing) in zip((far, near), layout.hills):
+        _hills(d, rng, color, base, swing, layout)
 
     kind = kind_of(plane["type"], details.get("category", ""))
     accent = _accent(details, theme, rng)
@@ -354,27 +385,20 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
         kind = "true to scale"
         paint = {RED: "red", BLUE: "blue", GREEN: "green", YELLOW: "yellow",
                  BLACK: "dark"}[accent]
+        x, y, wide = layout.plane
+        # past this size small lettering loses its crisp pixel version
+        wide = max(352, min(wide, int(aircraft.SHAPES[shape].length * (aircraft.CLOSE - .1))))
         art, mask = aircraft.draw(
             shape, aircraft.livery_for(
                 plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", "")),
-            352, CLIMB, paint, WHITE if theme == "night" else BLACK)
-        img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
-    size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
-            "light": 232, "helicopter": 232}.get(kind, 0)
-    tilt = math.radians({"helicopter": -4, "light": 8}.get(kind, 14))
-    pen = Pen(d, (WIDTH // 2 + 4, 226), size, tilt)
-    if kind == "true to scale":
-        pass
-    elif kind == "light":
-        _light(pen, accent)
-    elif kind == "helicopter":
-        _helicopter(pen, accent)
-    else:
-        _airliner(pen, kind, accent)
+            wide, CLIMB, paint, WHITE if theme == "night" else BLACK)
+        img.paste(art, (x - art.width // 2 - art.width % 2, y - art.height // 2), mask)
+    if kind != "true to scale":
+        stand_in(d, kind, accent, layout)
 
     # Paint over anything that strayed past the picture, then frame it.
-    for box in ((0, 0, WIDTH, y0 - 1), (0, y1, WIDTH, HEIGHT),
-                (0, 0, x0 - 1, HEIGHT), (x1, 0, WIDTH, HEIGHT)):
+    for box in ((0, 0, layout.width, y0 - 1), (0, y1, layout.width, layout.height),
+                (0, 0, x0 - 1, layout.height), (x1, 0, layout.width, layout.height)):
         d.rectangle(box, fill=WHITE)
     d.rectangle((x0, y0, x1 - 1, y1 - 1), outline=BLACK, width=2)
 
@@ -383,37 +407,55 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
     d.rectangle((x0, y0, x0 + wide + 20, y0 + 28), fill=BLACK)
     d.text((x0 + 10, y0 + 15), label, font=f, fill=WHITE, anchor="lm")
 
-    brand = aircraft.BRANDS.get(
-        aircraft.brand_for(plane["callsign"], details.get("sold_by", "")))
-    _words(d, plane, dict(details, airline=brand or details.get("airline", "")), count, accent)
+    _words(d, plane, details, accent, layout)
     return img
 
 
-def _words(d, plane, details, count, accent):
-    room, mid = WIDTH - 32, WIDTH // 2
-    name = details.get("destination")
-    if name:
-        headline = details.get("far") or name
-        line = "%s to %s" % (details["origin"], name)
-    else:
-        headline = details.get("airline") or plane["reg"] or plane["callsign"] or "Passing by"
-        line = details.get("type_name") or plane["type"] or "Unknown aircraft"
-    text, f = fit(d, headline.upper(), TITLE, 92, room, 30)
-    d.text((mid, 482), text, font=f, fill=BLACK, anchor="mm")
-    text, f = fit(d, line.upper(), TEXT, 21, room)
-    d.text((mid, 532), text, font=f, fill=accent if accent != YELLOW else RED, anchor="mm")
+def flight_number(plane, details):
+    """What the ticket says, such as AA1612, or else the callsign."""
+    match = re.fullmatch(r"[A-Z]{3}(\d{1,4})", plane["callsign"])
+    line = aircraft.sold_as(plane["callsign"], details.get("sold_by", "")) or details.get("iata", "")
+    return line + match.group(1) if match and line else plane["callsign"]
 
-    facts = [details.get("airline") if name else plane["callsign"]]
-    if not name and headline != plane["reg"]:
-        facts.append(plane["reg"])
-    if name:
-        facts.append(details.get("type_name") or plane["type"])
+
+def stamp(plane):
+    """When the plane was where the postcard shows it, in local time."""
+    if plane.get("stamp"):
+        return "Live as of: " + plane["stamp"]
+    when = time.localtime(plane.get("closest_at") or time.time())
+    zone = time.strftime("%Z", when)
+    if " " in zone:                      # Windows spells it out
+        zone = "".join(word[0] for word in zone.split())
+    return time.strftime("Live as of: %A %m.%d at %H:%M:%S ", when) + zone
+
+
+def words(plane, details):
+    """The headline, the line under it, and the small facts."""
+    brand = aircraft.BRANDS.get(
+        aircraft.brand_for(plane["callsign"], details.get("sold_by", "")))
+    airline, kind = brand or details.get("airline", ""), details.get("type_name") or plane["type"]
+    flight = flight_number(plane, details)
+    if details.get("destination"):
+        headline = details.get("far") or details["destination"]
+        line = "%s to %s" % (details["origin"], details["destination"])
+        facts = [airline, flight, kind]
+    else:                                # no route known: the airline leads
+        headline = airline or plane["reg"] or flight or "Passing by"
+        line = kind or "Unknown aircraft"
+        facts = [x for x in (flight, plane["reg"]) if x != headline]
     facts.append("{:,} ft".format(plane["alt"]))
-    if count > 1:
-        facts.append("1 of %d today" % count)
-    text, f = fit(d, " · ".join(x for x in facts if x), TEXT, 17, room, 13)
-    d.text((mid, 556), text, font=f, fill=BLACK, anchor="mm")
-    d.text((mid, 582), CREDIT_SHORT, font=font(TEXT, 12), fill=BLACK, anchor="mm")
+    return headline, line, " \u2022 ".join(dict.fromkeys(x for x in facts if x))
+
+
+def _words(d, plane, details, accent, layout):
+    headline, line, facts = words(plane, details)
+    room, mid = layout.width - 32, layout.width // 2
+    for text, (y, size, smallest), name, ink in (
+            (headline.upper(), layout.headline, TITLE, BLACK),
+            (line.upper(), layout.line, TEXT, accent if accent != YELLOW else RED),
+            (facts, layout.facts, TEXT, BLACK), (stamp(plane), layout.stamp, TEXT, BLACK)):
+        text, f = fit(d, text, name, size, room, smallest)
+        d.text((mid, y), text, font=f, fill=ink, anchor="mm")
 
 
 def export_designs(folder):
@@ -423,7 +465,7 @@ def export_designs(folder):
         with open(stem + ".svg", "w", encoding="utf-8") as fh:
             fh.write(aircraft.svg(kind, livery))
         art, mask = aircraft.draw(kind, livery, 1200, 0, "white")
-        sheet = new_canvas().resize(art.size)
+        sheet = new_canvas(art.size)
         sheet.paste(art)
         picture = sheet.convert("RGBA")
         picture.putalpha(mask)
@@ -439,18 +481,23 @@ def test_pattern():
     d.fontmode = "1"
     names = ("BLACK", "WHITE", "YELLOW", "RED", "BLUE", "GREEN")
     for i, (code, name) in enumerate(zip(CODES, names)):
-        d.rectangle((0, i * 100, WIDTH, i * 100 + 99), fill=code)
-        d.text((WIDTH // 2, i * 100 + 50), name, font=font(TITLE, 48),
+        d.rectangle((0, i * 100, 400, i * 100 + 99), fill=code)
+        d.text((200, i * 100 + 50), name, font=font(TITLE, 48),
                fill=WHITE if code in (BLACK, RED, BLUE, GREEN) else BLACK, anchor="mm")
-    d.rectangle((0, 0, WIDTH - 1, HEIGHT - 1), outline=RED, width=4)
+    d.rectangle((0, 0, 399, 599), outline=RED, width=4)
     d.text((16, 14), "TOP LEFT", font=font(TITLE, 22), fill=WHITE)
     return img
 
 
-def pack(img):
-    """Two pixels per byte, left pixel first: what the panel wants."""
-    if img.mode != "P" or img.size != (WIDTH, HEIGHT):
-        raise ValueError("expected a %dx%d palette image" % (WIDTH, HEIGHT))
+def pack(img, flipped=False):
+    """Two pixels per byte, left pixel first: what the panel wants. A wide
+    picture is turned on its side, since the panel itself is tall."""
+    if img.size == PANEL[::-1]:
+        img = img.transpose(Image.ROTATE_90)
+    if img.mode != "P" or img.size != PANEL:
+        raise ValueError("expected a %dx%d palette image" % PANEL)
+    if flipped:
+        img = img.transpose(Image.ROTATE_180)
     raw = img.tobytes()
     if set(raw) - set(CODES):
         raise ValueError("image uses a color the panel does not have")

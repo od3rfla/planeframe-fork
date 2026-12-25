@@ -8,7 +8,7 @@ import sys
 import threading
 import webbrowser
 
-from . import poster
+from . import poster, vivid
 from .settings import Invalid, Settings
 from .source import DEMO
 
@@ -27,9 +27,12 @@ def main():
     laptop.add_argument("--port", type=int, default=8080)
     sub.add_parser("password", help="set the control page password")
     test = sub.add_parser("test-screen", help="show color bars on the screen")
+    test.add_argument("--screen", choices=("eink", "lcd"), help="instead of the one in settings")
     test.add_argument("--out", help="save the picture here instead")
     demo = sub.add_parser("demo", help="save sample postcards as image files")
     demo.add_argument("--out", default="demo")
+    demo.add_argument("--orientation", choices=("portrait", "landscape"), default="portrait")
+    demo.add_argument("--screen", choices=("eink", "lcd"), default="eink")
     export = sub.add_parser("export", help="save the aircraft drawings as SVG and PNG")
     export.add_argument("--out", default="designs")
     args = ap.parse_args()
@@ -39,19 +42,23 @@ def main():
         os.makedirs(args.out, exist_ok=True)
         for i, (plane, details) in enumerate(DEMO, 1):
             path = os.path.join(args.out, "postcard-%d.png" % i)
-            poster.draw_poster(plane, details, count=23).convert("RGB").save(path)
+            draw = vivid.draw if args.screen == "lcd" else poster.draw_poster
+            draw(plane, details, layout=poster.LAYOUTS[args.orientation]).convert("RGB").save(path)
             print(path)
     elif args.command == "export":
         os.makedirs(args.out, exist_ok=True)
         for name in poster.export_designs(args.out):
             print(name)
     elif args.command == "test-screen":
-        img = poster.test_pattern()
+        s = Settings(args.data).load()
+        s["screen"] = args.screen or s["screen"]
+        lcd = s["screen"] == "lcd"
+        img = vivid.test_pattern() if lcd else poster.test_pattern()
         if args.out:
             img.convert("RGB").save(args.out)
         else:
-            from .panel import Panel
-            Panel().show(poster.pack(img))
+            from .panel import Screens
+            Screens().select(s).show(img.reduce(2) if lcd else poster.pack(img))
     elif args.command == "password":
         os.makedirs(args.data, mode=0o700, exist_ok=True)
         first = getpass.getpass("New password: ")
@@ -64,10 +71,10 @@ def main():
         print("Saved.")
     else:
         from .app import MIN_REDRAW_S, App
-        from .panel import NoPanel, Panel
+        from .panel import NoPanel, Screens
         from .web import Server
         on_laptop = args.command == "laptop"
-        app = App(args.data, NoPanel() if on_laptop or args.no_screen else Panel(),
+        app = App(args.data, NoPanel() if on_laptop or args.no_screen else Screens(),
                   rest=3 if on_laptop else MIN_REDRAW_S)
         if on_laptop:
             server = Server(("", args.port), app, laptop=True)

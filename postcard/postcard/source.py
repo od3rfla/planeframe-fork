@@ -14,7 +14,6 @@ import urllib.request
 
 from .settings import clean
 
-CREDIT_SHORT = "Live data: adsb.fi. Routes: FlightPortrait, ODbL"
 CREDITS = (                             # both ask for a credit and a link
     ("Live flight data: adsb.fi, for personal non-commercial use",
      "https://adsb.fi/"),
@@ -256,7 +255,7 @@ class FlightSource:
         """Extra words and colors for the one plane being drawn. `far` is
         the end of the trip farther from home: the poster's headline."""
         out = {"origin": "", "destination": "", "far": "", "airline": "",
-               "type_name": "", "category": "", "colors": [], "sold_by": ""}
+               "iata": "", "type_name": "", "category": "", "colors": [], "sold_by": ""}
         flight = self.flight(plane["callsign"])
         out["sold_by"] = self.sold_by(plane["callsign"], flight)
         route = self.legs_over(flight, lat, lon, plane)
@@ -267,6 +266,8 @@ class FlightSource:
         if match:
             line = self._optional("/v1/airlines/" + match.group(1))
             out["airline"] = clean(line.get("name"), 32)
+            code = clean(line.get("iata"), 2).upper()
+            out["iata"] = code if re.fullmatch(r"[A-Z0-9]{2}", code) else ""
             colors = line.get("palette")
             if isinstance(colors, list):
                 out["colors"] = [c for c in colors[:4] if isinstance(c, str)
@@ -278,13 +279,18 @@ class FlightSource:
         return out
 
 
+IATA = {"AAL": "AA", "SWA": "WN", "UAL": "UA", "DAL": "DL", "FFT": "F9", "JBU": "B6", "UPS": "5X",
+        "ASA": "AS", "BAW": "BA", "EIN": "EI", "SCX": "SY", "JSX": "XE"}     # for the samples below
+
+
 def _demo(number, callsign, kind, reg, alt, hour, origin, destination, airline, name,
           category="", sold_by=""):
     return ({"hex": "%06d" % number, "callsign": callsign, "type": kind, "reg": reg,
-             "alt": alt, "speed": 280, "dist": 2.0, "hour": hour},
+             "alt": alt, "speed": 280, "dist": 2.0, "hour": hour,
+             "stamp": "Thursday 12.24 at %02d:05:09 CST" % hour},
             {"origin": origin, "destination": destination, "far": destination,
              "airline": airline, "type_name": name, "category": category, "colors": [],
-             "sold_by": sold_by})
+             "sold_by": sold_by, "iata": IATA.get(callsign[:3], "")})
 
 
 # Made-up flights for samples and tests.

@@ -34,7 +34,7 @@ systemctl daemon-reload
 systemctl enable postcard
 echo
 echo "Installed. Next:"
-echo "  sudo postcard test-screen"
+echo "  sudo postcard test-screen            (add: --screen lcd, for an LCD)"
 echo "  sudo postcard password"
 echo "  sudo systemctl start postcard"
 echo "If the screen test fails right after the first install, reboot once."

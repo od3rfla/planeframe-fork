@@ -785,6 +785,13 @@ def brand_for(callsign, sold_by=""):
     return SOLD_BY.get(sold_by, "")
 
 
+def sold_as(callsign, sold_by=""):
+    """The airline code on the ticket when a regional flies it, or ""."""
+    codes = {name: code for code, name in SOLD_BY.items()}
+    codes["air-canada-express"] = "AC"
+    return codes.get(brand_for(callsign, sold_by), "")
+
+
 def livery_for(callsign, craft, sold_by=""):
     if hasattr(craft, "PRIVATE"):
         return "private"

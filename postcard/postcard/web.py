@@ -46,6 +46,7 @@ small{font-weight:400;color:#55513f}.scroll{overflow-x:auto}table{border-collaps
 width:100%;font-size:15px}td,th{text-align:left;padding:7px 10px 7px 0;white-space:nowrap;
 border-bottom:1px solid var(--line)}section{margin:0 0 34px}.button{display:inline-block;padding:11px 18px;border:1px solid var(--blue);border-radius:6px;
 color:var(--blue);font-weight:700;text-decoration:none}.watch{max-width:400px;margin:auto}
+.wide{max-width:900px}.wide img{max-width:none}
 footer{font-size:13px;color:#55513f}
 """
 
@@ -125,14 +126,21 @@ def login_page(note=""):
 def _picture(app):
     if not app.has_picture():
         return "<p class=note>Nothing drawn yet.</p>"
-    return ("<img src='/current.png?%s' width=400 height=600 alt='The postcard now on "
-            "the screen'>" % esc(app.store.get("last_draw", "0")))
+    return ("<img src='/current.png?%s' alt='The postcard now on the screen'>"
+            % esc(app.store.get("last_refresh", "0")))
+
+
+def _credits():
+    return "<br>".join("<a href='%s' rel=noreferrer>%s</a>" % (esc(url), esc(text))
+                       for text, url in CREDITS)
 
 
 def watch_page(app):
     """Just the picture. It reloads itself, so it suits a spare screen."""
-    return _page("Flight postcard", "<div class=watch>%s<p>%s</p><p><a href=/>Settings</a></p>"
-                 "</div>" % (_picture(app), esc(app.status)), "10")
+    return _page("Flight postcard", "<div class='watch%s'>%s<p>%s</p><p><a href=/>Settings</a></p>"
+                 "<footer>%s</footer></div>" % (
+                     " wide" if app.settings.load()["orientation"] == "landscape" else "",
+                     _picture(app), esc(app.status), _credits()), "10")
 
 
 def home_page(app, note="", bad=False, reload=""):
@@ -162,6 +170,11 @@ def home_page(app, note="", bad=False, reload=""):
 <label>Quiet from<select name=quiet_from>%(qf)s</select></label>
 <label>Quiet until<select name=quiet_to>%(qt)s</select></label>
 </div>
+<h2>Screen</h2><div class=two>
+<label>Screen type<select name=screen>%(screen)s</select></label>
+<label>LCD model<select name=lcd_model>%(lcd_model)s</select></label>
+<label>Orientation<select name=orientation>%(orientation)s</select></label>
+<label>Which way up<select name=turn>%(turn)s</select></label></div>
 <h2>Which flights</h2><div class=two>
 <label>Airport <small>code</small>
 <input name=airport maxlength=4 autocapitalize=characters autocomplete=off value='%(airport)s'
@@ -190,11 +203,16 @@ value='%(max_ft)s' placeholder=Any></label>
         "theme": _options([("auto", "By time of day"), ("dawn", "Dawn"), ("day", "Day"),
                            ("sunset", "Sunset"), ("night", "Night")], s["theme"]),
         "airport": esc(s["airport"]), "min_ft": where(s["min_ft"]), "max_ft": where(s["max_ft"]),
+        "screen": _options([("eink", "E-ink, six inks"), ("lcd", "LCD, full color")], s["screen"]),
+        "lcd_model": _options([("a", "3.5 inch (A), generic"), ("b", "3.5 inch (B), IPS"),
+                               ("b2", "3.5 inch (B) V2, IPS")], s["lcd_model"]),
+        "orientation": _options([("portrait", "Portrait"), ("landscape", "Landscape")],
+                                s["orientation"]),
+        "turn": _options([("upright", "Normal"), ("flipped", "Upside down")], s["turn"]),
         "way": _options([("in", "Arriving there"), ("out", "Departing from there"),
                          ("either", "Either")], s["way"]),
         "count": app.store.count(s["show"], keep=match), "rows": rows,
-        "credits": "<br>".join("<a href='%s' rel=noreferrer>%s</a>" % (esc(url), esc(text))
-                               for text, url in CREDITS)}, reload)
+        "credits": _credits()}, reload)
 
 
 class Handler(BaseHTTPRequestHandler):
