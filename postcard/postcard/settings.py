@@ -23,14 +23,14 @@ DEFAULTS = {
     "max_ft": None,
     "theme": "auto",
     "screen": "eink",       # or "lcd": full color, and no waiting between pictures
-    "lcd_model": "a",       # which start-up values it needs; see lcd.py
+    "lcd_model": "g",       # which start-up values it needs; see lcd.py
     "orientation": "portrait",
     "turn": "upright",
 }
 SHOW = ("airliners", "all")
 THEMES = ("auto", "dawn", "day", "sunset", "night")
 SCREENS = ("eink", "lcd")
-LCD_MODELS = ("a", "b", "b2")
+LCD_MODELS = ("g", "a", "b", "b2")
 ORIENTATIONS = ("portrait", "landscape")
 TURNS = ("upright", "flipped")
 WAYS = ("in", "out", "either")
