@@ -286,6 +286,18 @@ class AircraftTests(unittest.TestCase):
         mixed = {"legs": [{"flight": "UA1"}, {"flight": "AA2"}]}
         self.assertEqual(source.FlightSource.sold_by("RPA9", mixed), "")
 
+    def test_alaskas_partners_go_by_the_right_name(self):
+        ticket = {"airline": "Alaska Airlines", "iata": "AS"}
+        for callsign, kind, details, name, number in (
+                ("QXE2102", "E75L", {"airline": "Horizon Air", "iata": "QX"}, "Alaska Airlines", "AS2102"),
+                ("SKW3012", "E75L", {"airline": "SkyWest", "iata": "OO", "sold_by": "AS"}, "Alaska Airlines", "AS3012"),
+                ("ASA830", "A332", ticket, "Hawaiian Airlines", "AS830"),
+                ("HAL11", "A332", {"airline": "Hawaiian Airlines", "iata": "HA"}, "Hawaiian Airlines", "HA11"),
+                ("ASA1", "B738", ticket, "Alaska Airlines", "AS1")):
+            p = plane(callsign=callsign, type=kind)
+            self.assertEqual(poster.words(p, details)[0], name)
+            self.assertEqual(poster.flight_number(p, details), number)
+
     def test_exports_are_valid_and_can_share_a_page(self):
         ids = []
         for kind, livery in aircraft.designs():

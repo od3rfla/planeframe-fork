@@ -34,6 +34,7 @@ def data():
         "climb": poster.CLIMB,
         "shapes": shapes, "designs": drawn,
         "airlines": liveries.AIRLINES, "soldBy": liveries.SOLD_BY, "brands": liveries.BRANDS,
+        "flownAs": liveries.FLOWN_AS,
         "parents": rarity.PARENTS, "shared": cities.CITY, "fixed": cities.FIXED,
         "patterns": {
             "private": aircraft.LOOKALIKE.pattern, "helicopter": poster.HELICOPTER.pattern,

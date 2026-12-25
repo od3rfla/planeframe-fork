@@ -394,7 +394,7 @@ def draw_poster(plane, details, place="Home", theme="auto", layout=PORTRAIT):
         wide = max(352, min(wide, int(aircraft.SHAPES[shape].length * (aircraft.CLOSE - .1))))
         art, mask = aircraft.draw(
             shape, aircraft.livery_for(
-                plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", "")),
+                plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", ""), shape),
             wide, CLIMB, paint, WHITE if theme == "night" else BLACK)
         img.paste(art, (x - art.width // 2 - art.width % 2, y - art.height // 2), mask)
     if kind != "true to scale":
@@ -449,7 +449,7 @@ def stamp(plane):
 def words(plane, details):
     """The headline, the line under it, and the small facts."""
     brand = aircraft.BRANDS.get(
-        aircraft.brand_for(plane["callsign"], details.get("sold_by", "")))
+        aircraft.brand_for(plane["callsign"], details.get("sold_by", ""), plane["type"]))
     airline, kind = brand or details.get("airline", ""), details.get("type_name") or plane["type"]
     flight = flight_number(plane, details)
     if details.get("destination"):

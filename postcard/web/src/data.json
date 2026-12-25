@@ -19,6 +19,7 @@
 "FFT": "frontier",
 "GJS": "united-express",
 "GTI": "atlas",
+"HAL": "hawaiian",
 "ICE": "icelandair",
 "JBU": "jetblue",
 "JIA": "american-eagle",
@@ -30,6 +31,7 @@
 "OCN": "discover",
 "PDT": "american-eagle",
 "QTR": "qatar",
+"QXE": "alaska",
 "SCX": "sun-country",
 "SIA": "singapore",
 "SWA": "southwest",
@@ -43,8 +45,10 @@
 },
 "brands": {
 "air-canada-express": "Air Canada Express",
+"alaska": "Alaska Airlines",
 "american-eagle": "American Eagle",
 "delta-connection": "Delta Connection",
+"hawaiian": "Hawaiian Airlines",
 "united-express": "United Express"
 },
 "climb": 7.125016348901798,
@@ -364,6 +368,13 @@
 "RFD": "Rockford",
 "TTN": "Trenton"
 },
+"flownAs": {
+"ASA": {
+"A21N": "hawaiian",
+"A332": "hawaiian",
+"B712": "hawaiian"
+}
+},
 "parents": {
 "air-canada-express": "air-canada",
 "american-eagle": "american",
@@ -498,6 +509,7 @@
 },
 "soldBy": {
 "AA": "american-eagle",
+"AS": "alaska",
 "DL": "delta-connection",
 "UA": "united-express"
 }

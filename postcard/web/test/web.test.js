@@ -67,6 +67,18 @@ test("every picture named exists in the repository", () => {
   assert.equal(picture("", "C172").simple, "light");
 });
 
+test("Alaska's partners go by the right name", () => {
+  const horizon = plane("aaaaaa", "QXE2102", "E75L"), hawaiian = {...plane("bbbbbb", "ASA830", "A332"), first: "airline hawaiian"};
+  const ticket = {airline: "Alaska Airlines", iata: "AS"};
+  assert.equal(rules.number(horizon, {airline: "Horizon Air", iata: "QX"}), "AS2102");
+  assert.equal(rules.brand("SKW3012", "AS", "E75L"), "alaska");
+  assert.equal(rules.airlineName(hawaiian, ticket), "Hawaiian Airlines");
+  assert.equal(rules.number(hawaiian, ticket), "AS830");
+  assert.equal(badge(hawaiian, ticket, rules), "First Hawaiian Airlines");
+  assert.equal(rules.airline(hawaiian), "hawaiian");
+  assert.equal(rules.airline(plane("cccccc", "ASA1", "B738")), "alaska");
+});
+
 test("special planes first, then best catch, and picks stay up", () => {
   const memory = new Memory(rules), hour = 3600;
   for (let i = 0; i < 300; i++) { memory.meet(plane("b" + i, "AAL" + i, "A321"), T - 5 * 86400 + i); }
@@ -74,7 +86,7 @@ test("special planes first, then best catch, and picks stay up", () => {
   for (const f of sky.values()) { f.first = memory.meet(f, T); }
   const big = [...sky.values()].find((f) => f.callsign === "BAW6");
   assert.equal(memory.reason(big), "First time seen");
-  assert.equal(badge(big, {airline: "British Airways"}), "First British Airways");
+  assert.equal(badge(big, {airline: "British Airways"}, rules), "First British Airways");
   assert.equal(memory.meet(big, T + 60), big.first, "reopening the page is not a new visit");
   assert.equal(choose(sky, memory, null, T, null).plane.callsign, "BAW6");
   big.shown = true;

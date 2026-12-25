@@ -1107,20 +1107,24 @@ AIRLINES = {"DAL": "delta", "AAL": "american", "UAL": "united", "SWA": "southwes
             "JSX": "jsx",
             "UAE": "emirates", "CCA": "air-china", "VIR": "virgin-atlantic", "AFR": "air-france",
             "KLM": "klm", "SWR": "swiss", "THY": "turkish", "SIA": "singapore", "ANA": "ana",
-            "KAL": "korean", "ANZ": "air-new-zealand",
+            "KAL": "korean", "ANZ": "air-new-zealand", "HAL": "hawaiian",
             # regionals that fly for one airline only
             "PDT": "american-eagle", "ENY": "american-eagle", "JIA": "american-eagle",
-            "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express"}
+            "EDV": "delta-connection", "GJS": "united-express", "UCA": "united-express",
+            "QXE": "alaska"}
 # Republic, SkyWest and others fly for several; the ticket says which.
-SOLD_BY = {"AA": "american-eagle", "DL": "delta-connection", "UA": "united-express"}
-BRANDS = {"american-eagle": "American Eagle", "delta-connection": "Delta Connection",
+SOLD_BY = {"AA": "american-eagle", "DL": "delta-connection", "UA": "united-express", "AS": "alaska"}
+# Hawaiian flies under Alaska's callsign. Alaska has none of these types itself.
+FLOWN_AS = {"ASA": {"A21N": "hawaiian", "A332": "hawaiian", "B712": "hawaiian"}}
+BRANDS = {"alaska": "Alaska Airlines", "hawaiian": "Hawaiian Airlines",
+          "american-eagle": "American Eagle", "delta-connection": "Delta Connection",
           "united-express": "United Express",
           "air-canada-express": "Air Canada Express"}
 
 
-def brand_for(callsign, sold_by=""):
-    """Livery name for a flight, or ""."""
-    known = AIRLINES.get(callsign[:3], "")
+def brand_for(callsign, sold_by="", kind=""):
+    """Livery name for a flight, or "". `kind` is the aircraft type."""
+    known = FLOWN_AS.get(callsign[:3], {}).get(kind) or AIRLINES.get(callsign[:3], "")
     if known or callsign[:3] not in ("RPA", "SKW", "ASH"):
         return known
     return SOLD_BY.get(sold_by, "")
@@ -1133,12 +1137,12 @@ def sold_as(callsign, sold_by=""):
     return codes.get(brand_for(callsign, sold_by), "")
 
 
-def livery_for(callsign, craft, sold_by=""):
+def livery_for(callsign, craft, sold_by="", kind=""):
     if hasattr(craft, "PRIVATE"):
         return "private"
-    name = brand_for(callsign, sold_by)
+    name = brand_for(callsign, sold_by, kind)
     if name == "delta-connection" and not (hasattr(craft, "DELTA") or hasattr(craft, "TINY")):
         return ""
     if name == "alaska" and hasattr(craft, "AURORA"):
         name = "alaska-787"
-    return name if name and hasattr(craft, LIVERIES[name][1]) else ""
+    return name if name in LIVERIES and hasattr(craft, LIVERIES[name][1]) else ""

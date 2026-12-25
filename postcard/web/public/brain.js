@@ -17,8 +17,9 @@ export class Rules {
     this.is = Object.fromEntries(Object.entries(data.patterns).map(([k, v]) => [k, new RegExp("^(?:" + v + ")")]));
   }
 
-  brand(callsign, soldBy = "") {
-    const prefix = callsign.slice(0, 3), known = this.data.airlines[prefix] || "";
+  brand(callsign, soldBy = "", type = "") {
+    const prefix = callsign.slice(0, 3);
+    const known = (this.data.flownAs[prefix] || {})[type] || this.data.airlines[prefix] || "";
     return known || !["RPA", "SKW", "ASH"].includes(prefix) ? known : this.data.soldBy[soldBy] || "";
   }
 
@@ -38,7 +39,7 @@ export class Rules {
     const isPrivate = type === "C750" || (!shapes[type] && this.is.private.test(type));
     if (isPrivate) { return {file: "/planes/private-citation-x.svg"}; }
     if (shapes[type]) {
-      const has = designs[type] || {}, brand = this.brand(plane.callsign, details.soldBy);
+      const has = designs[type] || {}, brand = this.brand(plane.callsign, details.soldBy, type);
       const worn = has[brand] || has[brand + "-" + type.slice(1, 3) + "7"];     // Alaska's 787s differ
       return worn ? {file: "/planes/" + worn + ".svg"} : {file: "/plain/" + shapes[type] + ".svg", tint: true};
     }
@@ -54,10 +55,14 @@ export class Rules {
     return match && line ? line + match[1] : plane.callsign;
   }
 
+  airlineName(plane, details) {
+    return this.data.brands[this.brand(plane.callsign, details.soldBy, plane.type)] || details.airline || "";
+  }
+
   words(plane, details) {
-    const {shared, brands} = this.data;
+    const {shared} = this.data;
     const coded = (name, code) => (shared[code] ? `${name} (${code})` : name);
-    const airline = brands[this.brand(plane.callsign, details.soldBy)] || details.airline || "";
+    const airline = this.airlineName(plane, details);
     const kind = details.typeName || plane.type, flight = this.number(plane, details);
     let headline, line, facts;
     if (details.destination) {
@@ -77,7 +82,7 @@ export class Rules {
     const type = plane.type;
     if (type === "C750" || (!this.data.shapes[type] && this.is.private.test(type))
         || !/^[A-Z]{3}\d/.test(plane.callsign)) { return ""; }
-    const brand = this.brand(plane.callsign);
+    const brand = this.brand(plane.callsign, "", type);
     return this.data.parents[brand] || brand || plane.callsign.slice(0, 3);
   }
 }
@@ -163,9 +168,9 @@ export class Memory {
   }
 }
 
-export function badge(plane, details) {
+export function badge(plane, details, rules) {
   if (!plane.first) { return ""; }
-  const name = plane.first.startsWith("airline ") ? details.airline : details.typeName || plane.type;
+  const name = plane.first.startsWith("airline ") ? rules.airlineName(plane, details) : details.typeName || plane.type;
   return name ? "First " + name : "";
 }
 

@@ -207,7 +207,7 @@ function list() {
     const words = rules.words(f, f.details || {}), routed = f.details && f.details.org;
     const li = document.createElement("li"), box = document.createElement("div");
     const title = make("b", routed ? words.line : words.headline);
-    const why = shown && shown.id === f.id ? "On the postcard" : badge(f, f.details || {}) || memory.reason(f);
+    const why = shown && shown.id === f.id ? "On the postcard" : badge(f, f.details || {}, rules) || memory.reason(f);
     if (why) { title.append(make("em", why, shown && shown.id === f.id ? "tag on" : "tag")); }
     box.append(title, make("span", (routed ? words.facts : [words.line, ...words.facts]).join(" \u2022 ")),
                make("span", `${(f.dist / MILE).toFixed(1)} miles away`));

@@ -23,7 +23,7 @@ def airline_of(callsign, kind=""):
     have airline-style callsigns, but nobody waits to spot one."""
     if aircraft.shape_for(kind) == "C750" or not (callsign[:3].isalpha() and callsign[3:4].isdigit()):
         return ""
-    brand = aircraft.brand_for(callsign)
+    brand = aircraft.brand_for(callsign, kind=kind)
     return PARENTS.get(brand, brand) or callsign[:3]
 
 

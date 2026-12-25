@@ -9,7 +9,7 @@ from collections import deque
 
 from PIL import Image
 
-from . import lcd, poster, vivid
+from . import aircraft, lcd, poster, vivid
 from .rarity import Rarity, airline_of
 from .settings import Settings, write_private
 from .source import FlightSource, Unavailable, uses_airport
@@ -147,8 +147,10 @@ class App:
             return ""
         if details is None:
             details = json.loads(plane.get("details") or "{}")
-        if kinds[0].startswith("airline") and details.get("airline"):
-            return "First %s" % details["airline"]
+        brand = aircraft.brand_for(plane["callsign"], details.get("sold_by", ""), plane["type"])
+        airline = aircraft.BRANDS.get(brand) or details.get("airline")
+        if kinds[0].startswith("airline") and airline:
+            return "First %s" % airline
         if kinds[-1].startswith("type"):
             return "First %s" % (details.get("type_name") or plane["type"])
         return ""
