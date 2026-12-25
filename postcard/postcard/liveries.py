@@ -1524,14 +1524,6 @@ def sas(e, craft):
 
 
 ITA_FIN = ((22, 17), (143, 283), (284, 208))
-# Little tiles scattered over the tail: (across, up in the photograph, which one)
-ITA_TILES = ((121, 39, 0), (130, 62, 1), (140, 86, 2), (161, 77, 0), (149, 107, 1), (171, 97, 2), (183, 117, 0),
-             (159, 127, 0), (192, 138, 2), (168, 148, 0), (215, 132, 2), (200, 158, 2), (177, 170, 1), (234, 168, 2),
-             (189, 192, 0), (209, 178, 2), (219, 198, 1), (241, 187, 1), (196, 218, 1), (250, 207, 0),
-             (230, 221, 2), (259, 226, 0), (284, 214, 0), (216, 242, 2), (242, 238, 2), (268, 243, 0),
-             (291, 233, 1), (256, 257, 2), (300, 254, 0), (232, 257, 1))
-
-
 def ita(e, craft):
     place = _pinned(craft, ITA_FIN)
 
@@ -1541,22 +1533,40 @@ def ita(e, craft):
             e.shape(place([(p + (p - q) * (18 - y) / 262, y) for (p, q), y in
                            ((left, -20), (right, -20), (right, 420), (left, 420))]), color, fixed=True)
 
-    def tiles():
-        for x, y, kind in ITA_TILES:
-            ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 15)]
-            if kind == 0:                # a hoop
-                e.loops([place([(x + r * a, y + r * b) for a, b in ring]) for r in (8, 5.6, 2.6)], "savoy pale")
-            elif kind == 1:              # a daisy
-                e.shape(place([(x + (8.5 if n % 3 else 4) * a, y + (8.5 if n % 3 else 4) * b)
-                               for n, (a, b) in enumerate(ring)]), "savoy pale", fixed=True)
-            else:                        # four petals
-                e.shape(place([(x + (9 if n % 6 == 3 else 5.5 if n % 6 in (2, 4) else 2) * a,
-                                y + (9 if n % 6 == 3 else 5.5 if n % 6 in (2, 4) else 2) * b)
-                               for n, (a, b) in enumerate(ring)]), "savoy pale", fixed=True)
+    def tile(kind, x, y, size, move, color):
+        ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in range(0, 360, 15)]
+        if e.k < 22:                     # too small for petals: a plain dot keeps the lines clear
+            return e.shape(move([(x + .62 * size * a, y + .62 * size * b) for a, b in ring]), color, fixed=True)
+        if kind == 0:                    # a hoop
+            return e.loops([move([(x + r * size * a, y + r * size * b) for a, b in ring]) for r in (1, .70, .34)], color)
+        reach = ([1 if n % 3 else .45 for n in range(24)] if kind == 1 else     # a daisy, or four petals
+                 [1.1 if n % 6 == 3 else .65 if n % 6 in (2, 4) else .24 for n in range(24)])
+        e.shape(move([(x + size * r * a, y + size * r * b) for r, (a, b) in zip(reach, ring)]), color, fixed=True)
+
+    def tail_tiles():                    # in lines that follow the stripes
+        for line in range(7):
+            for n in range(-6, 14):
+                tile((line + n) % 3, 120 + 31.7 * line + 9.5 * n, 46.7 + 10.3 * line + 20.3 * n, 8.2, place,
+                     "savoy pale")
+
+    def body_tiles():                    # and in rows along the body, fading out by the door
+        first = place([(224, 290)])[0][0]
+        for row in range(8):
+            for n in range(12):
+                s = first - .3 - 1.17 * n - .58 * (row % 2)
+                if s > .765 * craft.length:
+                    tile((row + n) % 3, s, craft.crown - .55 - .62 * row, .30, lambda points: points, "savoy mid")
+
+    def shine():                         # light at the tip, easing into the body's blue
+        for n in range(FADE):
+            y = 60 + 24 * n
+            e.shape(place([(-200, y), (900, y), (900, 900), (-200, 900)]), "savoy %d" % n, fixed=True)
     e.shape(craft.body, "savoy")
     e.shape(craft.fin, "savoy light")
+    e.only_on(craft.fin, shine)
     if e.k >= CLOSE:
-        e.only_on(craft.fin, tiles)
+        e.only_on(craft.fin, tail_tiles)
+        e.only_on(craft.body, body_tiles)
     _over_tail(e, craft, stripes)
     rise = craft.crown - craft.keel
     cap = .44 * rise
@@ -1630,7 +1640,7 @@ def westjet(e, craft):
         e.shape(spot((92, 980), (205, 1178), (60, 1178)), "sea foam", fixed=True)
         e.shape(spot((163, 1038), (400, 1067), (445, 1094), (640, 1145), (640, 1260), (225, 1260), (222, 1172)),
                 "prairie navy", fixed=True)
-        e.shape(spot((502, 1090), (462, 1165), (440, 1260), (900, 1260), (900, 1060)), "sea teal", fixed=True)
+        e.shape(spot((502, 1090), (468, 1125), (424, 1160), (400, 1260), (900, 1260), (900, 1060)), "sea teal", fixed=True)
         front, roof = .735 * craft.length, craft.crown     # white again ahead of the body's teal
         e.shape([(front + .8, roof + 1.6), (front, roof), (.725 * craft.length, roof - .04 * (roof - craft.keel)),
                  (.71 * craft.length, roof - 1), (0, roof - 1), (0, roof + 1.6)],
@@ -1639,8 +1649,19 @@ def westjet(e, craft):
     def body():
         e.shape(_curved(craft, (.735, 1.06), (.725, .96), (.71, .80), (.69, .60), (.665, .40), (.63, .20), (.585, .02),
                         (.57, -.05)) + _along(craft, ((1.1, -.1), (1.1, 1.1))), "sea teal", fixed=True)
-        e.shape(_curved(craft, (.782, 1.06), (.792, .92), (.81, .78), (.84, .69), (.862, .71), (.872, .86), (.875, 1.06)),
+        # the leaf's navy runs down from the fin, then narrows to a stem
+        (ahead, _), (behind, _) = place([(367, 253), (268, 258)])
+        ahead, behind = ahead / craft.length, behind / craft.length
+        wide = behind - ahead
+        e.shape(_curved(craft, (ahead - .004, 1.06), (ahead + .006, .92), (ahead + .10 * wide, .78),
+                        (ahead + .24 * wide, .68), (ahead + .42 * wide, .65), (ahead + .60 * wide, .655),
+                        (ahead + .74 * wide, .60), (ahead + .84 * wide, .46), (ahead + .95 * wide, .24),
+                        (ahead + 1.04 * wide, .10))
+                + _curved(craft, (ahead + 1.06 * wide, .10), (ahead + 1.0 * wide, .30), (ahead + .93 * wide, .50),
+                          (ahead + .90 * wide, .66), (ahead + .93 * wide, .82), (behind, 1.06)),
                 "prairie navy", fixed=True)
+        e.shape(_along(craft, ((behind, 1.06), (behind + .014, 1.06), (behind + .010, .86), (behind - .006, .86))),
+                "white", fixed=True)
     e.only_on(craft.body, body)
     e.only_on(craft.fin, tail)
     rise = craft.crown - craft.keel

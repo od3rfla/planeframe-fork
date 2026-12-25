@@ -99,6 +99,7 @@ PAINTS = {
     "savoy": (BLUE, BLUE, 0),
     "savoy light": (BLUE, WHITE, 3),
     "savoy pale": (BLUE, WHITE, 6),
+    "savoy mid": (BLUE, BLUE, 0),
     "italian green": (GREEN, GREEN, 0),
     "italian red": (RED, RED, 0),
     "israel blue": (BLUE, BLUE, 0),
@@ -131,6 +132,7 @@ PAINTS.update({"dusk %d" % n: (BLUE, GREEN, 1 + n) if n < 7 else (GREEN, BLUE, 9
 PAINTS.update({"hula %d" % n: (RED, BLUE, 2 + n) if n < 6 else (BLUE, RED, 13 - n, BLACK, n - 4)
                for n in range(FADE)})
 PAINTS.update({"blush %d" % n: (RED, WHITE, (0, 3, 6, 9, 12, 16)[n]) for n in range(6)})
+PAINTS.update({"savoy %d" % n: (BLUE, WHITE, max(0, 3 - n // 2)) for n in range(FADE)})
 PAINTS.update({"twilight %d" % n: (WHITE, BLUE, max(0, 5 - n // 2)) for n in range(FADE)})
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
@@ -330,7 +332,7 @@ class VectorEasel(Easel):
               "mauve": "#7d2a8a", "dusky pink": "#a63a86", "petal": "#b8588f", "rose": "#c8125c",
               "hibiscus": "#f4452b", "lei": "#c6c4cc", "celadon": "#b3d0da",
               "sas blue": "#10309c", "mist gray": "#e9e9e7", "pewter": "#b4b4b6", "savoy": "#1560c4",
-              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "italian green": "#0b7a4b", "italian red": "#e3202b",
+              "savoy light": "#2f88e2", "savoy pale": "#7db9f0", "savoy mid": "#3d80d6", "italian green": "#0b7a4b", "italian red": "#e3202b",
               "israel blue": "#0b5cab", "sandstone": "#b3aba0", "sea teal": "#12818f", "frost": "#cfe0e1",
               "sea foam": "#6fb3b8", "prairie navy": "#17275c", "lotus teal": "#0b6b8a", "lotus gold": "#efb65a",
               "lotus amber": "#b9853c", "ivory": "#ebe4cf", "swallow red": "#e01020", "swallow blue": "#20278c",
@@ -344,7 +346,8 @@ class VectorEasel(Easel):
               "blush 4": "#f8cdd5", "blush 5": "#fffafa"}
     COLORS.update({"%s %d" % (name, n): _between(low, high, n / (FADE - 1)) for name, low, high in (
         ("aurora", "#04231f", "#0aa696"), ("dusk", "#062f57", "#0aa696"),
-        ("hula", "#b8125f", "#46216f"), ("twilight", "#b3b8e2", "#ffffff")) for n in range(FADE)})
+        ("hula", "#b8125f", "#46216f"), ("twilight", "#b3b8e2", "#ffffff"),
+        ("savoy", "#2f88e2", "#1560c4")) for n in range(FADE)})
 
     def __init__(self, craft, wide, tilt):
         super().__init__(craft, wide, tilt)
