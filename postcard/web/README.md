@@ -41,8 +41,52 @@ Your invite link is the address, then `/#`, then the code. To use your own
 domain, open the Worker in the Cloudflare dashboard, then **Settings**,
 **Domains & Routes**, **Add**, **Custom domain**.
 
-To update it later, run `git pull` and `npx wrangler deploy` again. When you are
-done, `npx wrangler logout` removes the access from your computer.
+When you are done, `npx wrangler logout` removes the access from your computer.
+The site stays up.
+
+## Update it later
+
+Open a fresh Terminal window and run these one at a time. If you cloned the
+project somewhere other than your home folder, change the first line to match.
+
+```sh
+cd ~/planeframe-fork/postcard/web
+```
+
+```sh
+git checkout main
+```
+
+```sh
+git pull
+```
+
+```sh
+npm install
+```
+
+```sh
+npx wrangler deploy
+```
+
+If it says you are not logged in, run `npx wrangler login` and deploy again. The
+invite code and link stay the same, and friends only need to reload the page.
+
+## For friends
+
+Copy this into a message and put your invite link in the first step. Send the link
+only to people you want to let in, since anyone who has it can open the page.
+
+> See the planes flying over you as travel posters:
+>
+> 1. Open this link: (your invite link)
+> 2. Tap **Use my location**, or type a nearby airport's code.
+> 3. If planes show up, you are done. Tap **Full screen** for just the postcard.
+> 4. If you see **Start your flight feed**, open the same link on a computer
+>    and set the same location. Pick Mac or Windows, press **Copy**, and follow the
+>    steps on the page.
+> 5. Leave that window open while you watch. Your phone will show the planes too.
+>    Close the window to stop.
 
 ## Privacy and safety
 

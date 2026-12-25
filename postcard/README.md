@@ -10,9 +10,20 @@ The same postcards on an LCD:
 
 ![Six sample postcards in full color, four tall and two wide](sample-lcd.png)
 
-There is also a [web version](web/README.md) to share with friends by invitation.
+## Which way should I use?
 
-It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
+| You want to | Use | You need |
+| --- | --- | --- |
+| Watch planes on your own computer | [The laptop way](#try-it-on-a-laptop) | Git, Python and Terminal |
+| Share it with friends by link | [The website way](web/README.md) | A Cloudflare account and Node |
+| Open a link a friend sent you | [Steps for friends](web/README.md#for-friends) | A browser, and maybe one pasted command |
+| Put it on a shelf | [The Raspberry Pi](#parts) | A Pi Zero W and a screen |
+
+Each one works without the others.
+
+## What it draws
+
+The project stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
 
 **True to scale:** 40 aircraft.
