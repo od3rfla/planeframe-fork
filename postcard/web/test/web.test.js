@@ -65,7 +65,8 @@ test("every picture named exists in the repository", () => {
   assert.deepEqual(picture("ROU1", "A320"), {file: "/plain/a320.svg", tint: true});
   assert.equal(picture("EJA1", "GLF6").file, "/planes/private-citation-x.svg");
   assert.equal(picture("", "BE36").simple, "light");
-  assert.deepEqual(picture("N137ME", "C182"), {file: "/planes/skyhawk-cessna-172.svg", size: data.lightSize});
+  assert.deepEqual(picture("N137ME", "C182"), {file: "/planes/skyhawk-cessna-172.svg", size: .8, lean: 1});
+  assert.deepEqual(picture("N407NY", "B06"), {file: "/planes/bell-bell-407.svg", size: 1, lean: -.5});
   assert.equal(picture("CNS128", "PC12").file, "/planes/pilatus-pilatus-pc12.svg");
   assert.equal(rules.airline(plane("aaaaaa", "CNS128", "PC12")), "");
 });

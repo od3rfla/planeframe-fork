@@ -188,7 +188,7 @@ async function aircraft(L, picture, accent, climb, scale, night) {
   return (d) => {
     d.save();
     d.translate(x, y);
-    d.rotate(-climb * Math.PI / 180);
+    d.rotate(-climb * (picture.lean ?? 1) * Math.PI / 180);
     if (night) { d.shadowColor = "#e8edf7"; d.shadowBlur = 2.5 * scale; }
     d.drawImage(img, -wide / 2, -high / 2, wide, high);
     d.restore();
