@@ -126,7 +126,7 @@ def _picture(app):
     if not app.has_picture():
         return "<p class=note>Nothing drawn yet.</p>"
     return ("<img src='/current.png?%s' width=400 height=600 alt='The postcard now on "
-            "the screen'>" % esc(app.store.get("last_draw", "0")))
+            "the screen'>" % esc(app.store.get("last_refresh", "0")))
 
 
 def watch_page(app):
@@ -162,6 +162,10 @@ def home_page(app, note="", bad=False, reload=""):
 <label>Quiet from<select name=quiet_from>%(qf)s</select></label>
 <label>Quiet until<select name=quiet_to>%(qt)s</select></label>
 </div>
+<h2>Screen</h2><div class=two>
+<label>Screen type<select name=screen>%(screen)s</select></label><span></span>
+<label>LCD model<select name=lcd_model>%(lcd_model)s</select></label>
+<label>LCD direction<select name=lcd_turn>%(lcd_turn)s</select></label></div>
 <h2>Which flights</h2><div class=two>
 <label>Airport <small>code</small>
 <input name=airport maxlength=4 autocapitalize=characters autocomplete=off value='%(airport)s'
@@ -190,6 +194,10 @@ value='%(max_ft)s' placeholder=Any></label>
         "theme": _options([("auto", "By time of day"), ("dawn", "Dawn"), ("day", "Day"),
                            ("sunset", "Sunset"), ("night", "Night")], s["theme"]),
         "airport": esc(s["airport"]), "min_ft": where(s["min_ft"]), "max_ft": where(s["max_ft"]),
+        "screen": _options([("eink", "E-ink, six inks"), ("lcd", "LCD, full color")], s["screen"]),
+        "lcd_model": _options([("a", "3.5 inch (A), generic"), ("b", "3.5 inch (B), IPS"),
+                               ("b2", "3.5 inch (B) V2, IPS")], s["lcd_model"]),
+        "lcd_turn": _options([("upright", "Normal"), ("flipped", "Upside down")], s["lcd_turn"]),
         "way": _options([("in", "Arriving there"), ("out", "Departing from there"),
                          ("either", "Either")], s["way"]),
         "count": app.store.count(s["show"], keep=match), "rows": rows,

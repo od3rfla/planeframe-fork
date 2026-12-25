@@ -1,10 +1,14 @@
 # Flight postcard
 
 A small e-paper picture that turns planes passing over your home into
-travel-poster postcards. It runs on a Raspberry Pi Zero W with a Waveshare
-4" six-color screen plugged into it.
+travel-poster postcards. It runs on a Raspberry Pi Zero W with a small screen
+plugged into it: six-color e-ink, or a full-color LCD.
 
 ![Sixteen sample postcards](sample.png)
+
+The same postcards on an LCD:
+
+![Eight sample postcards in full color](sample-lcd.png)
 
 It stands alone. It needs no ESP32 and no FlightPortrait firmware, app or
 art. Every plane is drawn by the code in `postcard/`.
@@ -121,7 +125,11 @@ command with `demo` in place of `laptop`.
 ## Parts
 
 - Raspberry Pi Zero W, with a 2x20 pin header fitted
-- Waveshare 4inch e-Paper HAT+ (E): 400x600, Spectra 6, *with* its driver board
+- One screen that plugs onto the Pi:
+  - **E-ink:** Waveshare 4inch or 3.6inch e-Paper HAT+ (E), 400x600, Spectra 6,
+    *with* its driver board. Waveshare drives both with the same code.
+  - **LCD:** Waveshare 3.5inch RPi LCD (A) or (B), 320x480, or a copy that says
+    it works with the (A). It must be the SPI kind, not HDMI.
 - microSD card and a 5 V micro USB supply
 
 ## Set up the Pi
@@ -136,10 +144,11 @@ command with `demo` in place of `laptop`.
    ```
 
 4. Check the screen. You should see six labeled color bars, with "TOP LEFT"
-   in the top left corner:
+   in the top left corner. Use the line for your screen:
 
    ```sh
    sudo postcard test-screen
+   sudo postcard test-screen --screen lcd
    ```
 
 5. Choose a password for the control page, then start:
@@ -163,10 +172,28 @@ airline's own colors) and as transparent PNG in the six inks. To remake them:
 python3 -m postcard export
 ```
 
+## Choose the screen
+
+Under **Screen** on the control page, pick e-ink or LCD and save. The postcard
+on show is redrawn in the new style. Pick the one that is really plugged in,
+and unplug the Pi before swapping them.
+
+If an LCD looks wrong:
+
+- **White, or colors like a photo negative:** try another **LCD model**.
+- **Upside down:** change **LCD direction**.
+
+Do not install the "LCD-show" driver that comes with these screens. The app
+talks to the LCD itself, and that driver takes over the same pins.
+
+An LCD goes black in quiet hours. Most of these have a backlight that cannot be
+switched off, so a faint glow remains. Touch is not used.
+
 ## Choose what it draws
 
 - **Live** draws planes as they pass: at most every 2 minutes on a laptop, and
-  every 3 on the real screen, which is the shortest gap Waveshare recommends.
+  every 3 on e-ink, which is the shortest gap Waveshare recommends. An LCD uses
+  2 minutes too.
   It waits until a plane is overhead or as close as it will get. If several
   pass in between, it draws the latest.
 - **Airport and direction** keep only flights arriving at, departing from, or
@@ -186,7 +213,7 @@ python3 -m postcard export
   postcard favors close passes and aircraft types it rarely sees.
 - Routes are a best guess from each flight number's history. Ones that could
   not pass over you are thrown out; if none fit, the poster names the airline.
-- The screen always gets at least 3 minutes between refreshes.
+- An e-ink screen always gets at least 3 minutes between refreshes.
 
 ## Security and privacy
 

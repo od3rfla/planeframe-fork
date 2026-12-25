@@ -162,8 +162,8 @@ class Pen:
     """Draws in aircraft units (length 1, nose at the right, y up), turned
     to the climb angle and placed on the page."""
 
-    def __init__(self, draw, center, length, angle):
-        self.d, self.c, self.n = draw, center, length
+    def __init__(self, draw, center, length, angle, thick=1):
+        self.d, self.c, self.n, self.thick = draw, center, length, thick
         self.cos, self.sin = math.cos(angle), math.sin(angle)
 
     def at(self, x, y):
@@ -175,10 +175,12 @@ class Pen:
         spots = [self.at(*p) for p in points]
         self.d.polygon(spots, fill=fill)
         if outline is not None:
-            self.d.line(spots + spots[:2], fill=outline, width=width, joint="curve")
+            self.d.line(spots + spots[:2], fill=outline, width=round(width * self.thick),
+                        joint="curve")
 
     def line(self, points, fill, width):
-        self.d.line([self.at(*p) for p in points], fill=fill, width=width, joint="curve")
+        self.d.line([self.at(*p) for p in points], fill=fill, width=round(width * self.thick),
+                    joint="curve")
 
     def capsule(self, x, y, long, r, fill, outline=BLACK):
         pts = []
@@ -225,11 +227,12 @@ def _airliner(pen, kind, accent):
     for i in range(spots):
         x = 0.21 + i * (0.65 / spots)
         a, b = pen.at(x, r * .22), pen.at(x + 0.010, r * .22)
-        pen.d.line((a, b), fill=BLACK, width=3)
+        pen.d.line((a, b), fill=BLACK, width=round(3 * pen.thick))
     if kind == "quad":                                  # upper deck
         for i in range(6):
             x = 0.70 + i * 0.028
-            pen.d.line((pen.at(x, r * .62), pen.at(x + .009, r * .62)), fill=BLACK, width=2)
+            pen.d.line((pen.at(x, r * .62), pen.at(x + .009, r * .62)), fill=BLACK,
+                       width=round(2 * pen.thick))
     if not (rear or prop):
         pen.shape([(0.145, r * .55), (0.03, r * .12), (-0.045, r * .12), (0.04, r * .62)], WHITE)
     if rear:
@@ -289,6 +292,19 @@ def _helicopter(pen, accent):
     pen.line([(0.64, .18), (0.64, .235)], BLACK, 5)
     pen.line([(0.10, .235), (1.18, .235)], BLACK, 4)
     pen.line([(-0.02, .19), (-0.02, .01)], BLACK, 3)
+
+
+def stand_in(d, kind, accent, scale=1):
+    """A simpler aircraft, for types with no true-to-scale shape yet."""
+    size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286}.get(kind, 232)
+    tilt = math.radians({"helicopter": -4, "light": 8}.get(kind, 14))
+    pen = Pen(d, ((WIDTH // 2 + 4) * scale, 226 * scale), size * scale, tilt, scale)
+    if kind == "light":
+        _light(pen, accent)
+    elif kind == "helicopter":
+        _helicopter(pen, accent)
+    else:
+        _airliner(pen, kind, accent)
 
 
 def theme_for(hour):
@@ -359,18 +375,8 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
                 plane["callsign"], aircraft.SHAPES[shape], details.get("sold_by", "")),
             352, CLIMB, paint, WHITE if theme == "night" else BLACK)
         img.paste(art, ((WIDTH - art.width) // 2, 226 - art.height // 2), mask)
-    size = {"wide": 340, "quad": 344, "narrow": 312, "rear": 296, "prop": 286,
-            "light": 232, "helicopter": 232}.get(kind, 0)
-    tilt = math.radians({"helicopter": -4, "light": 8}.get(kind, 14))
-    pen = Pen(d, (WIDTH // 2 + 4, 226), size, tilt)
-    if kind == "true to scale":
-        pass
-    elif kind == "light":
-        _light(pen, accent)
-    elif kind == "helicopter":
-        _helicopter(pen, accent)
-    else:
-        _airliner(pen, kind, accent)
+    if kind != "true to scale":
+        stand_in(d, kind, accent)
 
     # Paint over anything that strayed past the picture, then frame it.
     for box in ((0, 0, WIDTH, y0 - 1), (0, y1, WIDTH, HEIGHT),
@@ -383,14 +389,31 @@ def draw_poster(plane, details, count=0, place="Home", theme="auto"):
     d.rectangle((x0, y0, x0 + wide + 20, y0 + 28), fill=BLACK)
     d.text((x0 + 10, y0 + 15), label, font=f, fill=WHITE, anchor="lm")
 
+    _words(d, plane, branded(plane, details), count, accent)
+    return img
+
+
+def branded(plane, details):
+    """Details with a regional's name swapped for the brand on the ticket."""
     brand = aircraft.BRANDS.get(
         aircraft.brand_for(plane["callsign"], details.get("sold_by", "")))
-    _words(d, plane, dict(details, airline=brand or details.get("airline", "")), count, accent)
-    return img
+    return dict(details, airline=brand or details.get("airline", ""))
 
 
 def _words(d, plane, details, count, accent):
     room, mid = WIDTH - 32, WIDTH // 2
+    headline, line, about = words(plane, details, count)
+    text, f = fit(d, headline.upper(), TITLE, 92, room, 30)
+    d.text((mid, 482), text, font=f, fill=BLACK, anchor="mm")
+    text, f = fit(d, line.upper(), TEXT, 21, room)
+    d.text((mid, 532), text, font=f, fill=accent if accent != YELLOW else RED, anchor="mm")
+    text, f = fit(d, about, TEXT, 17, room, 13)
+    d.text((mid, 556), text, font=f, fill=BLACK, anchor="mm")
+    d.text((mid, 582), CREDIT_SHORT, font=font(TEXT, 12), fill=BLACK, anchor="mm")
+
+
+def words(plane, details, count):
+    """The headline, the line under it, and the small facts."""
     name = details.get("destination")
     if name:
         headline = details.get("far") or name
@@ -398,11 +421,6 @@ def _words(d, plane, details, count, accent):
     else:
         headline = details.get("airline") or plane["reg"] or plane["callsign"] or "Passing by"
         line = details.get("type_name") or plane["type"] or "Unknown aircraft"
-    text, f = fit(d, headline.upper(), TITLE, 92, room, 30)
-    d.text((mid, 482), text, font=f, fill=BLACK, anchor="mm")
-    text, f = fit(d, line.upper(), TEXT, 21, room)
-    d.text((mid, 532), text, font=f, fill=accent if accent != YELLOW else RED, anchor="mm")
-
     facts = [details.get("airline") if name else plane["callsign"]]
     if not name and headline != plane["reg"]:
         facts.append(plane["reg"])
@@ -411,9 +429,7 @@ def _words(d, plane, details, count, accent):
     facts.append("{:,} ft".format(plane["alt"]))
     if count > 1:
         facts.append("1 of %d today" % count)
-    text, f = fit(d, " · ".join(x for x in facts if x), TEXT, 17, room, 13)
-    d.text((mid, 556), text, font=f, fill=BLACK, anchor="mm")
-    d.text((mid, 582), CREDIT_SHORT, font=font(TEXT, 12), fill=BLACK, anchor="mm")
+    return headline, line, " · ".join(x for x in facts if x)
 
 
 def export_designs(folder):

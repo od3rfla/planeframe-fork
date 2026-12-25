@@ -11,9 +11,11 @@ from unittest import mock
 from urllib.parse import urlencode
 from xml.etree import ElementTree
 
-from postcard import aircraft, poster, source, web
+from PIL import Image
+
+from postcard import aircraft, lcd, poster, source, vivid, web
 from postcard.app import App, in_quiet_hours
-from postcard.panel import FRAME_BYTES, NoPanel, Panel, PanelError
+from postcard.panel import FRAME_BYTES, NoPanel, Panel, PanelError, Screens
 from postcard.settings import DEFAULTS, Invalid, Settings, clean, validate
 from postcard.store import Store
 
@@ -290,7 +292,7 @@ class SettingsTests(unittest.TestCase):
         for bad in ({"lat": "nan", "lon": "0"}, {"lat": "91", "lon": "0"}, {"lat": "1"},
                     {"radius_nm": "999"}, {"theme": "x"}, {"hours_between": "5"},
                     {"airport": "<b>"}, {"airport": "TOOLONG"}, {"way": "up"},
-                    {"min_ft": "5000", "max_ft": "4000"}, {"max_ft": "-1"}):
+                    {"min_ft": "5000", "max_ft": "4000"}, {"max_ft": "-1"}, {"screen": "tv"}, {"lcd_model": "z"}):
             with self.assertRaises(Invalid):
                 validate(bad)
 
@@ -400,6 +402,71 @@ class AppTests(unittest.TestCase):
         self.now += 1
         self.assertTrue(app.draw_if_due())
 
+    def test_switching_to_the_lcd_repaints_the_same_plane(self):
+        app = self.make()
+        app.listen_once()
+        self.assertTrue(app.draw_if_due())
+        self.now += 181
+        self.assertFalse(app.draw_if_due())             # e-ink keeps its picture
+        app.settings.save(dict(GOOD, screen="lcd"))
+        self.assertTrue(app.draw_if_due())
+        self.assertEqual(app.panel.frames[-1].size, (320, 480))
+        with Image.open(app.picture_path) as picture:
+            self.assertEqual(picture.size, (640, 960))
+        self.now += 4
+        self.assertFalse(app.draw_if_due())
+        app.settings.save(GOOD)
+        self.assertFalse(app.draw_if_due())             # e-ink still gets its rest
+        self.now += 180
+        self.assertTrue(app.draw_if_due())
+        self.assertEqual(len(app.panel.frames[-1]), FRAME_BYTES)
+
+    def test_lcd_needs_no_rest_but_e_ink_does(self):
+        app = self.make()
+        app.settings.save(dict(GOOD, screen="lcd"))
+        app.store.record([plane(), plane("aaaaaa", "SIA9")], self.now)
+        self.assertTrue(app.draw_if_due())
+        app.request_draw()
+        self.now += 4
+        self.assertTrue(app.draw_if_due())
+
+    def test_lcd_goes_black_in_quiet_hours(self):
+        app = self.make()
+        app.settings.save(dict(GOOD, screen="lcd"))
+        app.store.record([plane(), plane("aaaaaa", "SIA9")], self.now)
+        app.draw_if_due()
+        self.now += 11 * 3600                            # 23:00
+        frames = app.panel.frames
+        self.assertFalse(app.draw_if_due())
+        self.assertEqual(frames[-1].getextrema(), ((0, 0),) * 3)
+        shown = len(frames)
+        app.draw_if_due()
+        self.assertEqual(len(frames), shown)            # black once, not over and over
+        app.store.record([plane("bbbbbb", "SIA7")], self.now)
+        app.request_draw()
+        self.assertTrue(app.draw_if_due())              # asked: lights up for a while
+        self.now += 300
+        app.draw_if_due()
+        self.assertNotEqual(frames[-1].getextrema(), ((0, 0),) * 3)
+        self.now += 400
+        app.draw_if_due()
+        self.assertEqual(frames[-1].getextrema(), ((0, 0),) * 3)
+        self.now += 8 * 3600                             # morning
+        self.assertTrue(app.draw_if_due())
+        self.assertNotEqual(frames[-1].getextrema(), ((0, 0),) * 3)
+
+    def test_lcd_picture_returns_after_a_restart(self):
+        app = self.make()
+        app.settings.save(dict(GOOD, screen="lcd"))
+        app.listen_once()
+        self.assertTrue(app.draw_if_due())
+        again = App(os.path.dirname(app.picture_path), FakePanel(), app.source,
+                    clock=lambda: self.now)
+        self.now += 4
+        self.assertTrue(again.draw_if_due())
+        self.now += 4
+        self.assertFalse(again.draw_if_due())
+
     def test_live_ignores_old_flights_and_quiet_hours(self):
         app = self.live()
         app.store.record([plane(dist=1)], self.now)
@@ -446,6 +513,73 @@ class AppTests(unittest.TestCase):
         self.assertFalse(app.draw_if_due())
         app.request_draw()                              # asked: draw with less detail
         self.assertTrue(app.draw_if_due())
+
+
+class LcdTests(unittest.TestCase):
+    class Hardware:
+        def __init__(self): self.sent, self.released = [], False
+        def reset(self, level): pass
+        def sleep(self, seconds): pass
+        def send(self, is_data, data): self.sent.append((is_data, bytes(data)))
+        def release(self): self.released = True
+
+    def test_colors_become_the_lcds_own_bytes(self):
+        for color, want in (((255, 0, 0), b"\xf8\x00"), ((0, 255, 0), b"\x07\xe0"),
+                            ((0, 0, 255), b"\x00\x1f"), ((0, 0, 0), b"\x00\x00"),
+                            ((255, 255, 255), b"\xff\xff")):
+            raw = lcd.to_565(Image.new("RGB", (320, 480), color))
+            self.assertEqual(len(raw), 320 * 480 * 2)
+            self.assertEqual(set(raw[i:i + 2] for i in range(0, 4000, 2)), {want}, color)
+        with self.assertRaises(ValueError):
+            lcd.to_565(Image.new("RGB", (400, 600)))
+
+    def test_start_up_happens_once(self):
+        hw = self.Hardware()
+        screen = lcd.Lcd("a", False, hw)
+        for _ in range(2):
+            screen.show(Image.new("RGB", (320, 480)))
+        commands = [d for is_data, d in hw.sent if not is_data]
+        self.assertTrue(all(len(c) == 2 and c[0] == 0 for c in commands))   # sent as 16 bits
+        self.assertEqual([c[1] for c in commands].count(0x11), 1)
+        self.assertEqual([c[1] for c in commands].count(0x2C), 2)
+        pixels = [d for is_data, d in hw.sent if is_data and len(d) > 100]
+        self.assertEqual(sum(map(len, pixels)), 2 * 320 * 480 * 2)
+        self.assertLessEqual(max(map(len, pixels)), 4096)
+
+    def test_flipping_and_models(self):
+        for flipped, want in ((False, 0x88), (True, 0x48)):
+            for model in lcd.MODELS:
+                hw = self.Hardware()
+                lcd.Lcd(model, flipped, hw).show(Image.new("RGB", (320, 480)))
+                at = hw.sent.index((0, b"\x00\x36"))
+                self.assertEqual(hw.sent[at + 1], (1, bytes((0, want))))
+
+    def test_only_one_screen_holds_the_pins(self):
+        hw, made = self.Hardware(), []
+        eink, color = dict(DEFAULTS), dict(DEFAULTS, screen="lcd")
+        with mock.patch("postcard.lcd.LcdHardware", lambda: hw), \
+                mock.patch("postcard.panel.PiHardware", lambda: made.append(1)):
+            screens = Screens()
+            first = screens.select(color)
+            self.assertIs(screens.select(color), first)
+            self.assertFalse(hw.released)
+            screens.select(eink)
+        self.assertTrue(hw.released)
+        self.assertEqual(made, [1])
+
+
+class VividTests(unittest.TestCase):
+    def test_every_theme_and_kind_draws(self):
+        kinds = ("A20N", "B744", "C172", "EC35", "DH8D", "A388", "MD88", "")
+        for theme in vivid.THEMES:
+            for kind in kinds:
+                img = vivid.draw(plane(type=kind), {"colors": ["#ffffff", "#aa1122"]}, 3, "Home", theme)
+                self.assertEqual((img.mode, img.size), ("RGB", (640, 960)))
+
+    def test_accent_shows_up_on_white(self):
+        rng = mock.Mock(choice=lambda c: c[0])
+        self.assertEqual(vivid.accent_for({"colors": ["#ffffff", "#123456"]}, rng), "#123456")
+        self.assertEqual(vivid.accent_for({}, rng), "#b3262e")
 
 
 class PanelTests(unittest.TestCase):
@@ -527,11 +661,12 @@ class WebTests(unittest.TestCase):
         self.assertNotIn("<script>", body)
         self.assertNotIn("<b>", body)
         self.assertEqual(self.ask("POST", "/settings", dict(form, lat="x"), cookie)[0], 400)
-        live = dict(form, hours_between="0", airport="sin", way="either", min_ft="", max_ft="9000")
+        live = dict(form, screen="lcd", lcd_model="b", lcd_turn="flipped", hours_between="0", airport="sin", way="either", min_ft="", max_ft="9000")
         self.assertEqual(self.ask("POST", "/settings", live, cookie)[0], 200)
         saved = self.app.settings.load()
         self.assertEqual([saved[k] for k in ("hours_between", "airport", "way", "min_ft", "max_ft")],
                          [0, "SIN", "either", None, 9000])
+        self.assertEqual([saved[k] for k in ("screen", "lcd_model", "lcd_turn")], ["lcd", "b", "flipped"])
         self.assertIn("refresh content='10'", self.ask("GET", "/watch", cookie=cookie)[1])
 
     def test_other_websites_cannot_press_buttons(self):

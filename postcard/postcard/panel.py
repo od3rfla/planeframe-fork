@@ -1,4 +1,5 @@
-"""Driver for the Waveshare 4inch e-Paper HAT+ (E), 400x600, Spectra 6.
+"""Driver for the Waveshare 4inch e-Paper HAT+ (E), 400x600, Spectra 6. The
+3.6inch (E) uses the same code.
 
 Register values and order are ported from Waveshare's epd4in0e.py
 (github.com/waveshareteam/e-Paper, commit d28b3c4), distributed under this
@@ -83,6 +84,10 @@ class PiHardware:
     def sleep(self, seconds):
         time.sleep(seconds)
 
+    def release(self):
+        for pin in (self.rst, self.dc, self.pwr, self.busy):
+            pin.close()
+
 
 class Panel:
     def __init__(self, hardware=None):
@@ -130,6 +135,33 @@ class Panel:
             log.info("screen updated")
         finally:
             self.hw.close()
+
+
+    def release(self):
+        self.hw.release()
+
+
+class Screens:
+    """Whichever screen the settings name. The two kinds share pins, so one is
+    let go before the other is touched."""
+
+    def __init__(self):
+        self.key = self.now = None
+
+    def select(self, s):
+        lcd = s["screen"] == "lcd"
+        key = ("lcd", s["lcd_model"], s["lcd_turn"]) if lcd else ("eink",)
+        if key != self.key:
+            if self.now:
+                self.now.release()
+            self.key = self.now = None
+            if lcd:
+                from .lcd import Lcd
+                self.now = Lcd(s["lcd_model"], s["lcd_turn"] == "flipped")
+            else:
+                self.now = Panel()
+            self.key = key
+        return self.now
 
 
 class NoPanel:

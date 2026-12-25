@@ -9,7 +9,7 @@ import json
 import math
 import os
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter
 
 BLACK, WHITE, YELLOW, RED, BLUE, GREEN = 0, 1, 2, 3, 5, 6
 
@@ -51,6 +51,7 @@ PAINTS = {
     "magenta": (RED, WHITE, 3),
     "breeze": (BLUE, WHITE, 3),
     "black": (BLACK, BLACK, 0),
+    "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
 NAMES = list(PAINTS)
 DOTS = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
@@ -76,6 +77,9 @@ def curve(points, steps=8):
 class Easel:
     """A large canvas of paint numbers, addressed in meters."""
 
+    big = BIG
+    outlined = False                     # draws its outline before the wing goes on
+
     def __init__(self, craft, wide, tilt):
         self.k = wide / craft.length
         self.craft, self.tilt = craft, math.radians(tilt)
@@ -85,7 +89,7 @@ class Easel:
         c, n = math.cos(self.tilt), math.sin(self.tilt)
         self.size = (int(reach * c + high * self.k * n) + 10,
                      int(reach * n + (high - low + 1.2) * self.k) + 8)
-        self.img = Image.new("L", (self.size[0] * BIG, self.size[1] * BIG), 255)
+        self.img = Image.new("L", (self.size[0] * self.big, self.size[1] * self.big), 255)
         self.d = ImageDraw.Draw(self.img)
         self.stamps, self.edges = [], []
         self.hidden = []                 # stretches of cabin with no windows drawn
@@ -98,15 +102,15 @@ class Easel:
     def at(self, s, y, fixed=False):
         s = s if fixed else self.craft.place(s)
         c, n = math.cos(self.tilt), math.sin(self.tilt)
-        return ((self.nose[0] + (-s * c - y * n) * self.k) * BIG,
-                (self.nose[1] + (s * n - y * c) * self.k) * BIG)
+        return ((self.nose[0] + (-s * c - y * n) * self.k) * self.big,
+                (self.nose[1] + (s * n - y * c) * self.k) * self.big)
 
     def shape(self, points, paint, fixed=False):
         self.d.polygon([self.at(*p, fixed=fixed) for p in points], fill=NAMES.index(paint))
 
     def line(self, points, paint, pixels, fixed=False):
         self.d.line([self.at(*p, fixed=fixed) for p in points], fill=NAMES.index(paint),
-                    width=max(1, round(pixels * BIG)), joint="curve")
+                    width=max(1, round(pixels * self.big)), joint="curve")
 
     def hairline(self, points):
         self.edges.append([self.at(*p) for p in points])
@@ -126,11 +130,11 @@ class Easel:
         best = Image.new("L", self.size, 0)
         paint = Image.new("L", self.size, 255)
         for i in range(len(NAMES)):
-            cover = self.img.point([255 if v == i else 0 for v in range(256)]).reduce(BIG)
+            cover = self.img.point([255 if v == i else 0 for v in range(256)]).reduce(self.big)
             more = ImageChops.subtract(cover, best).point([0] + [255] * 255)
             paint.paste(i, (0, 0), more)
             best = ImageChops.lighter(best, cover)
-        solid = self.img.point([255] * 255 + [0]).reduce(BIG).point(
+        solid = self.img.point([255] * 255 + [0]).reduce(self.big).point(
             [0] * 128 + [255] * 128)
         w, h = self.size
         src, inside = paint.load(), solid.load()
@@ -152,7 +156,7 @@ class Easel:
         # Hairlines go on last, one pixel wide, so they can never break up.
         lines = ImageDraw.Draw(out)
         for points in self.edges:
-            lines.line([(x / BIG - .5, y / BIG - .5) for x, y in points], fill=BLACK)
+            lines.line([(x / self.big - .5, y / self.big - .5) for x, y in points], fill=BLACK)
         for x, y, ink in self.stamps:
             if 0 <= x < w and 0 <= y < h and show[x, y]:
                 put[x, y] = ink
@@ -177,7 +181,7 @@ class Easel:
         high = self.craft.WINDOWS[4]
         if base < high - .2 or (0, 99) in self.hidden:      # not above any windows
             return line
-        return min(line, self.at(front, high, fixed=True)[1] / BIG - 2.6)
+        return min(line, self.at(front, high, fixed=True)[1] / self.big - 2.6)
 
     def mark(self, name, front, base, cap, paints, script=False, lift=None):
         """A real wordmark or logo whose right-hand end is `front` meters from
@@ -191,7 +195,7 @@ class Easel:
             return aft
         dots = hinted(name, cap * self.k, script)
         wide = max(x for x, _ in dots) + 1   # snapping can change this: hold the front end
-        right, line = (v / BIG for v in self.at(front, base, fixed=True))
+        right, line = (v / self.big for v in self.at(front, base, fixed=True))
         left, aft = round(right) - wide, front + wide / self.k
         if cap < 1 if lift is None else lift:
             line = self.clear_of_windows(line, front, base)
@@ -223,7 +227,9 @@ def _trim_bumps(inside, w, h):
 class VectorEasel(Easel):
     """Writes strokes down as SVG instead of painting them."""
 
-    COLORS = {"white": "#ffffff", "shade": "#d5d8dc", "metal": "#a9adb3", "dark": "#1c1b1e", "silver": "#e4e7ea",
+    outlined = True
+
+    COLORS = {"white": "#ffffff", "accent": "#003a70", "shade": "#d5d8dc", "metal": "#a9adb3", "dark": "#1c1b1e", "silver": "#e4e7ea",
               "slate": "#36495a",
               "royal": "#304cb2", "burgundy": "#662046", "peacock": "#00707f", "ember": "#f2541b",
               "magenta": "#d6187e", "breeze": "#86b6ee", "black": "#141414", "cobalt": "#0a3fa3", "sky": "#6cace4", "gold": "#ffbf27", "haze": "#c9cdd2",
@@ -238,7 +244,7 @@ class VectorEasel(Easel):
         self.parts, self.clips, self.name = [], 0, "craft"
 
     def _path(self, points, fixed=False, close=True):
-        return "M" + "L".join("%.1f %.1f" % tuple(v / BIG for v in self.at(*p, fixed=fixed))
+        return "M" + "L".join("%.1f %.1f" % tuple(v / self.big for v in self.at(*p, fixed=fixed))
                               for p in points) + ("Z" if close else "")
 
     def shape(self, points, paint, fixed=False):
@@ -268,6 +274,37 @@ class VectorEasel(Easel):
     def document(self):
         return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" '
                 'stroke-linejoin="round">%s</svg>\n' % (*self.size, "".join(self.parts)))
+
+
+class ColorEasel(Easel):
+    """Paints in full color for a screen that has it. Draw it larger than
+    needed and shrink the result, for smooth edges."""
+
+    big = 1
+
+    def __init__(self, craft, wide, tilt, accent="#003a70"):
+        super().__init__(craft, wide, tilt)
+        self.accent = accent
+
+    def line(self, points, paint, pixels, fixed=False):
+        super().line(points, paint, max(pixels, 2.2), fixed)
+
+    def hairline(self, points):
+        self.line(points, "dark", 2.2)
+
+    def finish(self, edge="#1c1b1e"):
+        """Returns (picture, mask) with an outline in the `edge` color."""
+        table = []
+        for name in NAMES:
+            table += ImageColor.getrgb(self.accent if name == "accent"
+                                       else VectorEasel.COLORS[name])
+        solid = self.img.point([255] * 255 + [0])
+        flat = self.img.point(list(range(255)) + [0]).convert("P")
+        flat.putpalette(table + [0] * (768 - len(table)))
+        mask = solid.filter(ImageFilter.MaxFilter(5))
+        picture = Image.new("RGB", self.size, edge)
+        picture.paste(flat.convert("RGB"), (0, 0), solid)
+        return picture, mask
 
 
 # -- wordmarks and logos -----------------------------------------------------
@@ -395,7 +432,7 @@ def small_print(easel, text, front, base, ink):
     """Hand-set words ending `front` meters from the nose. Returns the aft end."""
     wide = sum(len(SMALL[c][0]) + 1 for c in text) - 1
     aft = front + wide / easel.k
-    right, line = (v / BIG for v in easel.at(front, base, fixed=True))
+    right, line = (v / easel.big for v in easel.at(front, base, fixed=True))
     line, start = easel.clear_of_windows(line, front, base), round(right) - wide
     left, lean = start, math.tan(easel.tilt)
     for letter in text:
