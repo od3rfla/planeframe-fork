@@ -14,7 +14,7 @@ from xml.etree import ElementTree
 
 from PIL import Image, ImageDraw
 
-from postcard import aircraft, lcd, poster, source, vivid, web
+from postcard import aircraft, cities, lcd, poster, source, vivid, web
 from postcard.app import App, in_quiet_hours
 from postcard.rarity import Rarity
 from postcard.panel import FRAME_BYTES, NoPanel, Panel, PanelError, Screens
@@ -307,6 +307,32 @@ class SourceTests(unittest.TestCase):
         self.assertEqual((up["org"], up["dst"]), ("SIN", "LHR"))
         self.assertEqual((down["org"], down["dst"]), ("DFW", "SIN"))
 
+    def test_city_names(self):
+        for code, given, want in (
+                ("JFK", "New York", "New York"), ("IAD", "Dulles", "Washington"),
+                ("STN", "London, Essex", "London"), ("MXP", "Ferno (VA)", "Milan"),
+                ("CDG", "Paris (Roissy-en-France, Val-d'Oise)", "Paris"),
+                ("OSL", "Oslo (Gardermoen)", "Oslo"), ("PVD", "Providence/Warwick", "Providence"),
+                ("CVG", "Cincinnati / Covington", "Cincinnati"), ("RFD", "Chicago/Rockford", "Rockford"),
+                ("PBI", "", "West Palm Beach"), ("EWR", "Newark", "Newark"), ("XYZ", "", "XYZ")):
+            self.assertEqual(cities.city(code, given), want)
+        self.assertEqual(cities.with_code("New York", "LGA"), "New York (LGA)")
+        for code in ("EWR", "BOS", "", None):
+            self.assertEqual(cities.with_code("Somewhere", code), "Somewhere")
+
+    def test_shared_cities_show_the_airport_in_the_route_only(self):
+        src = source.FlightSource()
+        ports = {"JFK": ("New York", 40.64, -73.78), "IAD": ("Dulles", 38.94, -77.46)}
+
+        def reply(url):
+            name, a, o = ports.get(url[-3:], ("", None, None))
+            return {"route": ["JFK", "IAD"], "municipality": name, "lat": a, "lon": o, "iata": url[-3:]}
+        with mock.patch.object(src, "_get", side_effect=reply):
+            d = src.details(plane(alt=20000), 39.9, -75.2)
+        headline, line, _ = poster.words(plane(), d)
+        self.assertEqual(line, "New York (JFK) to Washington (IAD)")
+        self.assertIn(headline, ("New York", "Washington"))
+
     def test_clean(self):
         self.assertEqual(clean("a\x00b\u202e  c\n" + "z" * 99, 6), "ab czz")
 
@@ -508,21 +534,22 @@ class AppTests(unittest.TestCase):
         said = lambda: dict(app.doing())
         self.assertEqual(said()["Listening"], "Starting up")
         self.assertEqual(said()["Looking for"], "Airline flights arriving at ORD, below 9,000 ft, within 10 nm")
-        app.source.details = lambda *_: dict(source.DEMO[0][1], org="LHR", dst="ORD", iata="SQ")
+        app.source.details = lambda *_: dict(source.DEMO[0][1], origin="London", org="LHR",
+                                                 destination="Chicago", dst="ORD", iata="SQ")
         app.source.planes = [plane(dist=8)]
         app.listen_once()
         self.now += 5
         self.assertEqual(said()["Listening"], "1 plane overhead, checked 5 s ago")
-        self.assertEqual(said()["Coming up"], "SQ123, Chicago to London, 8.0 nm away")
+        self.assertEqual(said()["Coming up"], "SQ123, London (LHR) to Chicago (ORD), 8.0 nm away")
         self.assertEqual(said()["Next"], "Waiting for a plane to come close")
         app.request_flight(app.overhead()[0]["id"])
         self.assertEqual(said()["Next"], "Drawing now")
         self.assertTrue(app.draw_if_due())
         self.now += 60
-        self.assertEqual(said()["On screen"], "SQ123, Chicago to London, for 1 min 0 s")
+        self.assertEqual(said()["On screen"], "SQ123, London (LHR) to Chicago (ORD), for 1 min 0 s")
         self.assertEqual(said()["Next"], "Keeping the flight you picked for 4 min 0 s")
         self.assertEqual([what for _, what in app.recent],
-                         ["Drew SQ123, Chicago to London (you picked it)", "You picked SQ123, Chicago to London"])
+                         ["Drew SQ123, London (LHR) to Chicago (ORD) (you picked it)", "You picked SQ123, London (LHR) to Chicago (ORD)"])
         self.now += 241
         self.assertEqual(said()["Next"], "Waiting for a plane to come close")
         app.source.error = source.Unavailable("HTTP 503", 900)
@@ -890,7 +917,7 @@ class WebTests(unittest.TestCase):
         self.app.listen_once()
         body = self.ask("GET", "/", cookie=cookie)[1]
         self.assertIn("In the sky now: 2", body)
-        self.assertIn("London to Chicago&lt;b&gt;", body)
+        self.assertIn("London (LHR) to Chicago&lt;b&gt; (ORD)", body)
         self.assertIn("British Airways \u2022 BA6 \u2022 A350 \u2022 3,000 ft", body)
         self.assertNotIn("<9>", body)
         self.assertIn("Big jet", body)

@@ -16,6 +16,7 @@ from collections import namedtuple
 from PIL import Image, ImageDraw, ImageFont
 
 from . import aircraft
+from .cities import with_code
 
 PANEL = (400, 600)                       # the e-ink panel, held upright
 
@@ -438,7 +439,8 @@ def words(plane, details):
     flight = flight_number(plane, details)
     if details.get("destination"):
         headline = details.get("far") or details["destination"]
-        line = "%s to %s" % (details["origin"], details["destination"])
+        line = "%s to %s" % (with_code(details["origin"], details.get("org")),
+                             with_code(details["destination"], details.get("dst")))
         facts = [airline, flight, kind]
     else:                                # no route known: the airline leads
         headline = airline or plane["reg"] or flight or "Passing by"

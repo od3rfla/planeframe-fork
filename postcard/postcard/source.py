@@ -12,6 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .cities import city
 from .settings import clean
 
 CREDITS = (                             # both ask for a credit and a link
@@ -197,9 +198,9 @@ class FlightSource:
             spot = _num(port.get("lat")), _num(port.get("lon"))
             if len(self.airports) > 500:
                 self.airports.clear()
-            self.airports[code] = (clean(port.get("municipality"), 24) or code,
-                                   None if None in spot else spot,
-                                   clean(port.get("iata"), 4).upper() or code)
+            usual = clean(port.get("iata"), 4).upper() or code
+            self.airports[code] = (city(usual, clean(port.get("municipality"), 40))[:24],
+                                   None if None in spot else spot, usual)
         return self.airports[code]
 
     def flight(self, callsign):
