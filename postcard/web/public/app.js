@@ -262,7 +262,7 @@ function caption() {
   $("why").textContent = !shown && source === "" ? "No live flights here yet. A computer nearby needs to run the flight feed."
     : !shown ? settings.small ? "Waiting for a plane." : "Waiting for an airline flight."
     : shown.flight.catch ? "It's quiet, so here is today's best."
-      : shown.picked && now() < shown.holdUntil ? "Your pick, up for five minutes." : "Changes as planes pass.";
+      : shown.picked && now() < shown.holdUntil ? "Your pick, up for two minutes." : "Changes as planes pass.";
 }
 
 function redrawLabel() {

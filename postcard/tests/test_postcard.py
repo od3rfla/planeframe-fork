@@ -690,7 +690,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(app.shown_id(), row["id"])
         self.now += 100
         self.assertFalse(app.draw_if_due())             # even a special one waits
-        self.now += 201
+        self.now += 21                                  # two minutes in all
         app.listen_once()
         self.assertTrue(app.draw_if_due())
         self.assertEqual(app.status, "Drew BAW6.")
@@ -715,10 +715,10 @@ class AppTests(unittest.TestCase):
         self.assertTrue(app.draw_if_due())
         self.now += 60
         self.assertEqual(said()["On screen"], "SQ123, London (LHR) to Chicago (ORD), for 1 min 0 s")
-        self.assertEqual(said()["Next"], "Keeping the flight you picked for 4 min 0 s")
+        self.assertEqual(said()["Next"], "Keeping the flight you picked for 1 min 0 s")
         self.assertEqual([what for _, what in app.recent],
                          ["Drew SQ123, London (LHR) to Chicago (ORD) (you picked it)", "You picked SQ123, London (LHR) to Chicago (ORD)"])
-        self.now += 241
+        self.now += 61
         self.assertEqual(said()["Next"], "Waiting for a plane to come close")
         app.source.error = source.Unavailable("HTTP 503", 900)
         app.listen_once()

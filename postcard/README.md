@@ -248,7 +248,7 @@ switched off, so a faint glow remains. Touch is not used.
   you saw it. The next live plane replaces it. On an ordinary day with no big
   jets, rare airlines or firsts, the last plane stays up.
 - **Or pick one yourself.** The **Now** page lists every flight overhead, most
-  special first. **Show** puts one on the screen for five minutes.
+  special first. **Show** puts one on the screen for two minutes.
 - **Airport and direction** keep only flights arriving at, departing from, or
   using one airport. It checks the flight number's known routes and whether
   the plane is climbing or descending. It is a good guess, not a certainty,

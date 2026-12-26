@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
-import {Memory, Rules, badge, census, choose, follow, overhead, rescope} from "../public/brain.js";
+import {HOLD_S, Memory, Rules, badge, census, choose, follow, overhead, rescope} from "../public/brain.js";
 import {nearestInk, pictureName} from "../public/ink.js";
 import {LIVE, clean, details, distance, knownRoutes, planes, soldBy} from "../src/flights.js";
 import {COOKIE, admitted, feedKey, feedSite, feedSpot, opens, pass, ready} from "../src/gate.js";
@@ -135,9 +135,9 @@ test("special planes first, then best catch, and picks stay up", () => {
   assert.equal(memory.meet(big, T + 60), big.first, "reopening the page is not a new visit");
   assert.equal(choose(sky, memory, null, T, null).plane.callsign, "BAW6");
   big.shown = true;
-  const shown = {id: big.id, at: T, holdUntil: T + 300, score: memory.score(big)};
-  assert.equal(choose(sky, memory, shown, T + 150, null), null, "held");
-  assert.equal(choose(sky, memory, {...shown, holdUntil: 0}, T + 150, null).plane.callsign, "AAL9");
+  const shown = {id: big.id, at: T, holdUntil: T + HOLD_S, score: memory.score(big)};
+  assert.equal(choose(sky, memory, shown, T + HOLD_S - 1, null), null, "held");
+  assert.equal(choose(sky, memory, shown, T + HOLD_S + 1, null).plane.callsign, "AAL9", "last heard as the hold began, and still remembered");
   sky.get("aaaaaaAAL9").shown = true;
   const best = {plane: big}, other = {id: "x", at: T, holdUntil: 0, score: 0};
   assert.equal(choose(sky, memory, other, T + 500, best), null);
