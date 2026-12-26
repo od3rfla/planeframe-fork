@@ -64,18 +64,21 @@ class Craft:
                     s += pitch
 
 
-def _swept(root, neck, heel, low, rise=(), fall=(), belly=()):
+def _swept(root, neck, heel, low, rise=(), fall=(), belly=(), plate=()):
     """A wing seen flat from the side: one clean sweep, like the 737's, with
     no flaps and no break in its back edge. Returns the wing and its shaded part.
 
     The top runs straight from `root` (behind the engine, or a list of points
     for a wing that starts ahead of it) to `neck`, then up `rise`. `fall` comes
-    back down to `heel`, and the bottom runs straight to `low`, behind the engine's cone."""
+    back down to `heel`, and the bottom runs straight to `low`, behind the engine's cone.
+    `plate` is the top edge, front then rear, of a flat four-sided winglet standing on the wing
+    from `neck` to `heel`; its corners stay sharp."""
     front = [root] if isinstance(root[0], (int, float)) else list(root)
 
     def part(a, b, share):
         return tuple(p + (q - p) * share for p, q in zip(a, b))
-    wing = (front + curve([part(front[-1], neck, .85), neck] + list(rise))
+    wing = front + [neck] + list(plate) + [heel, low] + (list(belly) or [(front[0][0], low[1])]) if plate else (
+        front + curve([part(front[-1], neck, .85), neck] + list(rise))
             + curve(list(fall) + [heel, part(heel, low, .15)]) + [low]
             + (list(belly) or [(front[0][0], low[1])]))
     top = part(front[-1], neck, (low[0] - front[-1][0]) / (neck[0] - front[-1][0]))[1]
@@ -1068,27 +1071,34 @@ class A330(Craft):
     BELLY = ((1.5, -1.55), (8.0, -1.95), (45.0, -1.95), (51.0, -1.20))
     DELTA = (6.8, 1.20)
     BILLBOARD = (10.0, -.35, 2.25, (9.6, 2.45))
-    doors = ((5.4, 1.07, -.62, 1.28), (17.0, 1.07, -.62, 1.28), (51.6, 1.07, -.50, 1.40))
-    panes = (((1.45, .98), (2.02, 1.62), (2.42, 1.74), (2.40, 1.04)),
-             ((2.54, 1.05), (2.56, 1.78), (3.02, 1.86), (3.36, 1.52), (3.28, 1.10)))
+    doors = ((5.62, 1.07, .12, 2.12), (17.0, 1.07, .12, 2.12), (51.6, 1.07, .12, 2.12))
+    panes = (((1.49, 1.07), (1.91, 1.42), (2.23, 1.49), (1.91, 1.03)),
+             ((2.10, 1.14), (2.46, 1.53), (2.71, 1.54), (2.71, .96), (2.26, .97)),
+             ((2.83, .96), (2.83, 1.54), (3.21, 1.54), (3.45, 1.28), (3.46, .97)))
 
     crown, keel = 3.14, -2.62
+    # measured from two photographs: a sloping forehead, a straight windshield and a shallow chin.
+    # They end where the shorter -200 starts to lose length.
+    TIP_UP = curve([(0, -.06), (.12, .19), (.43, .49), (.85, .76), (1.40, 1.10)], 4)
+    BROW = curve([(2.25, 1.77), (2.68, 1.98), (3.35, 2.25), (4.20, 2.50), (5.18, 2.70), (6.03, 2.84), (7.13, 2.97),
+                  (8.00, 3.07), (8.78, 3.13)], 3)
+    CHIN = curve([(8.78, -2.625), (7.90, -2.56), (7.00, -2.45), (5.90, -2.28), (4.69, -2.08), (3.78, -1.90),
+                  (2.86, -1.67), (1.95, -1.36), (1.16, -1.03), (.55, -.72), (.22, -.47), (.03, -.24), (0, -.06)], 3)
     body = _scaled([
-        (0, -.02), (.08, .18), (.38, .48), (1.36, 1.02), (2.10, 1.80), (3.16, 2.36), (4.16, 2.68),
-        (5.08, 2.88), (7.54, 3.10), (57.28, 3.10), (59.58, 3.08), (61.02, 2.96), (61.58, 2.86),
+        (57.28, 3.10), (59.58, 3.08), (61.02, 2.96), (61.58, 2.86),
         (61.74, 2.68), (61.70, 2.14), (61.24, 1.88), (53.46, -.80), (49.28, -1.84), (47.02, -2.22),
         (43.60, -2.52), (37.08, -2.68), (35.32, -2.98), (24.68, -3.04), (21.32, -2.96),
-        (19.46, -2.60), (7.56, -2.60), (4.18, -2.24), (3.44, -2.06), (1.76, -1.44), (.80, -.96),
-        (.40, -.66), (.02, -.20)], 1.0098)
+        (19.46, -2.60)], 1.0098) + CHIN + TIP_UP[1:] + BROW
     SHORT_FIN = _scaled([
         (50.1, 3.06), (51.82, 3.50), (53.20, 4.02), (59.16, 10.28), (60.0, 11.04), (60.52, 11.24),
         (63.04, 11.24), (59.78, 3.08)], 1.0098)
     tailplane = _scaled([
         (55.78, 1.90), (55.90, 2.16), (56.20, 2.26), (60.18, 2.96), (61.40, 3.0), (62.60, 2.92),
         (60.22, 2.02), (58.32, 1.72), (56.62, 1.64), (56.04, 1.72)], 1.0098)
-    CURL = dict(rise=[(40.7, 1.62), (41.5, 2.60), (42.1, 3.40)],
-                fall=[(42.7, 3.44), (42.05, 2.42), (41.2, 1.38)])
-    CANTED = dict(rise=[(40.3, 1.46), (40.94, 2.38)], fall=[(41.72, 2.28), (41.1, 1.30)])
+    # one blade, tapering as it curves up, its front corner raked back to a sharp point
+    CURL = dict(rise=[(39.75, 1.24), (40.65, 1.80), (41.40, 2.48), (42.00, 3.12), (42.28, 3.34), (42.62, 3.46), (43.0, 3.50)],
+                fall=[(43.0, 3.50), (42.42, 2.62), (41.82, 1.90), (41.12, 1.30)])
+    PLATE = (41.18, 2.56), (41.95, 2.56)
     OLD = dict(
         nacelle=[(21.00, -1.40), (21.28, -1.22), (22.10, -1.06), (24.00, -1.04), (24.80, -1.12),
                  (26.90, -1.58), (26.90, -3.36), (25.00, -3.78), (23.90, -3.90), (21.87, -3.88),
@@ -1110,9 +1120,11 @@ class A330(Craft):
     def __init__(self, ahead=0.0, behind=0.0, neo=False, taller=0.0):
         super().__init__(ahead, behind)
         self.__dict__.update(self.NEW if neo else self.OLD)
-        self.wing, self.under = _swept((24.2, -1.12), (39.4, 1.08), (39.9, .74), (28.5, -2.48),
-                                       **(self.CURL if neo else self.CANTED))
-        self.TIP = 1.7 if neo else None
+        if neo:
+            self.wing, self.under = _swept((24.2, -1.12), (38.7, .98), (40.3, .86), (28.5, -2.48), **self.CURL)
+        else:
+            self.wing, self.under = _swept((24.2, -1.12), (39.05, 1.03), (41.1, 1.10), (28.5, -2.48), plate=self.PLATE)
+        self.TIP = 1.7 if neo else 1.07
         self.fin = [(s, y if y < 4 else y + (y - 4) / 7.3 * taller)
                     for s, y in self.SHORT_FIN]
 

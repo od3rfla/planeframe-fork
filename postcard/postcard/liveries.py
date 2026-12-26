@@ -70,6 +70,9 @@ DELTA_TAIL = (                           # the widget, enormous, running off the
 
 
 def delta(e, craft):
+    if hasattr(craft, "PLATE"):          # A330s of both kinds
+        e.tip = "navy"
+
     def belly():
         line = list(craft.BELLY)
         e.shape([(0, line[0][1])] + line + [(line[-1][0], -9), (0, -9)], "navy")
@@ -2569,11 +2572,14 @@ def brussels(e, craft):
         rise = craft.crown - craft.keel
         e.mark("brussels-b", aft + .12 * rise, craft.WINDOWS[4] + .04 * rise, .20 * rise, {"ink": "scarlet"})
 
-    def winglet():
-        top = max(y for _, y in craft.wing)
-        e.only_on(craft.wing, lambda: e.shape([(0, top - 1.35), (99, top - 1.35), (99, top + 1), (0, top + 1)], navy, fixed=True))
-        e.hairline([p for p in craft.wing if p[1] > top - 1.35])      # its own outline, back on top
-    if craft.TIP is None and not craft.fence:
+    if e.k >= CLOSE and hasattr(craft, "PLATE") and craft.TIP == 1.07:
+        def winglet():                   # a small b, as on the fin
+            rear, foot = craft.place(41.1), 1.10
+            for x, y, r in ((263, 1055, 22), (243, 1020, 19), (226, 993, 15), (209, 966, 12), (196, 945, 9), (184, 929, 7),
+                            (175, 912, 6), (327, 1055, 20), (362, 1036, 17), (355, 1008, 14), (328, 988, 11), (296, 976, 10)):
+                e.shape([(rear + (245 - x - r * math.cos(a * math.pi / 8)) * .0072,
+                          foot + (1085 - y - .8 * r * math.sin(a * math.pi / 8)) * .0072) for a in range(16)],
+                        "scarlet", fixed=True)
         e.late = winglet
     return "white"
 
