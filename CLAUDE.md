@@ -17,4 +17,7 @@ Run these from the `postcard` folder.
 `NAME` is a livery such as `qatar` or a shape code such as `A359`. Give several
 with spaces; for `ONLY`, quote them.
 
+Adding a new paint to `drawing.py` or a new mark to `marks.json` counts as a livery
+change: nothing already drawn uses it.
+
 Don't rerun a check that already passed if nothing it covers has changed.

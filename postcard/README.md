@@ -44,7 +44,7 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Helicopters:** a Robinson R44, also used for the R66; and a Bell 407, also
   used for the JetRanger.
 
-**Real liveries:** 69 airlines, plus four regional brands, a generic
+**Real liveries:** 73 airlines, plus four regional brands, a generic
 private jet and one paint scheme for each small plane and helicopter.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
@@ -58,7 +58,8 @@ private jet and one paint scheme for each small plane and helicopter.
   India, Air Premia, Finnair, Air Europa, La Compagnie, EgyptAir, Ethiopian,
   Kenya Airways, Philippine Airlines, STARLUX, Qantas, ZIPAIR,
   Porter, WestJet, SAS, ITA Airways, El Al, Vietnam Airlines, China Eastern,
-  China Southern, French bee, Fiji Airways, Air Canada and Air Canada Express.
+  China Southern, French bee, Fiji Airways, Brussels
+  Airlines, Royal Air Maroc, Royal Jordanian, Saudia, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
 
 Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
