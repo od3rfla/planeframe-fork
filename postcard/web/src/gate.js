@@ -36,6 +36,17 @@ export async function admitted(env, header, now = Date.now()) {
   return crypto.subtle.verify("HMAC", await key(env), sign, text.encode(match[1]));
 }
 
+// Where feeds send their planes. A custom domain can sit behind Cloudflare's bot
+// check, which a command cannot pass, so FEED_SITE may name another address.
+export function feedSite(env, origin) {
+  const given = String(env.FEED_SITE || "").trim();
+  if (!given) { return origin; }
+  try {
+    const url = new URL(/^https?:/i.test(given) ? given : "https://" + given);
+    return url.protocol === "https:" ? url.origin : origin;
+  } catch { return origin; }
+}
+
 // A feed key lets one computer send planes for one rounded spot, and no more.
 const FEED_DAYS = 180;
 

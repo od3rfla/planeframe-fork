@@ -116,8 +116,11 @@ There is nothing to install, and closing the window stops it.
 - The command must keep running while people watch.
 - Moving more than about 10 miles needs a new command. The page notices, says so,
   and shows it.
-- On your own domain, Cloudflare's **Bot Fight Mode** can block the command. If
-  its window shows a page of HTML, turn that off for this domain.
+- **If the command's window fills with HTML** that says "Just a moment...", your
+  domain's bot protection is blocking it. Leave that protection on. Run
+  `npx wrangler secret put FEED_SITE` in this folder and paste the Worker's
+  original address, which ends in `workers.dev`. Then reload the page and use the
+  new command.
 
 When nobody nearby is running a feed, the Worker tries [adsb.lol](https://adsb.lol/)
 (open data, ODbL) and then [FlightPortrait](https://flightportrait.com/network)

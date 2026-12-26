@@ -3,7 +3,7 @@
 import {DurableObject} from "cloudflare:workers";
 import {FEED_NM} from "../public/brain.js";
 import {LIVE, airport, details, distance, planes} from "./flights.js";
-import {admitted, feedKey, feedSpot, opens, pass, ready} from "./gate.js";
+import {admitted, feedKey, feedSite, feedSpot, opens, pass, ready} from "./gate.js";
 
 const RADIUS_NM = 35;                    // always the same, so neighbors share an answer
 const FRESH_MS = 28000;                  // how long one look at the sky lasts
@@ -64,7 +64,8 @@ export default {
       // Only a spot rounded to a tenth of a degree goes any further.
       const spot = [Number(lat.toFixed(1)), Number(lon.toFixed(1))];
       return path === "/api/sky" ? answer(env, "sky", ...spot)
-        : json({key: await feedKey(env, ...spot), lat: spot[0], lon: spot[1], radius: RADIUS_NM});
+        : json({key: await feedKey(env, ...spot), lat: spot[0], lon: spot[1], radius: RADIUS_NM,
+                site: feedSite(env, url.origin)});
     }
     if (path === "/api/airport") {
       const code = (url.searchParams.get("code") || "").toUpperCase();
