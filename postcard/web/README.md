@@ -118,5 +118,6 @@ postcard fills the page instead, since there are no tabs there.
 
 `npm run dev` runs it on your computer; put `INVITE="sixteen characters or more"`
 in a file named `.dev.vars` first. `npm test` runs the checks. After changing a
-shape or a livery, run `python web/make_data.py` from the `postcard` folder.
+shape or a livery, run `python web/make_data.py <names>` from the `postcard` folder, naming the
+liveries or shape codes that changed.
 It redraws the e-ink planes too, which takes a few minutes.

@@ -529,10 +529,11 @@ def _words(d, plane, details, accent, layout):
         d.text((round(x), round(y)), text, font=f, fill=ink, anchor=anchor)
 
 
-def export_designs(folder, part=0, parts=1):
+def export_designs(folder, part=0, parts=1, only=()):
     """Every true-to-scale aircraft, for use in other projects. Several can
-    share the work: each takes one of the `parts`."""
-    for kind, livery in list(aircraft.designs())[part::parts]:
+    share the work: each takes one of the `parts`. `only` is as for
+    `aircraft.designs`."""
+    for kind, livery in list(aircraft.designs(only))[part::parts]:
         stem = os.path.join(folder, "%s-%s" % (livery or "blank", aircraft.FILE_NAMES[kind]))
         with open(stem + ".svg", "w", encoding="utf-8") as fh:
             fh.write(aircraft.svg(kind, livery))

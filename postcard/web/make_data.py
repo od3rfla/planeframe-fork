@@ -1,8 +1,10 @@
 """Writes what the web version shares with the Pi version, so the two agree:
 
-    python web/make_data.py          (from the postcard folder)
+    python web/make_data.py qatar    (from the postcard folder)
 
-Run it again whenever a shape, a livery or an airline changes.
+Run it again whenever a shape, a livery or an airline changes. Name the
+liveries or shape codes that changed, and only their e-ink pictures are redrawn.
+With no names it redraws them all, which takes minutes.
 """
 import json
 import multiprocessing
@@ -111,9 +113,9 @@ def ink_stand_in(kind, look):
     return page.crop((x - across, y - down, x + across, y + down))
 
 
-def ink_stems():
+def ink_stems(only=()):
     """Every e-ink picture: its name, and what is in it."""
-    for kind, livery in aircraft.designs():
+    for kind, livery in aircraft.designs(only):
         yield (livery + "-" if livery else "") + aircraft.FILE_NAMES[kind], kind, livery
 
 
@@ -123,16 +125,17 @@ def _write_ink(job):
         _save_ink(ink_plane(kind, livery, look), stem, look)
 
 
-def write_ink():
+def write_ink(only=()):
     with multiprocessing.Pool() as pool:
-        for _ in pool.imap_unordered(_write_ink, list(ink_stems()), chunksize=4):
+        for _ in pool.imap_unordered(_write_ink, list(ink_stems(only)), chunksize=4):
             pass
-    for kind in KINDS:
+    for kind in () if only else KINDS:
         for look in LOOKS:
             _save_ink(ink_stand_in(kind, look), "simple-" + kind, look)
 
 
-def main():
+def main(only=()):
+    list(aircraft.designs(only))         # a mistyped name stops here, before any writing
     for name in ("plain", "simple", "ink"):
         os.makedirs(os.path.join(PUBLIC, name), exist_ok=True)
     with open(os.path.join(HERE, "src", "data.json"), "w", encoding="utf-8") as fh:
@@ -141,9 +144,10 @@ def main():
     for kind, name in aircraft.FILE_NAMES.items():
         with open(os.path.join(PUBLIC, "plain", name + ".svg"), "w", encoding="utf-8") as fh:
             fh.write(aircraft.svg(kind, "", "accent"))
-    write_simple(os.path.join(PUBLIC, "simple"))
-    write_ink()
+    if not only:
+        write_simple(os.path.join(PUBLIC, "simple"))
+    write_ink(only)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

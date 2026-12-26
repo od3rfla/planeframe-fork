@@ -203,7 +203,8 @@ If something is wrong: `journalctl -u postcard -n 50`.
 airline's own colors) and as transparent PNG in the six inks. To remake them:
 
 ```sh
-python3 -m postcard export
+python3 -m postcard export            # all of them, which takes minutes
+python3 -m postcard export qatar      # just one airline, or a shape such as A359
 ```
 
 ## Choose the screen
@@ -323,6 +324,13 @@ To use other providers, replace the one class in `postcard/source.py`.
 
 ```sh
 python3 -m unittest
+```
+
+A few tests draw every design and take minutes. After changing one airline's
+paint, draw only that one:
+
+```sh
+ONLY=qatar python3 -m unittest
 ```
 
 ## Licenses

@@ -55,12 +55,15 @@ def painted(callsign, kind, sold_by=""):
     return bool(shape and livery_for(callsign, SHAPES[shape], sold_by, shape))
 
 
-def designs():
-    """Every (shape, livery) pair worth exporting."""
+def designs(only=()):
+    """Every (shape, livery) pair worth exporting. `only` narrows it to those
+    liveries or shape codes, so a change to one airline redraws just that one."""
+    unknown = set(only) - set(LIVERIES) - set(FILE_NAMES)
+    if unknown:
+        raise ValueError("no such livery or shape: " + ", ".join(sorted(unknown)))
     for kind in FILE_NAMES:
-        yield kind, ""
-        for name, (_, _, fleet) in LIVERIES.items():
-            if kind in fleet.split():
+        for name in [""] + [n for n, (_, _, fleet) in LIVERIES.items() if kind in fleet.split()]:
+            if not only or kind in only or name in only:
                 yield kind, name
 
 
