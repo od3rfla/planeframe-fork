@@ -8,35 +8,6 @@ run a program. It is separate from the Pi version, which needs none of this.
 - **One Cloudflare Worker** checks the invite and passes flights along.
 - **A friend's own computer** can fetch the flights, with one pasted command.
 
-## Put it online
-
-You need [Node](https://nodejs.org/) 22 or newer and a Cloudflare account. A free
-plan is enough to try it. In the `postcard/web` folder:
-
-```sh
-npm install
-```
-
-```sh
-npx wrangler login
-```
-
-```sh
-npx wrangler deploy
-```
-
-It answers "Not set up yet" until it has an invite code. Make one and copy it:
-
-```sh
-node -e "console.log(require('crypto').randomBytes(15).toString('base64url'))"
-```
-
-Paste it when this asks:
-
-```sh
-npx wrangler secret put INVITE
-```
-
 Your invite link is the address, then `/#`, then the code. To use your own
 domain, open the Worker in the Cloudflare dashboard, then **Settings**,
 **Domains & Routes**, **Add**, **Custom domain**.
