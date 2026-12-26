@@ -157,7 +157,7 @@ test("feeds can use another address than the page", () => {
   const page = "https://planes.example.com", other = "https://postcard.example.workers.dev";
   assert.equal(feedSite({}, page), page);
   for (const given of [other, other + "/", ` ${other}/#an-invite `, "postcard.example.workers.dev"]) { assert.equal(feedSite({FEED_SITE: given}, page), other); }
-  for (const bad of ["http://postcard.example.workers.dev", "https://", "not an address"]) { assert.equal(feedSite({FEED_SITE: bad}, page), page); }
+  for (const bad of ["http://postcard.example.workers.dev", "https://", "not an address", "ozayexamplepaste1234"]) { assert.equal(feedSite({FEED_SITE: bad}, page), page); }
 });
 
 test("a feed key works for its own spot only", async () => {
