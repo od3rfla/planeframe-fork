@@ -96,8 +96,8 @@ let feedOpen = false, feedWanted = true, feedAsked = false, feedWindows = WINDOW
 function command(windows, site, {key, lat, lon, radius}) {
   const from = `https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radius}`, to = `${site}/api/feed/${key}`;
   return windows
-    ? `while(1){curl.exe -sfA flight-postcard -o "$env:TEMP\\sky.json" "${from}"; if($?){curl.exe -sX POST --data-binary "@$env:TEMP\\sky.json" "${to}"}; sleep 20}`
-    : `while :; do curl -sfA flight-postcard "${from}" | curl -sX POST --data-binary @- "${to}"; sleep 20; done`;
+    ? `while(1){curl.exe -sSfA flight-postcard -o "$env:TEMP\\sky.json" "${from}"; if($?){curl.exe -sSX POST --data-binary "@$env:TEMP\\sky.json" "${to}"}; sleep 20}`
+    : `while :; do curl -sSfA flight-postcard "${from}" | curl -sSX POST --data-binary @- "${to}"; sleep 20; done`;
 }
 
 async function openFeed(windows = WINDOWS) {

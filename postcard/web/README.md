@@ -121,6 +121,9 @@ There is nothing to install, and closing the window stops it.
   `npx wrangler secret put FEED_SITE` in this folder and paste the Worker's
   original address, which ends in `workers.dev`. Then reload the page and use the
   new command.
+- **If the window says it could not resolve the host,** `FEED_SITE` holds the
+  wrong text. Set it again with the full `workers.dev` address, or remove it with
+  `npx wrangler secret delete FEED_SITE`.
 
 When nobody nearby is running a feed, the Worker tries [adsb.lol](https://adsb.lol/)
 (open data, ODbL) and then [FlightPortrait](https://flightportrait.com/network)

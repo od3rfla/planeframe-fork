@@ -43,7 +43,8 @@ export function feedSite(env, origin) {
   if (!given) { return origin; }
   try {
     const url = new URL(/^https?:/i.test(given) ? given : "https://" + given);
-    return url.protocol === "https:" ? url.origin : origin;
+    // A name with no dot is a typo or a stray paste, not an address.
+    return url.protocol === "https:" && url.hostname.includes(".") ? url.origin : origin;
   } catch { return origin; }
 }
 
