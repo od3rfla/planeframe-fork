@@ -825,8 +825,10 @@ def british(e, craft):
 
 
 def qatar(e, craft):
-    e.shape(craft.body, "silver")
-    e.shape(craft.fin, "silver")
+    e.shape(craft.body, "silver")                       # the lighter belly
+    line = .42                                          # just under the windows
+    _band(e, craft, "haze", ((-.1, line), (1.1, line), (1.1, 1.3), (-.1, 1.3)))
+    e.shape(craft.fin, "haze")
     e.tip = "burgundy"
     _emblem(e, craft, "oryx", .98, (.46, .50), {"ink": "burgundy"}, whole=True)
     _title(e, craft, "qatar", "burgundy", .135, .34, .42)
