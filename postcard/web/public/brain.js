@@ -1,7 +1,7 @@
 // Decides what a flight is called, how special it is and which one to show.
 // The same rules as the Pi's poster.py, rarity.py and app.py. No page in here,
 // so it can be tested on its own.
-export const HOLD_S = 300, TURN_S = 120, RARE_AFTER_S = 30, RARE_BY = 2, QUIET_S = 600, OVERHEAD_NM = 2.5;
+export const HOLD_S = 120, TURN_S = 120, RARE_AFTER_S = 30, RARE_BY = 2, QUIET_S = 600, OVERHEAD_NM = 2.5;
 export const FEED_NM = 10;               // a feed also serves people this close to its spot
 export const LEARN_S = 3 * 86400, LEARN_FLIGHTS = 200, KEEP_S = 30 * 86400;
 
@@ -203,6 +203,21 @@ export function follow(before, planes, home, radius, now) {
     if (!next.has(id) && now - old.heard < 3600) { next.set(id, old); }
   }
   return next;
+}
+
+// The same look at the sky, seen through a wider or narrower range.
+export function rescope(before, planes, home, radius, now) {
+  return follow(new Map([...before].filter(([, f]) => f.dist <= radius)), planes, home, radius, now);
+}
+
+// How many planes are in range, and how many were heard beyond it.
+export function census(near, total, miles) {
+  const far = Math.max(0, total - near), count = far.toLocaleString("en-US");
+  return {
+    title: `In the sky now: ${near} within ${miles} miles` + (far ? `, ${count} farther out` : ""),
+    empty: far ? `Nothing within ${miles} miles right now. ${far === 1 ? "One plane is" : count + " planes are"} farther out.`
+      : "Nothing in range right now.",
+  };
 }
 
 export const overhead = (flights, now) => [...flights.values()].filter((f) => f.heard === now);

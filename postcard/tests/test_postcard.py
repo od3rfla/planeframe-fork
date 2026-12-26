@@ -22,6 +22,9 @@ from postcard.panel import FRAME_BYTES, NoPanel, Panel, PanelError, Screens
 from postcard.settings import DEFAULTS, Invalid, Settings, clean, validate
 from postcard.store import Store
 
+# ONLY=qatar (or ONLY="qatar A359") draws just those in the two tests that
+# otherwise draw every design.
+ONLY = os.environ.get("ONLY", "").split()
 time_strftime = time.strftime
 GOOD = dict(DEFAULTS, lat=1.35, lon=103.82)
 
@@ -222,7 +225,7 @@ class AircraftTests(unittest.TestCase):
                 self.assertLessEqual(min(s for s, _ in craft.nacelle), min(s for s, _ in craft.wing) + .1, kind)
 
     def test_every_design_fits_the_postcard_in_panel_inks(self):
-        for kind, livery in aircraft.designs():
+        for kind, livery in aircraft.designs(ONLY):
             art, mask = aircraft.draw(kind, livery, 354, 10)
             self.assertLess(art.width, 372, kind)
             self.assertFalse(set(art.tobytes()) - set(poster.CODES))
@@ -240,6 +243,8 @@ class AircraftTests(unittest.TestCase):
                 ("JBU1", "BCS3", "jetblue"), ("AAY1", "A319", "allegiant"), ("AAY1", "B38M", "allegiant"),
                 ("ASA1", "B739", "alaska"), ("ASA1", "B789", "alaska-787"), ("UPS1", "A306", "ups"), ("FDX1", "B752", "fedex"),
                 ("BAW1", "B77W", "british-airways"), ("QTR1", "A359", "qatar"),
+                ("BEL515", "A333", "brussels-airlines"), ("RAM218", "B788", "royal-air-maroc"),
+                ("RJA279", "B788", "royal-jordanian"), ("SVA35", "B789", "saudia"),
                 ("EIN1", "A21N", "aer-lingus"), ("DLH1", "A359", "lufthansa"),
                 ("OCN1", "A333", "discover"), ("ICE1", "B38M", "icelandair"), ("ACA1", "B789", "air-canada"),
                 ("JZA1", "CRJ9", "air-canada-express"), ("AMX1", "B38M", "aeromexico"),
@@ -380,7 +385,7 @@ class AircraftTests(unittest.TestCase):
 
     def test_exports_are_valid_and_can_share_a_page(self):
         ids = []
-        for kind, livery in aircraft.designs():
+        for kind, livery in aircraft.designs(ONLY):
             root = ElementTree.fromstring(aircraft.svg(kind, livery))
             ids += [e.get("id") for e in root.iter() if e.get("id")]
         self.assertEqual(len(ids), len(set(ids)))
@@ -685,7 +690,7 @@ class AppTests(unittest.TestCase):
         self.assertEqual(app.shown_id(), row["id"])
         self.now += 100
         self.assertFalse(app.draw_if_due())             # even a special one waits
-        self.now += 201
+        self.now += 21                                  # two minutes in all
         app.listen_once()
         self.assertTrue(app.draw_if_due())
         self.assertEqual(app.status, "Drew BAW6.")
@@ -710,10 +715,10 @@ class AppTests(unittest.TestCase):
         self.assertTrue(app.draw_if_due())
         self.now += 60
         self.assertEqual(said()["On screen"], "SQ123, London (LHR) to Chicago (ORD), for 1 min 0 s")
-        self.assertEqual(said()["Next"], "Keeping the flight you picked for 4 min 0 s")
+        self.assertEqual(said()["Next"], "Keeping the flight you picked for 1 min 0 s")
         self.assertEqual([what for _, what in app.recent],
                          ["Drew SQ123, London (LHR) to Chicago (ORD) (you picked it)", "You picked SQ123, London (LHR) to Chicago (ORD)"])
-        self.now += 241
+        self.now += 61
         self.assertEqual(said()["Next"], "Waiting for a plane to come close")
         app.source.error = source.Unavailable("HTTP 503", 900)
         app.listen_once()

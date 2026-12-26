@@ -84,6 +84,9 @@ There is nothing to install, and closing the window stops it.
 - One feed covers everyone within about 10 miles, phones included.
 - The command holds a key that can only send planes for that one rounded spot. It
   cannot open the page, and it lasts 180 days. Changing the invite ends it.
+- The command always sends every plane within about 40 miles. The page shows the
+  ones in the range picked in Settings, so its count is smaller. Changing the
+  range needs no new command.
 - The command must keep running while people watch.
 - Moving more than about 10 miles needs a new command. The page notices, says so,
   and shows it.
@@ -118,5 +121,6 @@ postcard fills the page instead, since there are no tabs there.
 
 `npm run dev` runs it on your computer; put `INVITE="sixteen characters or more"`
 in a file named `.dev.vars` first. `npm test` runs the checks. After changing a
-shape or a livery, run `python web/make_data.py` from the `postcard` folder.
+shape or a livery, run `python web/make_data.py <names>` from the `postcard` folder, naming the
+liveries or shape codes that changed.
 It redraws the e-ink planes too, which takes a few minutes.

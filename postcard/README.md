@@ -44,7 +44,7 @@ art. Every plane is drawn by the code in `postcard/`.
 - **Helicopters:** a Robinson R44, also used for the R66; and a Bell 407, also
   used for the JetRanger.
 
-**Real liveries:** 69 airlines, plus four regional brands, a generic
+**Real liveries:** 73 airlines, plus four regional brands, a generic
 private jet and one paint scheme for each small plane and helicopter.
 
 - **United States:** American, Delta, United, Southwest, Frontier, JetBlue,
@@ -58,7 +58,8 @@ private jet and one paint scheme for each small plane and helicopter.
   India, Air Premia, Finnair, Air Europa, La Compagnie, EgyptAir, Ethiopian,
   Kenya Airways, Philippine Airlines, STARLUX, Qantas, ZIPAIR,
   Porter, WestJet, SAS, ITA Airways, El Al, Vietnam Airlines, China Eastern,
-  China Southern, French bee, Fiji Airways, Air Canada and Air Canada Express.
+  China Southern, French bee, Fiji Airways, Brussels
+  Airlines, Royal Air Maroc, Royal Jordanian, Saudia, Air Canada and Air Canada Express.
 - **Cargo:** UPS, FedEx and Atlas Air.
 
 Republic, SkyWest and Mesa fly for several airlines, so they wear the colors of
@@ -203,7 +204,8 @@ If something is wrong: `journalctl -u postcard -n 50`.
 airline's own colors) and as transparent PNG in the six inks. To remake them:
 
 ```sh
-python3 -m postcard export
+python3 -m postcard export            # all of them, which takes minutes
+python3 -m postcard export qatar      # just one airline, or a shape such as A359
 ```
 
 ## Choose the screen
@@ -246,7 +248,7 @@ switched off, so a faint glow remains. Touch is not used.
   you saw it. The next live plane replaces it. On an ordinary day with no big
   jets, rare airlines or firsts, the last plane stays up.
 - **Or pick one yourself.** The **Now** page lists every flight overhead, most
-  special first. **Show** puts one on the screen for five minutes.
+  special first. **Show** puts one on the screen for two minutes.
 - **Airport and direction** keep only flights arriving at, departing from, or
   using one airport. It checks the flight number's known routes and whether
   the plane is climbing or descending. It is a good guess, not a certainty,
@@ -323,6 +325,13 @@ To use other providers, replace the one class in `postcard/source.py`.
 
 ```sh
 python3 -m unittest
+```
+
+A few tests draw every design and take minutes. After changing one airline's
+paint, draw only that one:
+
+```sh
+ONLY=qatar python3 -m unittest
 ```
 
 ## Licenses

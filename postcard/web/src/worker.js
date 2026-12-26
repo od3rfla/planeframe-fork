@@ -6,6 +6,7 @@ import {LIVE, airport, details, distance, planes} from "./flights.js";
 import {admitted, feedKey, feedSite, feedSpot, opens, pass, ready} from "./gate.js";
 
 const RADIUS_NM = 35;                    // always the same, so neighbors share an answer
+const RADIUS_MILES = Math.round(RADIUS_NM * 1.15078);
 const FRESH_MS = 28000;                  // how long one look at the sky lasts
 const GAP_MS = 1200;                     // the sources are free: about one request a second
 const MAX_WAITING = 20;
@@ -91,7 +92,7 @@ async function receive(env, request, key) {
     return say("No flight data came through this time. Trying again shortly.", 400);
   }
   await env.SKY.get(env.SKY.idFromName("sky")).feed(spot.lat, spot.lon, list);
-  return say(`Sent ${list.length} plane${list.length === 1 ? "" : "s"}. Leave this window open.`, 200);
+  return say(`Sent ${list.length} plane${list.length === 1 ? "" : "s"} within ${RADIUS_MILES} miles. Leave this window open.`, 200);
 }
 
 async function answer(env, what, ...args) {
@@ -210,6 +211,7 @@ export class Sky extends DurableObject {
     } catch (error) {
       return {status: 503, body: {error: "No flight data yet.", why: error.message}};
     }
+    const total = list.length;           // the page says how many are beyond its range
     const airline = (p) => /^[A-Z]{3}\d/.test(p.callsign), away = (p) => distance(lat, lon, p.lat, p.lon);
     list = [...list].sort((a, b) => airline(b) - airline(a) || away(a) - away(b)).slice(0, 80);
     const ask = this.asker({left: LOOKUPS}), until = Date.now() + PATIENCE_MS;
@@ -229,7 +231,7 @@ export class Sky extends DurableObject {
     await Promise.all(Array.from({length: AT_ONCE}, worker));
     const more = list.some(old);
     const out = list.map((plane) => ({...plane, details: (this.known.get(id(plane)) || {}).value || null}));
-    return {status: 200, body: {at: look.at, source, more, planes: out}};
+    return {status: 200, body: {at: look.at, source, more, total, planes: out}};
   }
 
   async port(code) {

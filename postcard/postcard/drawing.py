@@ -166,6 +166,14 @@ PAINTS = {
     "bee blue": (BLUE, WHITE, 2),
     "masi brown": (RED, BLACK, 7),
     "masi black": (BLACK, BLACK, 0),
+    "brussels navy": (BLUE, BLACK, 7),
+    "brussels mist": (WHITE, BLUE, 2),
+    "atlas lime": (GREEN, YELLOW, 6),
+    "petra gray": (BLACK, BLUE, 4),
+    "petra black": (BLACK, BLACK, 0),
+    "petra slate": (BLACK, WHITE, 5),
+    "petra green": (BLACK, GREEN, 4),
+    "saudi navy": (BLUE, BLACK, 6),
     "accent": (BLUE, BLUE, 0),           # the airline's own color, on a color screen
 }
 FADE = 10                                # steps in Alaska's green and blue fades
@@ -419,6 +427,8 @@ class VectorEasel(Easel):
               "amber": "#f7820f", "copper": "#dc9048", "ink blue": "#0f2f96", "flag blue": "#0b47a8",
               "sunshine": "#fcd02e", "iron": "#262d35", "bronze": "#a37a3c", "mint": "#12b5a0", "ice gray": "#dfe7eb", "jade": "#00a14b", "pine": "#06331f",
               "pine teal": "#00505a", "crimson": "#a5122b", "lilac": "#a3a9db", "pale lilac": "#cdd2f0",
+              "brussels navy": "#1b1c4d", "brussels mist": "#d9e8ef", "atlas lime": "#5cb531", "petra gray": "#424957",
+              "petra black": "#171c2b", "petra slate": "#66727a", "petra green": "#2f474c", "saudi navy": "#222459",
               "blush 0": "#d23a55", "blush 1": "#e2566f", "blush 2": "#ea7f93", "blush 3": "#f2a8b5",
               "blush 4": "#f8cdd5", "blush 5": "#fffafa"}
     COLORS.update({"%s %d" % (name, n): _between(low, high, n / (FADE - 1)) for name, low, high in (

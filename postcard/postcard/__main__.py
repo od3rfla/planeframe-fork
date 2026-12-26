@@ -35,6 +35,7 @@ def main():
     demo.add_argument("--screen", choices=("eink", "lcd"), default="eink")
     export = sub.add_parser("export", help="save the aircraft drawings as SVG and PNG")
     export.add_argument("--out", default="designs")
+    export.add_argument("only", nargs="*", help="liveries or shape codes; all if none")
     args = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(name)s: %(message)s")
 
@@ -47,7 +48,7 @@ def main():
             print(path)
     elif args.command == "export":
         os.makedirs(args.out, exist_ok=True)
-        for name in poster.export_designs(args.out):
+        for name in poster.export_designs(args.out, only=args.only):
             print(name)
     elif args.command == "test-screen":
         s = Settings(args.data).load()

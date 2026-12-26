@@ -237,7 +237,7 @@ def home_page(app, signed=True):
 <a class=button id=frame-link href=/frame target=postcard data-width=%d data-height=%d>Borderless view</a></div>
 <h2>Recent activity</h2><ul class=recent id=recent>%s</ul></section>
 <section id=sky><h2>In the sky now: %d</h2>
-<p class=soft>Most special first. Pick one to put it on the screen for five minutes.</p>
+<p class=soft>Most special first. Pick one to put it on the screen for two minutes.</p>
 %s</section></div></div>
 %s<footer>%s</footer>""" % (
         _nav("/"), doing, _picture(app), 480 if wide else 320, 320 if wide else 480,
