@@ -205,6 +205,21 @@ export function follow(before, planes, home, radius, now) {
   return next;
 }
 
+// The same look at the sky, seen through a wider or narrower range.
+export function rescope(before, planes, home, radius, now) {
+  return follow(new Map([...before].filter(([, f]) => f.dist <= radius)), planes, home, radius, now);
+}
+
+// How many planes are in range, and how many were heard beyond it.
+export function census(near, total, miles) {
+  const far = Math.max(0, total - near), count = far.toLocaleString("en-US");
+  return {
+    title: `In the sky now: ${near} within ${miles} miles` + (far ? `, ${count} farther out` : ""),
+    empty: far ? `Nothing within ${miles} miles right now. ${far === 1 ? "One plane is" : count + " planes are"} farther out.`
+      : "Nothing in range right now.",
+  };
+}
+
 export const overhead = (flights, now) => [...flights.values()].filter((f) => f.heard === now);
 
 // The plane to draw next, if it is time: {plane, catch} or null. Without `small`,

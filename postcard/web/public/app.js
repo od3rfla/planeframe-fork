@@ -1,5 +1,5 @@
 // The page itself: where you are, the flights overhead, and the postcard.
-import {FEED_NM, HOLD_S, Memory, Rules, badge, choose, distance, follow, overhead} from "./brain.js";
+import {FEED_NM, HOLD_S, Memory, Rules, badge, census, choose, distance, follow, overhead, rescope} from "./brain.js";
 import {draw} from "./draw.js";
 import {drawInk} from "./ink.js";
 
@@ -11,7 +11,7 @@ const store = {
   put(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode: fine */ } },
 };
 const settings = {lat: null, lon: null, place: "Home", radius: 10, wide: null, small: false, look: "color", ...store.get("settings", {})};
-let rules, memory, flights = new Map(), shown = null, best = null, lastLook = 0, timer, awake, busy = false, drawing;
+let rules, memory, heard = {planes: [], total: 0}, flights = new Map(), shown = null, best = null, lastLook = 0, timer, awake, busy = false, drawing;
 // Opened by Full screen: a tab with nothing in it but the postcard.
 // As an app on a phone's home screen there are no tabs to open.
 const APP = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -54,6 +54,7 @@ function settle(lat, lon, name) {
   Object.assign(settings, {lat, lon});
   save(); complain(""); setup(false);
   [flights, shown, best, lastLook, source] = [new Map(), null, null, 0, null];
+  heard = {planes: [], total: 0};
   memory.box.best = null;                // it was seen from somewhere else
   store.put("memory", memory.box);
   $("airport").value = "";
@@ -83,7 +84,7 @@ $("place").addEventListener("change", () => {
   settings.named = "hand";
   save(); redraw();
 });
-$("radius").addEventListener("change", () => { settings.radius = Number($("radius").value); save(); flights = new Map(); list(); look(); });
+$("radius").addEventListener("change", () => { settings.radius = Number($("radius").value); save(); rerange(); });
 $("small").addEventListener("change", () => { settings.small = $("small").checked; save(); look(); });
 $("settings-button").addEventListener("click", () => setup(true));
 $("setup-done").addEventListener("click", () => setup(false));
@@ -185,10 +186,9 @@ async function look() {
     if (feedOpen) { wait = 8000; }
     if (!reply.ok) { throw new Error(sky.error); }
     const t = lastLook = now();
+    heard = {planes: sky.planes, total: sky.total ?? sky.planes.length};
     flights = follow(flights, sky.planes, settings, settings.radius * MILE, t);
-    for (const f of flights.values()) {
-      if (f.heard === t && !f.met) { f.met = true; f.first = memory.meet(f, t); }
-    }
+    greet(t);
     remember(t);
     store.put("memory", memory.box);
     if (sky.source === "feed") { wait = 15000; }
@@ -206,6 +206,20 @@ async function look() {
     busy = false;
     timer = setTimeout(look, wait);
   }
+}
+
+function greet(t) {                      // count each flight once, when it is first in range
+  for (const f of flights.values()) {
+    if (f.heard === t && !f.met) { f.met = true; f.first = memory.meet(f, t); }
+  }
+}
+
+// A new range needs no new data: the feed always covers the widest one.
+function rerange() {
+  flights = rescope(flights, heard.planes, settings, settings.radius * MILE, lastLook);
+  if (lastLook) { greet(lastLook); }
+  list();
+  look();
 }
 
 function remember(t) {                   // the most special flight of the day
@@ -273,7 +287,8 @@ async function redraw() {
 
 function list() {
   const rows = overhead(flights, lastLook).sort((a, b) => memory.score(b) - memory.score(a));
-  $("sky-title").textContent = lastLook ? `In the sky now: ${rows.length} within ${settings.radius} miles` : "In the sky now";
+  const count = census(rows.length, heard.total, settings.radius);
+  $("sky-title").textContent = lastLook ? count.title : "In the sky now";
   $("sky").replaceChildren(...rows.map((f) => {
     const make = (tag, text, name) => Object.assign(document.createElement(tag), {textContent: text, className: name || ""});
     const words = rules.words(f, f.details || {}), routed = f.details && f.details.org;
@@ -289,7 +304,7 @@ function list() {
     li.append(box, button);
     return li;
   }));
-  if (!rows.length) { $("sky").append(Object.assign(document.createElement("li"), {textContent: source === "" ? "Waiting for the flight feed." : lastLook ? "Nothing in range right now." : "Looking for planes..."})); }
+  if (!rows.length) { $("sky").append(Object.assign(document.createElement("li"), {textContent: source === "" ? "Waiting for the flight feed." : lastLook ? count.empty : "Looking for planes..."})); }
 }
 
 // -- the buttons
@@ -339,10 +354,10 @@ addEventListener("storage", ({key}) => {
   if (key !== "settings") { return; }
   const old = {...settings};     // another tab changed something
   Object.assign(settings, store.get("settings", {}));
-  if (old.lat !== settings.lat || old.lon !== settings.lon || old.radius !== settings.radius) {
-    [flights, shown, best] = [new Map(), null, null];
+  if (old.lat !== settings.lat || old.lon !== settings.lon) {
+    [flights, shown, best, lastLook, heard] = [new Map(), null, null, 0, {planes: [], total: 0}];
     look();
-  } else { redraw(); }
+  } else if (old.radius !== settings.radius) { rerange(); } else { redraw(); }
 });
 if (SOLO) {
   if (settings.lat === null) { location.replace("/"); }

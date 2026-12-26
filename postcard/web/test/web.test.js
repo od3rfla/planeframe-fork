@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import test from "node:test";
-import {Memory, Rules, badge, choose, follow, overhead} from "../public/brain.js";
+import {Memory, Rules, badge, census, choose, follow, overhead, rescope} from "../public/brain.js";
 import {nearestInk, pictureName} from "../public/ink.js";
 import {LIVE, clean, details, distance, knownRoutes, planes, soldBy} from "../src/flights.js";
 import {COOKIE, admitted, feedKey, feedSite, feedSpot, opens, pass, ready} from "../src/gate.js";
@@ -96,6 +96,23 @@ test("Alaska's partners go by the right name", () => {
   assert.equal(rules.picture(horizon, {}).file, "/planes/alaska-e175.svg");
   assert.equal(rules.airline(hawaiian), "hawaiian");
   assert.equal(rules.airline(plane("cccccc", "ASA1", "B738")), "alaska");
+});
+
+test("a new range keeps the planes already heard", () => {
+  const home = {lat: 40, lon: -74}, at = (hex, miles) => ({hex, callsign: "UAL" + hex, lat: 40 + miles * .868976 / 60, lon: -74});
+  const sky = [at("a", 3), at("b", 8), at("c", 25)], ids = (flights) => overhead(flights, 100).map((f) => f.hex).sort().join("");
+  const ten = follow(new Map(), sky, home, 10 * .868976, 100);
+  ten.get("aUALa").shown = true;
+  const thirty = rescope(ten, sky, home, 30 * .868976, 100), five = rescope(thirty, sky, home, 5 * .868976, 100);
+  assert.deepEqual([ids(ten), ids(thirty), ids(five)], ["ab", "abc", "a"]);
+  assert.ok(five.get("aUALa").shown, "it remembers what was already on the postcard");
+});
+
+test("the page says how many planes are beyond its range", () => {
+  assert.equal(census(2, 30, 10).title, "In the sky now: 2 within 10 miles, 28 farther out");
+  assert.equal(census(5, 5, 30).title, "In the sky now: 5 within 30 miles");
+  assert.equal(census(0, 1, 5).empty, "Nothing within 5 miles right now. One plane is farther out.");
+  assert.equal(census(0, 0, 5).empty, "Nothing in range right now.");
 });
 
 test("small planes come up by themselves only when asked for", () => {
